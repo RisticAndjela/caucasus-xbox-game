@@ -2,37 +2,95 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101714">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d0e">
   <title>The Caucasus Incident</title>
+  <link rel="preload" href="./assets/ui/title.jpg" as="image">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <canvas id="world" aria-label="3D world"></canvas>
+<div id="ui">
 <div class="vignette" aria-hidden="true"></div>
 <div id="night-vision" class="hidden" aria-hidden="true"></div>
 <div id="hud" class="hidden">
-  <div class="top-left"><div class="eyebrow">THE CAUCASUS INCIDENT <span class="dot">●</span> EARLY BUILD</div><div id="location">Caucasus wilderness</div><div id="coordinates">0 / 0</div><div id="weather-status">09:00 · LIGHT CLOUDS</div></div>
-  <div class="top-right"><span class="status-dot"></span><span id="input-status">KEYBOARD / MOUSE</span></div>
-  <canvas id="mini-map" width="160" height="160" aria-label="Small map"></canvas>
-  <div id="resources"><div class="resource-head"><span>HEALTH <b id="health-text">100</b></span><span id="health-state">HEALTHY</span></div><div class="meter health-meter"><i id="health-bar"></i></div><div class="resource-head"><span>STAMINA <b id="stamina-text">100</b></span><span id="light-state">LIGHT OFF</span></div><div class="meter stamina-meter"><i id="stamina-bar"></i></div><div id="movement-status">WALKING</div><div id="inventory-line">KIT 1 · FOOD 1 · WATER 1 · STONES 5</div></div>
-  <div id="objective">TRAIL NOTES <b id="clue-count">0 / 3</b><div id="active-mission">MISSION: THE MISSING HIKER · J FOR JOURNAL</div></div><div id="action-hint" aria-live="polite"></div><div id="grab-prompt" class="hidden" aria-live="assertive">BREAK FREE <span>REPEATEDLY TAP X / F</span></div>
-  <div class="hud-bottom"><div><span class="small-label">EXPLORER</span><div class="player-label">FILIP</div></div><div id="danger" aria-live="polite"></div><div class="controls-hint">RB / E <span>INTERACT</span> &nbsp; L3 / SHIFT <span>RUN</span> &nbsp; LT / CTRL <span>SNEAK</span> &nbsp; X / F <span>SABRE</span> &nbsp; VIEW / M <span>MAP</span> &nbsp; RT / R <span>LIGHT</span> &nbsp; Y / C <span>CAMERA</span></div></div>
+  <div id="edge-hurt" aria-hidden="true"></div>
+  <div id="edge-dread" aria-hidden="true"></div>
+  <div class="top-left">
+    <div id="place" class="fade"><div id="location">Caucasus wilderness</div><div class="place-detail"><span id="weather-status">09:00, light clouds</span><span id="coordinates">0 / 0</span></div></div>
+    <div id="objective" class="fade"><div id="active-mission"></div><div class="place-detail"><span><kbd class="key">J</kbd><kbd class="pad-key">View, Y</kbd> Journal</span><span class="full-only">Traces <b id="clue-count">0 / 3</b></span></div></div>
+  </div>
+  <canvas id="compass" class="fade" width="840" height="68" aria-hidden="true"></canvas>
+  <canvas id="mini-map" class="full-only" width="160" height="160" aria-label="Small map"></canvas>
+  <div class="full-only"><div class="player-label">FILIP</div></div>
+  <div id="resources">
+    <div id="health-row" class="stat fade"><div class="stat-head"><span id="health-state">Healthy</span><b id="health-text">100</b></div><div class="meter"><i id="health-bar"></i></div></div>
+    <div id="stamina-row" class="stat fade"><div class="stat-head"><span id="movement-status">STANDING</span><b id="stamina-text">100</b></div><div class="meter"><i id="stamina-bar"></i></div></div>
+    <div id="battery-row" class="stat fade"><div class="stat-head"><span id="light-state">Light off</span><b id="battery-text">100</b></div><div class="meter"><i id="battery-bar"></i></div></div>
+    <div id="inventory-line" class="fade"></div>
+  </div>
+  <div id="action" class="fade" aria-live="polite"><kbd id="action-key">E</kbd><span id="action-hint"></span></div>
+  <div id="grab-prompt" class="hidden" aria-live="assertive"><div>Break free</div><kbd class="key">F</kbd><kbd class="pad-key">X</kbd><div id="grab-count" aria-hidden="true"></div></div>
+  <div id="danger" class="full-only" aria-live="polite"></div>
+  <div id="controls-hint" class="fade">
+    <span><kbd class="key">Shift</kbd><kbd class="pad-key">L3</kbd> Run</span><span><kbd class="key">Ctrl</kbd><kbd class="pad-key">LT</kbd> Sneak</span><span><kbd class="key">R</kbd><kbd class="pad-key">RT</kbd> Light</span><span><kbd class="key">M</kbd><kbd class="pad-key">View</kbd> Map</span><span><kbd class="key">Esc</kbd><kbd class="pad-key">Menu</kbd> All controls</span>
+  </div>
   <div id="message" aria-live="polite"></div>
-  <div id="crosshair" aria-hidden="true">·</div>
+  <div id="crosshair" class="fade" aria-hidden="true"></div>
 </div>
+
 <div id="start" class="screen">
-  <div class="start-content"><div class="eyebrow">A GAME FOR FILIP <span class="separator">/</span> WORLD PROTOTYPE 01</div><h1>THE CAUCASUS<br><span>INCIDENT</span></h1><p class="intro">Some paths are better left undiscovered.</p><div class="line"></div><div class="lead">A mountain range. One shadow. No safe way home.</div>
-  <div class="buttons"><button id="play" type="button">ENTER THE MOUNTAINS <span>↗</span></button> <button id="new-game" type="button" class="secondary hidden">NEW EXPEDITION</button></div>
-  <p id="save-status" class="save-status"></p>
-  <div class="start-footer"><span><b>A</b> START WITH CONTROLLER</span><span>DESIGNED FOR XBOX CONTROLLER</span></div></div>
-  <div class="side-note">GEORGIA, FILIP? <span>42° N — 44° E</span></div>
+  <div class="title-picture" aria-hidden="true"><div class="picture-frame"><img src="./assets/ui/title.jpg" alt=""><img id="doorway-a" class="doorway" src="./assets/ui/doorway-a.webp" alt=""><img id="doorway-b" class="doorway" src="./assets/ui/doorway-b.webp" alt=""></div><div class="mist mist-far"></div><div class="mist mist-near"></div></div>
+  <div class="start-content">
+    <h1>The Caucasus<br>Incident</h1>
+    <p class="intro">Some paths are better left undiscovered.</p>
+    <nav class="menu" aria-label="Main menu"><button id="play" type="button">Enter the mountains</button><button id="new-game" type="button" class="hidden">New expedition</button></nav>
+    <p id="save-status" class="save-status" aria-live="polite"></p>
+  </div>
+  <p class="start-footer">Best played in the dark, with headphones. <span id="input-status">Keyboard and mouse</span></p>
 </div>
-<div id="map-screen" class="screen hidden" role="dialog" aria-label="Caucasus map" aria-modal="true"><div class="map-shell"><header><div><div class="eyebrow">EXPEDITION / 01</div><h2>THE CAUCASUS</h2><p>Wilderness map <span>·</span> North is up</p></div><button id="close-map" type="button">CLOSE &nbsp; ×</button></header><div class="map-inner"><canvas id="full-map" width="1000" height="720" aria-label="Map of the mountain region"></canvas></div><footer><div class="legend"><span><i class="legend-player"></i> YOU</span><span><i class="legend-tower"></i> LANDMARK</span><span><i class="legend-danger"></i> THREAT</span><span>■ BUNKER</span></div><div><b>CLICK / A</b> PIN &nbsp; <b>LEFT STICK / ARROWS</b> CURSOR &nbsp; <b>Y / J</b> JOURNAL &nbsp; <b>B / M</b> CLOSE</div></footer><div id="pin-status" aria-live="polite">Click the map or move the cursor and press A to name a pin.</div></div>
-<div id="pin-editor" class="pin-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pin-title"><div class="pin-card"><h2 id="pin-title">NAME YOUR PIN</h2><label for="pin-name">Name (up to 24 characters)</label><input id="pin-name" maxlength="48" autocomplete="off" placeholder="e.g. Safe bunker"><div id="pin-error" aria-live="polite"></div><div class="pin-key-help">CONTROLLER: D-PAD SELECT · A TYPE · X BACKSPACE · Y SAVE · B CANCEL · LB DELETE</div><pre id="pin-keys" aria-label="Controller keyboard"></pre><div class="pin-actions"><button id="pin-save" type="button">SAVE PIN</button><button id="pin-delete" class="secondary" type="button">DELETE PIN</button><button id="pin-cancel" class="secondary" type="button">CANCEL</button></div></div></div></div>
-<div id="pause-screen" class="screen hidden"><div class="pause-box"><div class="eyebrow">EXPEDITION PAUSED</div><h2>TAKE A BREATH.</h2><p>The mountains will wait.</p><label class="flash-setting"><input id="reduce-flashes" type="checkbox"> REDUCE LIGHTNING FLASHES &nbsp; (Y)</label><button id="resume" type="button">CONTINUE</button><div class="pause-help">MENU / ESC &nbsp; RESUME</div></div></div>
-<div id="journal-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="journal-title"><div class="inspect-box"><div class="eyebrow">FIELD JOURNAL / DISCOVERIES</div><h2 id="journal-title">TRAIL NOTES</h2><div class="inspect-rule"></div><p id="journal-text"></p><button id="close-journal" type="button">CLOSE &nbsp; ×</button><div class="pause-help">B / J / ESC &nbsp; CLOSE</div></div></div>
-<div id="inspect-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="inspect-title"><div class="inspect-box"><div class="eyebrow">FIELD JOURNAL / EVIDENCE</div><h2 id="inspect-title"></h2><div class="inspect-rule"></div><p id="inspect-text"></p><div id="story-choices" class="hidden"><button id="story-choice-a" type="button"></button><button id="story-choice-b" type="button"></button><div class="pause-help">1 / A &nbsp; FIRST CHOICE &nbsp;&nbsp; 2 / X &nbsp; SECOND CHOICE</div></div><button id="close-inspect" type="button">CLOSE &nbsp; ×</button><div class="pause-help">B / RB / E &nbsp; CLOSE</div></div></div>
-<div id="fatal" class="screen hidden"><div class="pause-box"><h2>Unable to start</h2><p id="fatal-message"></p></div></div>
+
+<div id="map-screen" class="screen hidden" role="dialog" aria-label="Caucasus map" aria-modal="true">
+  <div class="map-shell">
+    <div class="map-inner"><canvas id="full-map" width="2000" height="1440" aria-label="Map of the mountain region"></canvas></div>
+    <footer class="hint-bar"><span id="pin-status" aria-live="polite">Mark a point to give it a name.</span><span class="hints"><span><kbd class="key">Click</kbd><kbd class="pad-key">A</kbd> Pin</span><span class="key"><kbd>Arrows</kbd> Move light</span><span><kbd class="key">J</kbd><kbd class="pad-key">Y</kbd> Journal</span><button id="close-map" type="button" class="text-button"><kbd class="key">M</kbd><kbd class="pad-key">B</kbd> Close</button></span></footer>
+  </div>
+  <div id="pin-editor" class="pin-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pin-title"><div class="pin-card"><h2 id="pin-title">Name this place</h2><label for="pin-name">Up to 24 characters</label><input id="pin-name" maxlength="48" autocomplete="off" placeholder="Safe bunker"><div id="pin-error" aria-live="polite"></div><div class="pad-only"><pre id="pin-keys" aria-label="Controller keyboard"></pre><div class="hints"><span><kbd>A</kbd> Type</span><span><kbd>X</kbd> Backspace</span><span><kbd>Y</kbd> Save</span><span><kbd>LB</kbd> Delete</span><span><kbd>B</kbd> Cancel</span></div></div><div class="pin-actions"><button id="pin-save" type="button">Save pin</button><button id="pin-delete" type="button">Delete pin</button><button id="pin-cancel" type="button">Cancel</button></div></div></div>
+</div>
+
+<div id="pause-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+  <div class="pause-menu"><h2 id="pause-title">Paused</h2>
+    <nav class="menu" aria-label="Pause menu"><button id="resume" type="button">Continue</button><button id="pause-journal" type="button">Journal</button><button id="pause-map" type="button">Map</button><button id="hud-toggle" type="button">On-screen information<small id="hud-setting">Only when needed</small></button><label class="flash-setting"><input id="reduce-flashes" type="checkbox"><span>Softer lightning<small class="when-on">On</small><small class="when-off">Off</small></span></label></nav>
+  </div>
+  <dl class="controls">
+    <div><dt><kbd class="key">W A S D</kbd><kbd class="pad-key">Left stick</kbd></dt><dd>Walk</dd></div>
+    <div><dt><kbd class="key">Shift</kbd><kbd class="pad-key">L3</kbd></dt><dd>Run</dd></div>
+    <div><dt><kbd class="key">Ctrl</kbd><kbd class="pad-key">LT</kbd></dt><dd>Sneak, hide behind cover</dd></div>
+    <div><dt><kbd class="key">Space</kbd><kbd class="pad-key">A</kbd></dt><dd>Jump</dd></div>
+    <div><dt><kbd class="key">Ctrl + Space</kbd><kbd class="pad-key">LT + A</kbd></dt><dd>Climb rock</dd></div>
+    <div><dt><kbd class="key">E</kbd><kbd class="pad-key">RB</kbd></dt><dd>Use, talk</dd></div>
+    <div><dt><kbd class="key">R</kbd><kbd class="pad-key">RT</kbd></dt><dd>Flashlight, night vision</dd></div>
+    <div><dt><kbd class="key">F</kbd><kbd class="pad-key">X</kbd></dt><dd>Sabre, hold for a heavy blow</dd></div>
+    <div><dt><kbd class="key">Q</kbd><kbd class="pad-key">LB</kbd></dt><dd>Throw a stone</dd></div>
+    <div><dt><kbd class="key">H</kbd><kbd class="pad-key">D-pad down</kbd></dt><dd>First aid</dd></div>
+    <div><dt><kbd class="key">Z</kbd><kbd class="pad-key">D-pad left</kbd></dt><dd>Eat</dd></div>
+    <div><dt><kbd class="key">V</kbd><kbd class="pad-key">D-pad right</kbd></dt><dd>Drink</dd></div>
+    <div><dt><kbd class="key">C</kbd><kbd class="pad-key">Y</kbd></dt><dd>Change camera</dd></div>
+  </dl>
+</div>
+
+<div id="journal-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="journal-title">
+  <div class="notebook"><h2 id="journal-title" class="sr-only">Journal</h2><div id="journal-pages"><div id="journal-text"></div></div></div>
+  <footer class="hint-bar"><span id="journal-page"></span><span class="hints"><span id="journal-turn" class="fade"><button id="journal-prev" type="button" class="text-button" aria-label="Previous page"><kbd>←</kbd></button><button id="journal-next" type="button" class="text-button" aria-label="Next page"><kbd>→</kbd></button> Turn page</span><button id="close-journal" type="button" class="text-button"><kbd class="key">J</kbd><kbd class="pad-key">B</kbd> Close</button></span></footer>
+</div>
+
+<div id="inspect-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="inspect-title">
+  <div class="inspect-box"><h2 id="inspect-title"></h2><p id="inspect-text" tabindex="-1"></p>
+    <div id="story-choices" class="menu hidden"><button id="story-choice-a" type="button"><kbd class="key">1</kbd><kbd class="pad-key">A</kbd><span id="story-choice-a-text"></span></button><button id="story-choice-b" type="button"><kbd class="key">2</kbd><kbd class="pad-key">X</kbd><span id="story-choice-b-text"></span></button></div>
+    <button id="close-inspect" type="button" class="text-button"><kbd class="key">E</kbd><kbd class="pad-key">B</kbd> Leave</button></div>
+</div>
+
+<div id="fatal" class="screen hidden"><div class="fatal-box"><h2>The game can’t start</h2><p id="fatal-message"></p></div></div>
+</div>
 <script type="module" src="./src/game.js"></script>
 </body></html>

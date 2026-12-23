@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {createUi} from '../src/ui.js';
+import {createSurvival} from '../src/survival.js';
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../style.css',import.meta.url),'utf8');
+function setup(stored={}){let time=0;const nodes=new Map(),listeners=new Map();
+ const $=id=>{assert.ok(html.includes(`id="${id}"`),'missing element '+id);if(!nodes.has(id)){const classes=new Set();nodes.set(id,{id,style:{},textContent:'',classList:{toggle:(c,on)=>on?classes.add(c):classes.delete(c),contains:c=>classes.has(c)},addEventListener:(t,fn)=>listeners.set(id+':'+t,fn),focus:()=>{nodes.focused=id;listeners.get(id+':focus')?.();}});}return nodes.get(id);};
+ const ui=createUi($,{storage:{getItem:k=>stored[k]||null,setItem:(k,v)=>{stored[k]=v;}},now:()=>time});
+ return {ui,$,nodes,stored,on:id=>$(id).classList.contains('on'),wait:s=>{time+=s*1000;}};}
+const play=()=>({mode:'playing',camera:'third',inBunker:false,survival:createSurvival()});
+test('a healthy, rested player sees no meters, and wounds bring them back',()=>{const t=setup(),g=play();t.ui.mode('playing');t.ui.update(g,{zone:'A',missionId:'m'});t.wait(40);t.ui.update(g,{zone:'A',missionId:'m'});
+ for(const id of ['place','objective','health-row','stamina-row','battery-row','inventory-line','controls-hint','crosshair'])assert.equal(t.on(id),false,id);
+ g.survival.stamina=50;g.survival.health=80;t.ui.update(g,{zone:'B',missionId:'m'});for(const id of ['place','health-row','stamina-row'])assert.equal(t.on(id),true,id);
+ t.wait(20);t.ui.update(g,{zone:'B',missionId:'m'});assert.equal(t.on('health-row'),false);g.survival.health=30;t.wait(1);t.ui.update(g,{zone:'B'});t.wait(60);t.ui.update(g,{zone:'B'});assert.equal(t.on('health-row'),true,'a bad wound stays visible');});
+test('menus can be walked with a controller and wrap around',()=>{const t=setup();t.ui.mode('pause');assert.equal(t.ui.menuInput(0,true),'resume');t.ui.menuInput(1);t.ui.menuInput(1);t.ui.menuInput(1);assert.equal(t.ui.menuInput(0,true),'hud-toggle');t.ui.menuInput(1);t.ui.menuInput(1);assert.equal(t.ui.menuInput(0,true),'resume');t.ui.mode('playing');assert.equal(t.ui.menuInput(0,true),null);});
+test('the choice to keep all information on screen is remembered',()=>{const t=setup();assert.equal(t.ui.full,false);t.ui.setFull(true);assert.equal(setup(t.stored).ui.full,true);});
+test('erasing progress needs a second press soon after the first',()=>{const t=setup();assert.equal(t.ui.confirmErase(),false);t.wait(7);assert.equal(t.ui.confirmErase(),false);t.wait(1);assert.equal(t.ui.confirmErase(),true);assert.equal(t.ui.confirmErase(),false);});
+test('the tower doorway changes only while the title is left alone',()=>{const t=setup(),g={...play(),mode:'start'};t.ui.mode('start');t.ui.update(g);assert.equal(t.on('doorway-a'),false);t.wait(45);t.ui.update(g);assert.equal(t.on('doorway-a'),true);t.wait(40);t.ui.update(g);assert.equal(t.on('doorway-b'),true);t.ui.menuInput(1);assert.equal(t.on('doorway-b'),false);});
+test('every interface asset named in the page and stylesheet is bundled',()=>{for(const [,path] of (html+css).matchAll(/\.\/(assets\/ui\/[\w.-]+)/g))assert.ok(existsSync(new URL('../'+path,import.meta.url)),path);});
