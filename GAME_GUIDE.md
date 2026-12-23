@@ -4,9 +4,9 @@ This is a playable horror-adventure prototype set in a fictional Caucasus region
 
 ## Run on a computer
 
-1. Download and extract the complete ZIP. Do not double-click `index.html`: the JavaScript modules require a local HTTP server.
+1. Get the whole repository: `git clone https://github.com/RisticAndjela/caucasus-xbox-game.git`, or on [GitHub](https://github.com/RisticAndjela/caucasus-xbox-game) choose **Code → Download ZIP** and extract it. Do not double-click `index.html`: the JavaScript modules require a local HTTP server.
 2. On Windows, install Python 3 with the `py` launcher and double-click `START_WINDOWS.bat`. Keep its console open. If the browser does not open, visit `http://localhost:8000/`.
-3. On macOS or Linux, open a terminal in the extracted folder, run `./start.sh`, and visit `http://localhost:8000/`. Alternatively, run `python3 -m http.server 8000 --bind 127.0.0.1` in that folder.
+3. On macOS or Linux, open a terminal in the game folder, run `./start.sh`, and visit `http://localhost:8000/`. Alternatively, run `python3 -m http.server 8000 --bind 127.0.0.1` in that folder.
 4. Select **ENTER THE MOUNTAINS** or press Enter. Click the game to capture the mouse. C switches between third- and first-person views; Escape releases the mouse and/or pauses. Click the game again when needed.
 5. Stop the server with Ctrl+C. If port 8000 is occupied, run `python -m http.server 8001 --bind 127.0.0.1` and open port 8001 instead.
 
@@ -131,7 +131,7 @@ The game lowers picture quality by itself if frames stay slow. To choose a level
 
 ## Xbox Series S and USB
 
-This is an HTML/WebGL prototype, not an installable Xbox game. Copying the ZIP to a USB drive does not install or launch it on Xbox. A possible future approach is to host the files over HTTPS and open them in Microsoft Edge, but no hosted link has been created. Edge behavior, controller and text-entry behavior, audio and performance have not been verified on a physical Series S.
+This is an HTML/WebGL prototype, not an installable Xbox game. Copying the game folder to a USB drive does not install or launch it on Xbox. A possible future approach is to host the files over HTTPS and open them in Microsoft Edge, but no hosted link has been created. Edge behavior, controller and text-entry behavior, audio and performance have not been verified on a physical Series S.
 
 ## Tests and previews
 

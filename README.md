@@ -1,7 +1,31 @@
 # The Caucasus Incident — prototype
 
-See `GAME_GUIDE.md` for setup, controls, missions, named map pins, saves and limitations. On Windows run `START_WINDOWS.bat` with Python 3 and its launcher installed. On macOS/Linux run `./start.sh`, then open `http://localhost:8000/`. Run `npm test` with Node.js 18 or newer.
+A browser-based 3D horror prototype set in a fictional Caucasus region. It has no dependencies to install.
 
-This is a browser-based 3D horror prototype set in a fictional Caucasus region. It is not an installable Xbox game, a finished hour-long game, or a photorealistic production. Character and creature models, animation, some geometry and audio are placeholders. Browser and physical Xbox Series S behavior remain unverified.
+![The old tower in fog](previews/grafika/kula-u-magli.jpg)
 
-Free environment models and textures are included; see `ASSET_SOURCES.md` for the sources and CC0 license. Rock collision uses approximate height maps; creatures plan routes around obstacles. Images in `screenshots/` are offscreen renderer reconstructions, not captures from a real browser.
+## Play
+
+1. `git clone https://github.com/RisticAndjela/caucasus-xbox-game.git`, or **Code → Download ZIP** and extract it.
+2. Windows: run `START_WINDOWS.bat` (needs Python 3 with its `py` launcher). macOS/Linux: run `./start.sh`.
+3. Open `http://localhost:8000/`. Opening `index.html` directly does not work.
+
+`npm test` runs the tests (Node.js 18 or newer).
+
+## What is where
+
+| Path | Contents |
+|---|---|
+| `index.html`, `style.css`, `src/` | The game |
+| `assets/` | Models, textures, sounds, fonts and interface images |
+| `tests/` | Automated tests |
+| `tools/` | Scripts that prepared the models and textures |
+| `previews/` | Pictures of the current graphics and menus |
+| `screenshots/` | Older offscreen renders, not browser captures |
+| `GAME_GUIDE.md`, `UPUTSTVO_SR.md` | Guide in English and in Serbian |
+| `ASSET_SOURCES.md`, `IZVORI_ASETA.md` | Where the models, textures, sounds and fonts come from, with licenses |
+| `CLAUDE.md` | Working notes for Claude |
+
+## State
+
+This is not an installable Xbox game or a finished hour-long game. Some characters, animation and audio are placeholders. Performance on a real graphics card and behavior on a physical Xbox Series S are unverified.

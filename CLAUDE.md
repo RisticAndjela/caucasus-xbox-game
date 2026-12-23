@@ -1,0 +1,21 @@
+# Working on this game
+
+Dependency-free WebGL game in plain JavaScript modules. No build step; the repository root is the web root, so keep asset paths relative (`assets/...`).
+
+- Run: `./start.sh`, then `http://localhost:8000/`. Test: `npm test`.
+- Browser check: `/?weather=day` (also `sunset`, `night`, `storm`, `snow`) does not touch saves; state is in `window.__caucasus`. `?quality=high|medium|low` fixes picture quality.
+- In-game text is English.
+
+## Tone
+
+The aim is dread, not jumpscares. The watcher and the effects in `src/unease.js` never attack and are never announced by text or sound. Two-faced characters both help and harm sincerely; never tell the player which side is real.
+
+## Rules that are easy to break
+
+- A new building or wall-sized object must also go in `LANDMARK_SOLIDS` (`src/landmarks.js`) with a height. Movement, creature routes, sight lines, camera and spawn checks use it.
+- New `hasClearSight` calls in `src/game.js` need `blocked:throughBuilding`, or characters see through houses.
+- Creatures never enter bunkers. Houses cannot be entered; the old tower can, by its south door.
+- New HUD text needs a key label for both keyboard and controller (`.key` / `.pad-key`). Show things only when they matter.
+- Light and fog colors belong in `src/atmosphere.js`, rendering passes in `src/renderer.js`, trees and grass in `src/nature.js`.
+- Baked characters are in `assets/actors/<name>/` and are loaded by the list in `src/game.js`.
+- Record the source and license of every new asset in `ASSET_SOURCES.md`.

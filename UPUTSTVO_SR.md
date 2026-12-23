@@ -4,7 +4,7 @@ Ovo je igrivi prototip horor avanture u izmišljenom delu Kavkaza. Teren, likovi
 
 ## Nova okolina
 
-U ovom izdanju su uz staze postavljeni prilagođeni 3D skenovi stena, litice i oborenog drveta, kao i nove teksture tla i kamena. Njihovi izvori su besplatni CC0 modeli i teksture Poly Havena; vidi `IZVORI_ASETA.md`. Modeli su lokalno uključeni u ZIP, tako da pri igranju ne moraju da se preuzimaju. Vidljivi su blizu početka i na više mesta u svetu, a pri udaljavanju se ne iscrtavaju radi performansi.
+U ovom izdanju su uz staze postavljeni prilagođeni 3D skenovi stena, litice i oborenog drveta, kao i nove teksture tla i kamena. Njihovi izvori su besplatni CC0 modeli i teksture Poly Havena; vidi `IZVORI_ASETA.md`. Modeli su uključeni u repozitorijum, tako da pri igranju ne moraju da se preuzimaju. Vidljivi su blizu početka i na više mesta u svetu, a pri udaljavanju se ne iscrtavaju radi performansi.
 
 Novi modeli stena, litice i oborenog debla imaju koliziju za igrača, približno izvedenu iz njihove 3D površine. Možeš hodanjem ili skokom na niže pristupačne delove. Za višu stenu priđi, okreni se prema njoj i pritisni E / RB kada se pojavi CLIMB ROCK: Filip se podiže i prelazi na površinu. To troši 12 stamine. Lica viša od približno 3,8 m i dalje zaustavljaju prolaz; traži drugu stranu ili označenu stazu. Na strmijim označenim planinskim stazama Filip se automatski uspinje sporije; hodaj napred, bez dodatnog dugmeta. Nema detaljne animacije hvatanja rukama. Starije označene tačke za penjanje i dalje rade pomoću E / RB. Novi modeli ne računaju se kao označeni zakloni od stvorenja.
 
@@ -12,9 +12,9 @@ Kolizija stena je aproksimacija preko visinske mape, ne savršena fizička mrež
 
 ## Kako da pokreneš bez Xboxa i džojstika
 
-1. Preuzmi i raspakuj ceo ZIP u jedan folder. Nemoj pokretati `index.html` direktno dvoklikom — igra koristi JavaScript module kojima je potreban lokalni server.
+1. Preuzmi ceo repozitorijum: `git clone https://github.com/RisticAndjela/caucasus-xbox-game.git`, ili na [GitHub-u](https://github.com/RisticAndjela/caucasus-xbox-game) izaberi **Code → Download ZIP** i raspakuj ga u jedan folder. Nemoj pokretati `index.html` direktno dvoklikom — igra koristi JavaScript module kojima je potreban lokalni server.
 2. Na Windowsu, ako imaš Python 3 sa uključenim `py` launcherom, dvoklik na `START_WINDOWS.bat`. Otvara se crni prozor servera i pregledač; server ostaje otvoren dok igraš. Ako se pregledač ne otvori, idi na `http://localhost:8000/`.
-3. Na macOS-u ili Linuxu, otvori terminal u raspakovanom folderu i pokreni `./start.sh`, pa u pregledaču otvori `http://localhost:8000/`. Alternativa na bilo kom sistemu je `python3 -m http.server 8000 --bind 127.0.0.1` iz tog foldera.
+3. Na macOS-u ili Linuxu, otvori terminal u folderu igre i pokreni `./start.sh`, pa u pregledaču otvori `http://localhost:8000/`. Alternativa na bilo kom sistemu je `python3 -m http.server 8000 --bind 127.0.0.1` iz tog foldera.
 4. Klikni **Enter the mountains** ili pritisni Enter. Zatim klikni u prikaz igre da uključiš kontrolu mišem; pomeraj miš za pogled. Esc može da oslobodi miš i/ili otvori pauzu. Ako je potrebno, posle zatvaranja menija ponovo klikni u igru.
 5. Za zatvaranje servera pritisni Ctrl+C u njegovom terminalu.
 
@@ -93,7 +93,7 @@ Ekran je prazan dok nešto ne zatreba: zdravlje, izdržljivost, baterija i zalih
 
 ## Xbox Series S i USB
 
-Ovo je HTML/WebGL prototip, **nije instalaciona Xbox igra**. ZIP na USB-u sam po sebi ne instalira niti pokreće ovu igru na Xboxu. Plan je da se fajlovi postave na HTTPS web hosting i otvore u Microsoft Edge-u na Xboxu. Link nije napravljen niti javno objavljen. Ponašanje Edge-a, kontrolera, zvuka i brzina na pravoj Series S konzoli nisu provereni i mogu zahtevati doradu. Ne postoji garancija da će raditi dok ne bude testirano na uređaju.
+Ovo je HTML/WebGL prototip, **nije instalaciona Xbox igra**. Folder igre na USB-u sam po sebi ne instalira niti pokreće ovu igru na Xboxu. Plan je da se fajlovi postave na HTTPS web hosting i otvore u Microsoft Edge-u na Xboxu. Link nije napravljen niti javno objavljen. Ponašanje Edge-a, kontrolera, zvuka i brzina na pravoj Series S konzoli nisu provereni i mogu zahtevati doradu. Ne postoji garancija da će raditi dok ne bude testirano na uređaju.
 
 ## Testovi i tehničke napomene
 
