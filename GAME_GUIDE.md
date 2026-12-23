@@ -14,7 +14,7 @@ A WebGL-compatible browser is required. The game is not designed primarily for p
 
 ## The intro
 
-A new expedition begins at night, in a small plane. Look around, walk to the cockpit, turn on the flashlight and hold on by the open door; each step uses one of the controls. Filip falls, and wakes up on the trail in the morning. There the remaining controls are shown one at a time, and each disappears once it has been used. Hold Enter, or press and hold the right stick (R3), to skip the intro or the lessons; the pause menu has the same choice. The intro does not load or change saved progress. With a saved expedition it can be played again from the main menu: **Intro and controls**.
+A new expedition begins at night, in a small plane. Look around, walk to the cockpit, turn on the flashlight, read the flight list and hold on by the open door; each step uses one of the controls. Filip falls, and wakes up on the trail in the morning. There the remaining controls are shown one at a time, and each disappears once it has been used. Hold Enter, or press and hold the right stick (R3), to skip the intro or the lessons; the pause menu has the same choice. The intro does not load or change saved progress. With a saved expedition it can be played again from the main menu: **Intro and controls**.
 
 ## Controls
 
@@ -77,6 +77,7 @@ Press J, or open the map and press Y, to see objectives, progress and rewards. M
 - **The Last Frame:** opens after the broken camera. Find the three places where its other photographs were taken. Reward: one first-aid kit.
 - **The Other Elene:** opens after Elene is home. Reward: one water bottle.
 - **A Name for the Mountain:** opens through Vakho. Meet Tamar, return to him and decide. Reward: one spare battery.
+- **Last Night:** look around the place where Filip woke up, then ask somebody whether they saw the plane come down. Reward: one energy bar.
 - **The Man Who Came Back:** opens once someone has told you about the plane. Keep asking people about it, about your name and about the song. Reward: one first-aid kit.
 - **A Mountain Remembered:** inspect the Gran Paradiso memento near the beginning. Reward: one energy bar.
 
