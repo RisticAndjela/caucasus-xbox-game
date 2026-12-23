@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createAudio} from '../src/audio.js';
+test('storm audio starts rain ambience and synthesizes thunder',()=>{
+ const state={starts:0,targets:[],oscillators:0};const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(value){state.targets.push(value);}});
+ class Node{connect(n){return n;}start(){state.starts++;}stop(){}}
+ class FakeAudio{constructor(){this.sampleRate=1000;this.currentTime=0;this.destination=new Node();}createBuffer(ch,n){return {getChannelData(){return new Float32Array(n);}};}createBufferSource(){return new Node();}createBiquadFilter(){const n=new Node();n.frequency=param();return n;}createGain(){const n=new Node();n.gain=param();return n;}createOscillator(){state.oscillators++;const n=new Node();n.frequency=param();return n;}resume(){return Promise.resolve();}}
+ const old=globalThis.window;globalThis.window={AudioContext:FakeAudio};try{const audio=createAudio();audio.init();assert.equal(state.starts,2);audio.update(1,100,100,100,.8,.9);assert.ok(state.targets.some(v=>v>.03));audio.event('thunder');assert.equal(state.starts,4);assert.equal(state.oscillators,1);audio.event('horn');assert.equal(state.oscillators,3);assert.equal(state.starts,6);audio.event('static');audio.event('knock');audio.event('whisper');assert.equal(state.oscillators,6);assert.equal(state.starts,11);}finally{globalThis.window=old;}
+});
