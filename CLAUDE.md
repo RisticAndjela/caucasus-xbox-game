@@ -10,6 +10,10 @@ Dependency-free WebGL game in plain JavaScript modules. No build step; the repos
 
 The aim is dread, not jumpscares. The watcher and the effects in `src/unease.js` never attack and are never announced by text or sound. Two-faced characters both help and harm sincerely; never tell the player which side is real.
 
+## Story
+
+Conversations are in `src/talk.js` (questions, hints, journal notes), decisions in `src/npcs.js` and `src/bonds.js`. Filip remembers falling last night; everyone remembers him from last autumn. No line may settle what he is. A new mission needs a hint in some person's `next` list.
+
 ## Rules that are easy to break
 
 - A new building or wall-sized object must also go in `LANDMARK_SOLIDS` (`src/landmarks.js`) with a height. Movement, creature routes, sight lines, camera and spawn checks use it.
