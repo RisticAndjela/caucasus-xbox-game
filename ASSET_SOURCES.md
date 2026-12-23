@@ -50,11 +50,64 @@ The runtime bundles derived positions, normals, UVs and base-color textures; it 
 
 ## Sound effects
 
-- [Monster roar](https://freesound.org/people/colorsCrimsonTears/sounds/537883/) by colorsCrimsonTears, CC0 1.0; the bundled MP3 is Freesound's public preview.
-- [Loud Female Scream](https://freesound.org/people/Yin_Yang_Jake007/sounds/406088/) by Yin_Yang_Jake007, CC0 1.0; the bundled MP3 is Freesound's public preview.
-- [Scared Male Heavy Breathing](https://freesound.org/people/casiba842/sounds/554307/) by casiba842, CC0 1.0; the bundled MP3 is Freesound's public preview, played in short excerpts.
+Everything in `assets/sounds/` is cut from real recordings on Freesound by `tools/make_sounds.py` (from their public MP3 previews). All are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), checked on each page on 2026-12-23. `src/audio.js` synthesizes nothing except the ringing and busy tones of the telephone line.
 
-The game attempts to load these local sound files after a user starts it. Procedural audio remains as a fallback if sound loading fails.
+| Recording | Author | Used in |
+| --- | --- | --- |
+| [Footsteps_6_Dirt_shoe.wav](https://freesound.org/people/monte32/sounds/353799/) | monte32 | `step_dirt` |
+| [01-20 Footsteps, sneakers on dry leaves.wav](https://freesound.org/people/SpliceSound/sounds/218305/) | SpliceSound | `step_leaves` |
+| [Footsteps_Mountain_Boots_Snow_Walk_Mono.wav](https://freesound.org/people/Nox_Sound/sounds/613849/) | Nox_Sound | `step_snow` |
+| [Stone Steps](https://freesound.org/people/Phil25/sounds/208103/) | Phil25 | `step_stone` |
+| [Footsteps on hollow wood](https://freesound.org/people/florianreichelt/sounds/459970/) | florianreichelt | `steps_above` |
+| [Barefoot_walking_footsteps_wooden_floor.wav](https://freesound.org/people/EricsSoundschmiede/sounds/396055/) | EricsSoundschmiede | `bare_step` |
+| [Scared Male Heavy Breathing](https://freesound.org/people/casiba842/sounds/554307/) | casiba842 | `breathing` |
+| [Breath](https://freesound.org/people/mcroce/sounds/234335/) | mcroce | `gasp` |
+| [Creepy_Breathing.wav](https://freesound.org/people/georgisound/sounds/369294/) | georgisound | `breath_near` |
+| [Werewolf breathing and sniffing](https://freesound.org/people/kd_jack/sounds/261464/) | kd_jack | `sniff` |
+| [growl1.wav](https://freesound.org/people/ubecareful/sounds/20208/) | ubecareful | `growl` |
+| [Angry Beast.wav](https://freesound.org/people/husky70/sounds/170454/) | husky70 | `growl`, `growl_close` |
+| [Dragons Dying Breath](https://freesound.org/people/MickBoere/sounds/276577/) | MickBoere | `growl_close` |
+| [Monster roar](https://freesound.org/people/colorsCrimsonTears/sounds/537883/) | colorsCrimsonTears | `roar` |
+| [Monster Roar 2.wav](https://freesound.org/people/quadraslayer/sounds/398908/) | quadraslayer | `roar` |
+| [Monster screams.wav](https://freesound.org/people/gpag1/sounds/391552/) | gpag1 | `roar` |
+| [Ripping Apart Carcass.wav](https://freesound.org/people/ProductionNow/sounds/234236/) | ProductionNow | `tear` |
+| [Bones Cracking](https://freesound.org/people/Firestorm002/sounds/215140/) | Firestorm002 | `bones` |
+| [Bone Breaks (celery snaps)](https://freesound.org/people/ericnorcross81/sounds/574752/) | ericnorcross81 | `bones` |
+| [Eating Juicy Meat.wav](https://freesound.org/people/ProductionNow/sounds/234237/) | ProductionNow | `chew` |
+| [SLOW HEARTBEAT](https://freesound.org/people/daandraait/sounds/249716/) | daandraait | `heart` |
+| [Solo Clap](https://freesound.org/people/OwlStorm/sounds/151219/) | OwlStorm | `clap` |
+| [woman humming](https://freesound.org/people/Pennywind/sounds/816688/) | Pennywind | `hum` |
+| [Four_Voices_Whispering_2.wav](https://freesound.org/people/geoneo0/sounds/193811/) | geoneo0 | `whisper` |
+| [Ghost Whispers](https://freesound.org/people/Litruv/sounds/175944/) | Litruv | `whisper` |
+| [Wardrobe door1.wav](https://freesound.org/people/babuhr/sounds/513341/) | babuhr | `wardrobe`, `wardrobe_torn` |
+| [Door_wood_wardrobe_1.WAV](https://freesound.org/people/o_ciz/sounds/475488/) | o_ciz | `wardrobe` |
+| [Door, metal, opening and closing](https://freesound.org/people/giddster/sounds/336660/) | giddster | `hatch` |
+| [Gate-Heavy-OpenClose-WAV.wav](https://freesound.org/people/Omnisis/sounds/336888/) | Omnisis | `plane_door` |
+| [Door Creak](https://freesound.org/people/stib/sounds/346267/) | stib | `groan` |
+| [DoorKnock_heavy.aif](https://freesound.org/people/kbnevel/sounds/119833/) | kbnevel | `knock` |
+| [Bird flapping wings](https://freesound.org/people/Elfman-Rox/sounds/238555/) | Elfman-Rox | `wings` |
+| [Cow Bells 01.wav](https://freesound.org/people/LilMati/sounds/481151/) | LilMati | `bell` |
+| [Small Shofar](https://freesound.org/people/Sauron974/sounds/223368/) | Sauron974 | `horn` |
+| [swoosh.wav](https://freesound.org/people/PorkMuncher/sounds/263595/) | PorkMuncher | `swing` |
+| [stabs.wav](https://freesound.org/people/nicktermer/sounds/259542/) | nicktermer | `hit` |
+| [Male Grunts](https://freesound.org/people/Kodack/sounds/256603/) | Kodack | `hurt` |
+| [Single Rock hit dirt 2.wav](https://freesound.org/people/worthahep88/sounds/319229/) | worthahep88 | `stone` |
+| [Tent Frabic Moved by Hands.wav](https://freesound.org/people/bmacphail/sounds/569536/) | bmacphail | `pickup`, `grip` |
+| [Light Fabric Rustling, Zipper Zipping.wav](https://freesound.org/people/bmacphail/sounds/569542/) | bmacphail | `pickup` |
+| [Heavy Thunder Strike - no Rain - QUADRO.wav](https://freesound.org/people/BlueDelta/sounds/446753/) | BlueDelta | `thunder` |
+| [sfx_thunder blast.wav](https://freesound.org/people/bajko/sounds/399656/) | bajko | `thunder` |
+| [Strong Wind](https://freesound.org/people/florianreichelt/sounds/459981/) | florianreichelt | `gust` |
+| [tv channel change static blips (scanner CB radio tuning static blips +static sharp +scanner CB radio blips on+off good2).flac](https://freesound.org/people/kyles/sounds/454259/) | kyles | `radio` |
+| [Radio Noise.wav](https://freesound.org/people/RutgerMuller/sounds/50750/) | RutgerMuller | `static` |
+| [R02-28-Small Craft Propellers.wav](https://freesound.org/people/craigsmith/sounds/479520/) | craigsmith | `engine_dies` |
+| [Dark Warehouse Beat 129bpm](https://freesound.org/people/CVLTIV8R/sounds/806650/) | CVLTIV8R | `party` |
+| [Phone vibration](https://freesound.org/people/Breviceps/sounds/515295/) | Breviceps | `phone_buzz` |
+| [wind in the trees](https://freesound.org/people/deleted_user_229898/sounds/150174/) | deleted_user_229898 | `wind` |
+| [Soft Rain in Forest Raindrops fall on leaves](https://freesound.org/people/Borgory/sounds/678435/) | Borgory | `rain` |
+| [night_forest_owl.WAV](https://freesound.org/people/thom_cookes/sounds/475376/) | thom_cookes | `night` |
+| [Radio Interference/Static (Recorded from Ghetto Blaster)](https://freesound.org/people/harveyjnz/sounds/337700/) | harveyjnz | `radio_bed` |
+| [G07-19_4 Engine Prop Steady Int or Ext Amb.wav](https://freesound.org/people/craigsmith/sounds/437863/) | craigsmith | `engine` |
+| [Tent Fabric Blow in Heavy Wind.wav](https://freesound.org/people/bmacphail/sounds/569539/) | bmacphail | `fall` |
 
 ## Foliage and relief made for this project
 

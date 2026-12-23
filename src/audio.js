@@ -1,44 +1,101 @@
-// Local CC0 samples plus procedural ambient audio. See ASSET_SOURCES.md.
+// Everything heard is a real CC0 recording, cut by tools/make_sounds.py (see
+// ASSET_SOURCES.md). Only the tones of the telephone line are made here, because
+// on a real telephone they are made too.
+import {SOUND_LIST} from './sound-list.js';
+// All files are equally loud (-17 dB), so these are how loud a sound is heard, in dB.
+// Each event is a list of [recording, loudness, options].
+//  pan, rate, low (muffled above this many Hz), after (seconds), far (echo of the
+//  valley), solo (never over itself), take (this one, not a random one)
+const EVENTS={
+ walk_dirt:[['step_dirt',-33],['step_leaves',-39]],run_dirt:[['step_dirt',-28],['step_leaves',-34]],
+ walk_snow:[['step_snow',-32]],run_snow:[['step_snow',-28]],walk_stone:[['step_stone',-34,{far:.5}]],run_stone:[['step_stone',-29,{far:.5}]],
+ step_behind:[['step_dirt',-36,{low:1500,far:.2}],['step_leaves',-38,{low:2600}]],
+ footstep:[['step_dirt',-27,{low:2400}],['step_leaves',-32],['step_dirt',-27,{low:2400,after:.74}],['step_leaves',-30,{after:.76}],['step_dirt',-24,{after:1.9}]],
+ steps_above:[['steps_above',-27,{low:900,far:.5}]],
+ bare_step:[['bare_step',-31,{low:3200}],['step_leaves',-42,{low:1800}]],
+ breath_near:[['breath_near',-29,{solo:true}]],sniff:[['sniff',-29,{solo:true,low:4200}]],gasp:[['gasp',-22]],breathing:[['breathing',-30,{solo:true}]],
+ heart:[['heart',-22,{exact:true}]],
+ low:[['groan',-30,{far:.6,low:700,solo:true}]],ambush:[['groan',-32,{far:.6,low:600,solo:true}],['growl',-36,{far:.6,low:700,after:.8,solo:true}]],
+ fog:[['gust',-29,{low:900,solo:true}],['groan',-35,{far:.7,low:500,after:1.2,solo:true}]],
+ transform:[['bones',-29],['growl',-32,{solo:true}],['bones',-27,{after:1.1}]],
+ transform_break:[['roar',-19,{far:.35}],['bones',-23]],roar:[['roar',-20,{far:.35}]],warning:[['growl_close',-23,{far:.15}]],
+ growl:[['growl',-31,{far:.5,low:1600,solo:true}]],
+ bite:[['tear',-23],['bones',-26,{after:.25}]],chew:[['chew',-31,{low:4200}]],
+ swing:[['swing',-28]],hit:[['hit',-22]],hurt:[['hurt',-23],['hit',-26]],
+ pickup:[['pickup',-30]],grip:[['grip',-25]],stone:[['stone',-26,{far:.2}],['stone',-34,{far:.2,rate:1.3,after:.21}]],
+ door_soft:[['wardrobe',-29]],door_torn:[['wardrobe_torn',-19]],hatch:[['hatch',-27,{far:.4}]],door:[['plane_door',-19]],
+ knock:[['knock',-22,{far:.15}]],
+ wings:[['wings',-32,{far:.2}]],bell:[['bell',-35,{far:.25}]],horn:[['horn',-32,{far:.9,low:1500,solo:true}]],
+ thunder:[['thunder',-23,{solo:true}]],gust:[['gust',-34,{low:2200,solo:true}]],
+ radio:[['radio',-30],['radio_bed',-38,{length:2.3}],['radio',-33,{after:2.35}]],static:[['static',-31],['radio_bed',-42,{length:2.6}]],
+ whisper:[['whisper',-36,{far:.5,solo:true}]],hum:[['hum',-33,{far:.5,low:2400,solo:true}]],clap:[['clap',-23,{far:.45}]],
+ rave_echo:[['party',-31,{far:.7,low:190,solo:true}]],
+ engine_dies:[['engine_dies',-22,{exact:true}]],
+ phone_buzz:[['phone_buzz',-23,{exact:true}]]
+};
+const FILE_LEVEL=-17,gainOf=db=>10**((db-FILE_LEVEL)/20);
 export function createAudio(){
- let ctx=null,wind=null,rain=null,lastBreath=-10,lastGrowl=-10;const clips={};
+ let ctx=null,out=null,echo=null,lastBreath=-10,nextGrowl=0,nextGust=0;const clips={},loops={},lastTake={},busy={};
  function init(){
   if(ctx){ctx.resume?.().catch(()=>{});return;}
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
   try{
-   ctx=new Audio();const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.3;
-   const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=350;wind=ctx.createGain();wind.gain.value=.015;source.connect(filter).connect(wind).connect(ctx.destination);source.start();const rainSource=ctx.createBufferSource(),rainFilter=ctx.createBiquadFilter();rainSource.buffer=buffer;rainSource.loop=true;rainFilter.type='highpass';rainFilter.frequency.value=2500;rain=ctx.createGain();rain.gain.value=0;rainSource.connect(rainFilter).connect(rain).connect(ctx.destination);rainSource.start();ctx.resume?.().catch(()=>{});
-   if(typeof fetch==='function')for(const name of ['roar','scream','breathing'])fetch('./assets/sounds/'+name+'.mp3').then(r=>{if(!r.ok)throw Error('sound unavailable');return r.arrayBuffer();}).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{clips[name]=buffer;}).catch(()=>{});
+   ctx=new Audio();out=ctx.createGain();let end=out;
+   // Holds back the loudest moments when many things happen at once.
+   if(ctx.createDynamicsCompressor){const c=ctx.createDynamicsCompressor();c.threshold.value=-14;c.knee.value=10;c.ratio.value=5;c.attack.value=.004;c.release.value=.22;end=end.connect(c);}
+   end.connect(ctx.destination);
+   if(ctx.createConvolver)valley();
+   ctx.resume?.().catch(()=>{});
+   if(typeof fetch==='function')for(const name of Object.keys(SOUND_LIST))fetch('./assets/sounds/'+name+'.mp3').then(r=>{if(!r.ok)throw Error('sound unavailable');return r.arrayBuffer();}).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{clips[name]=buffer;}).catch(()=>{});
   }catch{ctx=null;}
  }
- function sample(name,volume=.25,rate=1){if(!ctx||!clips[name])return false;try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=clips[name];source.playbackRate.value=rate;gain.gain.value=volume;source.connect(gain).connect(ctx.destination);if(name==='breathing')source.start(0,0,2.4);else source.start();return true;}catch{return false;}}
- function tone(freq,duration,volume=.06,type='sine',endFreq=freq){if(!ctx)return;try{const now=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(freq,now);o.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq),now+duration);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(volume,now+.025);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g).connect(ctx.destination);o.start(now);o.stop(now+duration+.02);}catch{}}
- function breath(){if(!ctx)return;try{const n=Math.floor(ctx.sampleRate*.48),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n)*.18;const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();source.buffer=b;filter.type='bandpass';filter.frequency.value=800;gain.gain.value=.12;source.connect(filter).connect(gain).connect(ctx.destination);source.start();}catch{}}
- function thunder(){if(!ctx)return;try{const n=Math.floor(ctx.sampleRate*1.7),buffer=ctx.createBuffer(1,n,ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<n;i++){const t=i/n;data[i]=(Math.random()*2-1)*Math.exp(-3*t)*(.7+.3*Math.sin(t*35));}const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();source.buffer=buffer;filter.type='lowpass';filter.frequency.value=260;gain.gain.value=.11;source.connect(filter).connect(gain).connect(ctx.destination);source.start();tone(49,1.3,.055,'sine',25);}catch{}}
- function raveEcho(){if(!ctx)return;try{const now=ctx.currentTime;for(let i=0;i<4;i++){const start=now+i*.64,o=ctx.createOscillator(),f=ctx.createBiquadFilter(),gain=ctx.createGain();o.type='sine';o.frequency.value=i===3?64:52;f.type='lowpass';f.frequency.value=180;gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(i===3?.008:.020,start+.03);gain.gain.exponentialRampToValueAtTime(.0001,start+.45);o.connect(f).connect(gain).connect(ctx.destination);o.start(start);o.stop(start+.48);}}catch{}}
- // Two engines slightly out of step, and air tearing past the hull.
- let flight=null;
- function setFlight(engine,air){if(!ctx||(!flight&&!engine&&!air))return;try{
-  if(!flight){const out=ctx.createGain(),low=ctx.createBiquadFilter(),rush=ctx.createGain(),band=ctx.createBiquadFilter(),n=ctx.sampleRate*2,b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
-   low.type='lowpass';low.frequency.value=210;out.gain.value=0;const engines=[46,47.3,92.4].map(f=>{const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(low);o.start();return [o,f];});low.connect(out).connect(ctx.destination);
-   const noise=ctx.createBufferSource();noise.buffer=b;noise.loop=true;band.type='bandpass';band.frequency.value=420;band.Q.value=.5;rush.gain.value=0;noise.connect(band).connect(rush).connect(ctx.destination);noise.start();flight={out,rush,band,engines,noise};}
-  const t=ctx.currentTime,f=flight;f.out.gain.setTargetAtTime(.10*engine,t,.25);for(const [o,hz] of f.engines)o.frequency.setTargetAtTime(hz*(.45+.55*engine),t,.3);f.rush.gain.setTargetAtTime(.16*air,t,.2);f.band.frequency.setTargetAtTime(300+600*air,t,.4);
- }catch{}}
- function endFlight(){if(!flight||!ctx)return;const f=flight;flight=null;try{const t=ctx.currentTime;for(const g of [f.out,f.rush]){g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,.02);}for(const s of [...f.engines.map(e=>e[0]),f.noise])s.stop(t+.3);}catch{}}
- // Quiet, positioned sounds that are never accompanied by a message.
- function placed(freq,duration,volume,pan,endFreq,cutoff,noise){if(!ctx)return;try{const now=ctx.currentTime,gain=ctx.createGain(),filter=ctx.createBiquadFilter(),side=ctx.createStereoPanner?.();let source;if(noise){const n=Math.floor(ctx.sampleRate*duration),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;source=ctx.createBufferSource();source.buffer=b;}else{source=ctx.createOscillator();source.type='sine';source.frequency.setValueAtTime(freq,now);source.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq),now+duration);}filter.type='lowpass';filter.frequency.value=cutoff;gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(volume,now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);let out=source.connect(filter).connect(gain);if(side){side.pan.value=Math.max(-1,Math.min(1,pan));out=out.connect(side);}out.connect(ctx.destination);source.start(now);source.stop(now+duration+.02);}catch{}}
- // What is heard inside the black fog, and from the trees around the stage.
- const SONG=[[220,.7],[261.6,.7],[246.9,1.1],[196,.9],[220,1.5]];
- function unseen(type,pan,volume){
-  if(type==='bare_step'){placed(58,.16,.034*volume,pan,34,260);placed(0,.14,.016*volume,pan,0,520,true);}
-  if(type==='breath_near'){placed(0,1.1,.030*volume,pan,0,700,true);setTimeout(()=>placed(0,1.5,.022*volume,pan,0,430,true),1300);}
-  if(type==='heart'){placed(52,.15,.050*volume,0,38,160);setTimeout(()=>placed(47,.17,.036*volume,0,34,150),210);}
-  if(type==='door_soft'){placed(0,.22,.030*volume,pan,0,600,true);placed(150,.30,.012*volume,pan,96,500);}
-  if(type==='chew')for(const at of [0,210,430])setTimeout(()=>{placed(0,.11,.030*volume,pan,0,900,true);placed(120,.07,.014*volume,pan,70,500);},at+Math.random()*60);
-  if(type==='clap'){placed(0,.05,.11*volume,pan,0,2600,true);placed(0,.16,.022*volume,-pan*.6,0,900,true);}
-  if(type==='hum'){let at=0;for(const [hz,long] of SONG){setTimeout(()=>placed(hz*(1+(Math.random()-.5)*.012),long*1.15,.020*volume,pan,hz*.995,900),at*1000);at+=long;}}
+ // The forest and the slopes answer: soft, dark, and a little late.
+ function valley(){const n=Math.floor(ctx.sampleRate*2.2),b=ctx.createBuffer(2,n,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let dark=0;for(let i=0;i<n;i++){const t=i/ctx.sampleRate;dark+=(Math.random()*2-1-dark)*.16;d[i]=t<.03?0:dark*Math.exp(-t*3.1);}}echo=ctx.createConvolver();echo.buffer=b;const g=ctx.createGain();g.gain.value=.8;echo.connect(g).connect(out);}
+ function pickTake(name){const n=SOUND_LIST[name].takes.length;let i=Math.floor(Math.random()*n);if(n>1&&i===lastTake[name])i=(i+1)%n;return lastTake[name]=i;}
+ function play(name,db,{pan=0,volume=1,rate=1,low=0,after=0,far=0,solo=false,exact=false,length=0}={}){
+  if(!ctx||!clips[name]||volume<=0)return false;
+  try{
+   const now=ctx.currentTime+after,list=SOUND_LIST[name];if(solo&&busy[name]>now)return false;
+   const [start,long]=list.loop?[list.loop[0]+Math.random()*(list.loop[1]-list.loop[0]-length),length]:list.takes[pickTake(name)];
+   const source=ctx.createBufferSource(),gain=ctx.createGain(),speed=rate*(exact?1:.95+Math.random()*.1);source.buffer=clips[name];source.playbackRate.value=speed;gain.gain.value=gainOf(db)*volume;
+   let end=source;if(low){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=low;end=end.connect(f);}end=end.connect(gain);
+   if(pan&&ctx.createStereoPanner){const side=ctx.createStereoPanner();side.pan.value=Math.max(-1,Math.min(1,pan));end=end.connect(side);}
+   end.connect(out);if(far&&echo){const send=ctx.createGain();send.gain.value=far;end.connect(send).connect(echo);}
+   source.start(now,start,long);if(solo)busy[name]=now+long/speed;return true;
+  }catch{return false;}
  }
- function quiet(type,{pan=0,volume=1}={}){unseen(type,pan,volume);if(type==='step_behind'){placed(74,.13,.030*volume,pan,42,400);placed(0,.10,.020*volume,pan,0,900,true);}if(type==='bell'){placed(1180,.9,.020*volume,pan,1172,4000);placed(1967,.5,.008*volume,pan,1960,4000);}if(type==='low')placed(38,4.5,.045*volume,pan,33,120);if(type==='wings')for(let i=0;i<7;i++)setTimeout(()=>placed(0,.07,.030*volume*(1-i*.1),pan,0,1500,true),i*95+Math.random()*30);}
- function event(type,options){quiet(type,options);if(type==='phone_buzz')for(const at of [0,340])setTimeout(()=>placed(148,.22,.05*(options?.volume??1),options?.pan??0,146,420),at);if(type==='phone_ring')for(const at of [500,2000])setTimeout(()=>tone(425,.85,.03),at);if(type==='phone_dead')[950,1400,1800].forEach((hz,i)=>setTimeout(()=>tone(hz,.3,.022),i*330));if(type==='engine_dies')tone(92,2.6,.07,'sawtooth',19);if(type==='door'){placed(0,.5,.16,.5,0,700,true);tone(70,.35,.09,'triangle',36);}if(type==='grip')placed(210,.5,.05,.4,90,900);if(type==='rave_echo')raveEcho();if(type==='transform'){tone(48,1.15,.035,'sine',39);if(!sample('breathing',.16,1.12))breath();}if(type==='transform_break'){if(!sample('roar',.16,.84))tone(90,.8,.12,'sawtooth',35);}if(type==='roar'){if(!sample('roar',.14,.95))tone(70,.6,.08,'sawtooth',38);}if(type==='swing')tone(500,.15,.022,'sawtooth',120);if(type==='hit')tone(90,.19,.10,'triangle',45);if(type==='pickup')tone(450,.10,.025,'sine',650);if(type==='warning')tone(62,.8,.08,'sawtooth',42);if(type==='hurt')tone(130,.27,.07,'triangle',70);if(type==='stone')tone(700,.08,.025,'triangle',350);if(type==='footstep'){tone(95,.13,.045,'triangle',45);}if(type==='walk')tone(82,.09,.016,'triangle',50);if(type==='run')tone(95,.10,.028,'triangle',48);if(type==='thunder')thunder();if(type==='ambush'){tone(65,1.2,.018,'sine',45);}if(type==='fog'){tone(50,1.8,.018,'sine',39);breath();}if(type==='horn'){tone(165,2.4,.065,'triangle',155);tone(248,2.3,.025,'sine',232);}if(type==='bite'){tone(70,.4,.08,'sawtooth',30);}if(type==='radio'){tone(530,.22,.026,'triangle',390);tone(1400,.08,.012,'sawtooth',900);}if(type==='static'){breath();tone(830,.22,.025,'sawtooth',240);}if(type==='whisper'){breath();tone(75,.7,.025,'sine',48);}if(type==='knock'){tone(75,.18,.055,'triangle',38);}}
- function update(now,health,stamina,nearest,windStrength=0,rainStrength=0){if(!ctx)return;if(wind)wind.gain.setTargetAtTime(.015+.035*windStrength,ctx.currentTime,.6);if(rain)rain.gain.setTargetAtTime(.035*rainStrength,ctx.currentTime,1);if((health<65||stamina<35)&&now-lastBreath>8){if(!sample('breathing',.14,1.08))breath();lastBreath=now;}if(nearest<50&&now-lastGrowl>9){if(!sample('roar',.07,.8))tone(55,.6,.035,'sawtooth',40);lastGrowl=now;}}
- return {init,event,update,setFlight,endFlight};
+ function tone(freq,duration,volume,after=0){if(!ctx)return;try{const now=ctx.currentTime+after,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=freq;g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(volume,now+.02);g.gain.setValueAtTime(volume,now+duration-.03);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g).connect(out);o.start(now);o.stop(now+duration+.02);}catch{}}
+ /** Plays what belongs to an event, from a side (pan) and nearer or farther (volume). */
+ function event(type,{pan=0,volume=1}={}){
+  if(type==='phone_ring')for(const at of [.5,2])tone(425,.85,.03,at);
+  if(type==='phone_dead')[950,1400,1800].forEach((hz,i)=>tone(hz,.3,.022,i*.33));
+  for(const [name,db,options] of EVENTS[type]||[])play(name,db,{pan,volume,...options});
+ }
+ /** A step of Filip's on dirt, snow or stone. */
+ function step(ground,running,soft=false){event((running?'run_':'walk_')+ground,{volume:soft?.45:1});}
+ function loop(name){if(loops[name]||!clips[name])return loops[name];const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),[a,b]=SOUND_LIST[name].loop;source.buffer=clips[name];source.loop=true;source.loopStart=a;source.loopEnd=b;filter.type='lowpass';filter.frequency.value=8000;gain.gain.value=0;source.connect(filter).connect(gain).connect(out);source.start(0,a);return loops[name]={source,filter,gain};}
+ /** Moves a loop towards a loudness (none: silent) over some seconds. */
+ function set(name,db,seconds,{low=8000,rate=1}={}){const l=loop(name);if(!l)return;const t=ctx.currentTime;l.gain.gain.setTargetAtTime(db===null?0:gainOf(db),t,seconds);l.filter.frequency.setTargetAtTime(low,t,seconds);l.source.playbackRate.setTargetAtTime?.(rate,t,seconds);}
+ // The engines of the plane, and air tearing at everything loose.
+ let flying=false;
+ function setFlight(engine,air){if(!ctx||(!flying&&!engine&&!air))return;flying=true;try{set('engine',engine>.01?-24+20*Math.log10(engine):null,.25,{rate:.5+.5*engine,low:1500+5000*Math.min(1,air)});set('fall',air>.01?-28+14*Math.log10(air):null,.2,{low:900+6500*Math.min(1,air)});set('wind',air>.2?-30+14*Math.log10(air):null,.3);}catch{}}
+ function endFlight(){if(!flying||!ctx)return;flying=false;for(const name of ['engine','fall']){const l=loops[name];if(!l)continue;delete loops[name];try{const t=ctx.currentTime;l.gain.gain.cancelScheduledValues?.(t);l.gain.gain.setTargetAtTime(0,t,.02);l.source.stop(t+.3);}catch{}}}
+ /** Every frame. place: inside a shelter or wardrobe (0 to 1), night (0 to 1), black fog around Filip (0 to 1), and the side the nearest creature is on. */
+ function update(now,health,stamina,nearest,windStrength=0,rainStrength=0,{inside=0,night=0,black=0,pan=0}={}){
+  if(!ctx)return;
+  try{
+   // Inside, the weather is behind the wall. In the black fog there is no weather.
+   const wall=inside*9+black*20;
+   set('wind',-41+13*windStrength-wall,.8,{low:(1400+5200*windStrength)*(1-.85*inside)});
+   set('rain',rainStrength>.03?-42+13*rainStrength-wall:null,1,{low:8000-6900*inside});
+   // The night animals stop when something is near. Nobody says so.
+   set('night',night>.05&&nearest>70&&black<.2?-46+4*night-8*windStrength-wall*1.5:null,nearest>70?6:.9);
+   if(now>nextGust){if(nextGust&&windStrength>.3&&black<.3)event('gust',{pan:Math.random()*1.4-.7,volume:windStrength*(1-.7*inside)*1.3});nextGust=now+9+Math.random()*16;}
+   if((health<65||stamina<35)&&now-lastBreath>8){event('breathing',{volume:health<35?1.5:1});lastBreath=now;}
+   if(nearest<50&&now>nextGrowl){if(nextGrowl)event('growl',{pan:pan*.8,volume:Math.min(1.6,18/Math.max(9,nearest))});nextGrowl=now+7+Math.random()*9;}
+  }catch{}
+ }
+ return {init,event,step,update,setFlight,endFlight};
 }
+/** For the tests: every recording an event can ask for. */
+export const EVENT_SOUNDS=EVENTS;

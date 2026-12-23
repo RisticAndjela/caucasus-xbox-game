@@ -163,7 +163,7 @@ function drawPacked(mesh,mat){gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);const n
 const IDENTITY=identity(),NO_TINT=[1,1,1];gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
 
 const game={victims:[],mode:'start',camera:'third',x:START.x,z:START.z,y:groundHeightAt(START.x,START.z)+1.75,vy:0,yaw:0,pitch:-.08,grounded:true,playerHeading:0,moving:false,crouched:false,hidden:false,sprinting:false,monsters:MONSTER_SPAWNS.map(createEnemy),combat:createCombat(),survival:createSurvival(),objects:makeObjects(),clues:[],story:{},missions:createMissionState(),pins:[],fog:{strength:0,target:0,notified:false},weather:createWeather(),apparition:null,missionApparition:null,lightning:null,weatherRender:{rain:0,snow:0,bolt:0,flash:0},checkpoint:{...START},grab:null,climb:null,noise:null,distanceWalked:0,connected:false,frame:0};
-const sounds=createAudio();let worldTime=0,noiseId=0,attackHeld=false,charge=0,chargePending=false,suppressAttackUntilRelease=false,towerSoundPlayed=false,lastStepDistance=0,lastAutosave=0;
+const sounds=createAudio();let cabinStep=0,worldTime=0,noiseId=0,attackHeld=false,charge=0,chargePending=false,suppressAttackUntilRelease=false,towerSoundPlayed=false,lastStepDistance=0,lastAutosave=0;
 let lastRaveAmbient=-30,lastGroveAmbient=-60;
 let reduceFlashes=false;try{reduceFlashes=localStorage.getItem('caucasus-reduce-flashes')==='1';}catch{}function setReducedFlashes(value){reduceFlashes=!!value;$('reduce-flashes').checked=reduceFlashes;try{localStorage.setItem('caucasus-reduce-flashes',reduceFlashes?'1':'0');}catch{}}$('reduce-flashes').checked=reduceFlashes;$('reduce-flashes').addEventListener('change',()=>setReducedFlashes($('reduce-flashes').checked));
 const prologue=createPrologue(),lessons=createLessons();game.prologue=prologue;game.lessons=lessons;
@@ -232,6 +232,7 @@ function updateIntro(p,a,b,dt){
  const turned=Math.abs(game.yaw-(prologue.yaw??game.yaw))+Math.abs(game.pitch-(prologue.pitch??game.pitch));prologue.yaw=game.yaw;prologue.pitch=game.pitch;
  sounds.setFlight(prologue.engine*(prologue.stage==='fall'?Math.exp(-prologue.stepTime):1),prologue.stage==='fall'?Math.min(1.5,.6+prologue.speed/60):prologue.open?.55:.10);
  if(ui.veiled)return;
+ if(prologue.stage==='cabin'&&prologue.moving&&(cabinStep-=dt)<=0){cabinStep=.62;sounds.step('stone',false);}
  const input={forward:axis(['KeyW','ArrowUp'],['KeyS','ArrowDown'],-deadzone(a[1])),side:axis(['KeyD','ArrowRight'],['KeyA','ArrowLeft'],deadzone(a[0])),yaw:game.yaw,turned,light:btnEdge(p,7)||edges.has('KeyR'),use:btnEdge(p,5)||edges.has('KeyE'),height:prologue.stage==='fall'?game.y-groundHeightAt(game.x,game.z):Infinity};
  for(const e of advancePrologue(prologue,input,dt)){
   if(e.type==='sound')sounds.event(e.name);if(e.type==='say')ui.say(e.text,e.hold);if(e.type==='torch')game.survival.lightMode=1;
@@ -322,7 +323,7 @@ function showWays(o,from){
 function walkBelow(way){
  const line=passageLine(game.missions.flags),out=wayOut(way);if(line.flag)recordMissionFlag(game,line.flag);recordMissionFlag(game,way.id);
  Object.assign(game,{x:out.x,z:out.z,y:groundHeightAt(out.x,out.z)+1.75,vy:0,grounded:true,yaw:Math.PI,pitch:0,noise:null});game.weather.hour=(game.weather.hour+.6)%24;trail.length=0;game.watcher.figure=null;
- encounterDirector.remaining=Math.max(encounterDirector.remaining,40);currentStoryNpc=null;ui.cards([line.text],{hold:5,delay:.8});sounds.event('door');setMode('playing');saveProgress(game,previewMode);}
+ encounterDirector.remaining=Math.max(encounterDirector.remaining,40);currentStoryNpc=null;ui.cards([line.text],{hold:5,delay:.8});sounds.event('hatch');setMode('playing');saveProgress(game,previewMode);}
 function markQuestion(index){if(!questions.length)return;questionIndex=(index+questions.length)%questions.length;$(questions[questionIndex].row).focus?.({preventScroll:false});}
 function askAbout(id){const answer=askTopic(game,currentStoryNpc.id,id);if(!answer)return;$('inspect-text').textContent=answer.text;if(answer.flag)recordMissionFlag(game,answer.flag);
  if(answer.pin&&!game.pins.some(p=>p.name===answer.pin.name)&&savePin(game.pins,answer.pin,answer.pin.name).pin)$('inspect-text').textContent+='\n\n(Marked on your map.)';
@@ -373,7 +374,7 @@ function stayHidden(p,b,a,dt){
  if(btnEdge(p,7)||edges.has('KeyR')){cycleLight(game.survival);message(['Light off','Flashlight','Night vision'][game.survival.lightMode],1.5);}
  const hold=keys.has('ControlLeft')||keys.has('ControlRight')||!!b[6]?.pressed||(b[6]?.value||0)>.35,what=advanceBreath(hiding,dt,hold);
  if(what==='coats'&&searcher()>40)message(LONG_LINE,5);
- if(what==='gasp'){sounds.event('breath_near',{pan:0,volume:1.5});for(const m of game.monsters)if(m.state==='search'&&Math.hypot(m.x-game.x,m.z-game.z)<9)m.suspicion=Math.min(1,(m.suspicion||0)+.35);}
+ if(what==='gasp'){sounds.event('gasp');for(const m of game.monsters)if(m.state==='search'&&Math.hypot(m.x-game.x,m.z-game.z)<9)m.suspicion=Math.min(1,(m.suspicion||0)+.35);}
  const near=searcher();heartIn-=dt;if(near<NEAR&&heartIn<=0){heartIn=hiding.holding?.95:.72;sounds.event('heart',{volume:Math.min(1.2,5/near)});}
 }
 function throwStone(){if(game.survival.inventory.stones<=0){message('No stones left',1.5);return;}game.survival.inventory.stones--;game.noise={id:++noiseId,x:clampWorld(game.x+Math.sin(game.yaw)*22),z:clampWorld(game.z-Math.cos(game.yaw)*22),fromX:game.x,fromZ:game.z,fromY:game.y-.35,flight:.65,remaining:6};saveProgress(game,previewMode);}
@@ -543,9 +544,9 @@ function updateWorld(dt){
  if(game.noise){const before=game.noise.flight||0;game.noise.flight=Math.max(0,before-dt);if(before>0&&game.noise.flight===0)sounds.event('stone');game.noise.remaining-=dt;if(game.noise.remaining<=0)game.noise=null;}
  if(game.grab){game.grab.remaining-=dt;if(game.grab.presses>=3){const m=game.grab.enemy;m.stunRemaining=2;m.state='stunned';game.grab=null;message('It lets go',2);}else if(game.grab.remaining<=0){const lost=loseLeftArm(game.survival);sounds.event('bite');takeWound(game.survival,50);damagePlayer(50);if(lost)message('Your left arm is gone. Climbing will be harder',5);}}
  const healingBefore=game.survival.healing;advanceSurvival(game.survival,dt,{moving:game.moving,sprinting:game.sprinting});if(healingBefore>0&&game.survival.healing===0)saveProgress(game,previewMode);
- let closest=Infinity,visibleThreat=Infinity;
+ let closest=Infinity,visibleThreat=Infinity,nearestSide=0;
  advanceFilip(filipMotion,game,dt);advanceWildlife(wildlife,game,dt,{findSpot:findVisitorSpot,danger:game.monsters.find(m=>!['dead','mimic','emerging'].includes(m.state)&&Math.hypot(m.x-game.x,m.z-game.z)<90),threat:!!game.watcher.figure||game.monsters.some(m=>m.state!=='dead'&&Math.hypot(m.x-game.x,m.z-game.z)<75),resolve:(x,z,dx,dz)=>resolvePursuerMotion(x,z,dx,dz,{terrain:groundHeightAt,collision:rockCollision,trees:collisionTrees,covers:game.objects})});
- for(const m of game.monsters){updateGroundMist(m,dt);advanceCreature(m,dt);const range=Math.hypot(m.x-game.x,m.z-game.z);if(!['mimic','dead','emerging','retreat','called'].includes(m.state)&&!(m.state==='transforming'&&m.timer>1.55))closest=Math.min(closest,range);if(['chase','windup','lunge','leap_prepare','leap_air'].includes(m.state))visibleThreat=Math.min(visibleThreat,range);if(game.grab&&game.grab.enemy===m)continue;
+ for(const m of game.monsters){updateGroundMist(m,dt);advanceCreature(m,dt);const range=Math.hypot(m.x-game.x,m.z-game.z);if(!['mimic','dead','emerging','retreat','called'].includes(m.state)&&!(m.state==='transforming'&&m.timer>1.55)&&range<closest){closest=range;nearestSide=panOf(game,m.x,m.z);}if(['chase','windup','lunge','leap_prepare','leap_air'].includes(m.state))visibleThreat=Math.min(visibleThreat,range);if(game.grab&&game.grab.enemy===m)continue;
   const enemyX=m.x,enemyZ=m.z;
   const visible=seesPlayer(m,range);
   const canLeapTo=(x,z)=>!nearBunker(x,z)&&!insideLandmark(x,z,2)&&Math.hypot(x-game.x,z-game.z)>=5&&walkableHeight(x,z)<groundHeightAt(x,z)+.6&&!treeWithin(collisionTrees,x,z,1.6)&&!game.objects.some(o=>o.kind==='cover'&&Math.hypot(o.x-x,o.z-z)<3)&&Math.abs(groundHeightAt(x,z)-groundHeightAt(game.x,game.z))<7;
@@ -553,9 +554,9 @@ function updateWorld(dt){
    if(event.type==='transform_break')sounds.event('transform_break');if(['pursuit','reveal'].includes(event.type))sounds.event('roar');if(['spotted','windup','leap_warning'].includes(event.type))sounds.event('warning');
    if(event.type==='prey_attacked'){const n=game.objects.find(o=>o.id===event.id);if(n)n.predatorId=m.id;}
    if(event.type==='prey_eaten'){const n=game.objects.find(o=>o.id===event.id);if(n)n.predatorId=null;if(!game.victims.includes(event.id)){game.victims.push(event.id);saveProgress(game,previewMode);}if(range<65)sounds.event('bite');}
-   if(event.type==='listen')sounds.event('breath_near',{pan:panOf(game,m.x,m.z),volume:Math.min(1.5,6/Math.max(2,event.distance))});
+   if(event.type==='listen')sounds.event('sniff',{pan:panOf(game,m.x,m.z),volume:Math.min(1.5,6/Math.max(2,event.distance))});
    if(event.type==='found')sounds.event('low');
-   if(event.type==='dragged_out'){comeOut();if(!game.grab){game.grab={enemy:m,remaining:3.5,presses:0};sounds.event('door');message('It opens the door. Break free!',2.5);}}
+   if(event.type==='dragged_out'){comeOut();if(!game.grab){game.grab={enemy:m,remaining:3.5,presses:0};sounds.event('door_torn');message('It opens the door. Break free!',2.5);}}
    if(event.type==='windup')warn('It is about to attack',1.1);
    if(event.type==='leap_warning')warn('It is about to leap',1.1);
    if(event.type==='damage'){takeWound(game.survival,event.amount);damagePlayer(event.amount);}
@@ -563,7 +564,7 @@ function updateWorld(dt){
   }
   const enemyMove=resolvePursuerMotion(enemyX,enemyZ,m.x-enemyX,m.z-enemyZ,{terrain:groundHeightAt,collision:rockCollision,trees:collisionTrees,covers:game.objects,airborne:m.state==='leap_air',height:m.leapHeight||0,keepOutOfBunkers:true,bodies:m.state==='leap_air'?[]:bodiesNear(enemyX,enemyZ,[],game.monsters,m)});m.x=enemyMove.x;m.z=enemyMove.z;
  }
- nearestThreat=visibleThreat;$('danger').textContent=visibleThreat<90?(visibleThreat<32?'It is close':'Something is near'):'';worldTime+=dt;if(game.moving&&game.grounded&&game.distanceWalked-lastStepDistance>(game.crouched?3:game.sprinting?1.65:2.2)){lastStepDistance=game.distanceWalked;sounds.event(game.sprinting?'run':'walk');}if(worldTime-lastAutosave>20&&!game.grab&&!game.climb&&game.survival.healing<=0){lastAutosave=worldTime;saveProgress(game,previewMode);}if(!towerSoundPlayed&&Math.hypot(game.x+600,game.z+735)<45){towerSoundPlayed=true;sounds.event('footstep');message('Footsteps above',2);}buzzPhone(dt);if(Math.hypot(game.x-RAVE.x,game.z-RAVE.z)<135&&worldTime-lastRaveAmbient>28){lastRaveAmbient=worldTime;sounds.event('rave_echo');}if(Math.hypot(game.x-GROVE.x,game.z-GROVE.z)<120&&worldTime-lastGroveAmbient>50){lastGroveAmbient=worldTime;sounds.event('whisper');}sounds.update(worldTime,game.survival.health,game.survival.stamina,closest,game.weather.wind,game.weather.rain);
+ nearestThreat=visibleThreat;$('danger').textContent=visibleThreat<90?(visibleThreat<32?'It is close':'Something is near'):'';worldTime+=dt;if(game.moving&&game.grounded&&game.distanceWalked-lastStepDistance>(game.crouched?3:game.sprinting?1.65:2.2)){lastStepDistance=game.distanceWalked;sounds.step(game.inBunker?'stone':game.weather.snow>.3?'snow':'dirt',game.sprinting,game.crouched);}if(worldTime-lastAutosave>20&&!game.grab&&!game.climb&&game.survival.healing<=0){lastAutosave=worldTime;saveProgress(game,previewMode);}if(!towerSoundPlayed&&Math.hypot(game.x+600,game.z+735)<45){towerSoundPlayed=true;sounds.event('steps_above');message('Footsteps above',2);}buzzPhone(dt);if(Math.hypot(game.x-RAVE.x,game.z-RAVE.z)<135&&worldTime-lastRaveAmbient>28){lastRaveAmbient=worldTime;sounds.event('rave_echo');}if(Math.hypot(game.x-GROVE.x,game.z-GROVE.z)<120&&worldTime-lastGroveAmbient>50){lastGroveAmbient=worldTime;sounds.event('whisper');}sounds.update(worldTime,game.survival.health,game.survival.stamina,closest,game.weather.wind,game.weather.rain,{inside:game.inBunker?1:hiding.spot?.7:0,night:1-dayLighting(game.weather.hour).day,black:blackFogAt(game.blackFog,game.x,game.z),pan:nearestSide});
 }
 function findEncounterSpot(){const fx=Math.sin(game.yaw),fz=-Math.cos(game.yaw),rx=Math.cos(game.yaw),rz=Math.sin(game.yaw);for(const dist of [55,65,75])for(const side of [0,-8,8,-16,16]){const x=clampWorld(game.x+fx*dist+rx*side),z=clampWorld(game.z+fz*dist+rz*side),y=groundHeightAt(x,z);if(Math.abs(Math.atan2(y+2-game.y,dist)-game.pitch)>.5)continue;let blocked=false;for(let k=1;k<=8;k++){const t=k/9,px=game.x+(x-game.x)*t,pz=game.z+(z-game.z)*t,ray=game.y+(y+2-game.y)*t;if(groundHeightAt(px,pz)>ray-.1||treeWithin(foliage,px,pz,1.8)){blocked=true;break;}}if(!blocked&&!nearBunker(x,z)&&!insideLandmark(x,z,2)&&walkableHeight(x,z)<y+1&&!throughBuilding({x:game.x,y:game.y,z:game.z},{x,y:y+2,z}))return {x,z};}return null;}
 // Prefer a visible, unobstructed spot for the scripted lightning silhouette.
