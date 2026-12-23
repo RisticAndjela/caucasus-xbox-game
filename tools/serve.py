@@ -22,6 +22,7 @@ class GameHandler(SimpleHTTPRequestHandler):
         ".css": "text/css",
         ".json": "application/json",
         ".svg": "image/svg+xml",
+        ".webm": "video/webm",
         ".webp": "image/webp",
         ".woff2": "font/woff2",
     }

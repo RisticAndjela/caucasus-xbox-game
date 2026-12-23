@@ -67,7 +67,7 @@
 
 <div id="pause-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
   <div class="pause-menu"><h2 id="pause-title">Paused</h2>
-    <nav class="menu" aria-label="Pause menu"><button id="resume" type="button">Continue</button><button id="skip-intro" type="button" class="hidden">Skip the intro</button><button id="pause-journal" type="button">Journal</button><button id="pause-map" type="button">Map</button><button id="hud-toggle" type="button">On-screen information<small id="hud-setting">Only when needed</small></button><label class="flash-setting"><input id="reduce-flashes" type="checkbox"><span>Softer lightning<small class="when-on">On</small><small class="when-off">Off</small></span></label></nav>
+    <nav class="menu" aria-label="Pause menu"><button id="resume" type="button">Continue</button><button id="skip-intro" type="button" class="hidden">Skip the intro</button><button id="pause-journal" type="button">Journal</button><button id="pause-map" type="button">Map</button><button id="pause-phone" type="button" class="hidden">Phone</button><button id="hud-toggle" type="button">On-screen information<small id="hud-setting">Only when needed</small></button><label class="flash-setting"><input id="reduce-flashes" type="checkbox"><span>Softer lightning<small class="when-on">On</small><small class="when-off">Off</small></span></label></nav>
   </div>
   <dl class="controls">
     <div><dt><kbd class="key">W A S D</kbd><kbd class="pad-key">Left stick</kbd></dt><dd>Walk</dd></div>
@@ -97,6 +97,15 @@
   <div class="inspect-box"><h2 id="inspect-title"></h2><p id="inspect-text" tabindex="-1"></p>
     <div id="story-choices" class="menu hidden"><button id="story-choice-a" type="button"><kbd class="key">1</kbd><kbd class="pad-key">A</kbd><span id="story-choice-a-text"></span></button><button id="story-choice-b" type="button"><kbd class="key">2</kbd><kbd class="pad-key">X</kbd><span id="story-choice-b-text"></span></button></div>
     <button id="close-inspect" type="button" class="text-button"><kbd class="key">E</kbd><kbd class="pad-key">B</kbd> Leave</button></div>
+</div>
+
+<div id="phone-screen" class="screen hidden" role="dialog" aria-modal="true" aria-label="Phone">
+  <div class="phone"><div class="phone-glass">
+    <div class="phone-status"><span id="phone-clock"></span><span>No signal</span><span>1%</span></div>
+    <div id="phone-page"></div>
+    <svg class="phone-crack" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true"><path d="M100 22 71 38 62 31 40 47 0 41M71 38 78 66 66 88 73 121M62 31 55 0M40 47 31 71M78 66 100 74M40 47 48 58 66 88"/></svg>
+  </div></div>
+  <footer class="hint-bar"><span></span><span class="hints"><span><kbd class="key">Arrows</kbd><kbd class="pad-key">D-pad</kbd> Choose</span><span><kbd class="key">Enter</kbd><kbd class="pad-key">A</kbd> Open</span><button id="phone-back" type="button" class="text-button" tabindex="-1"><kbd class="key">Esc</kbd><kbd class="pad-key">B</kbd> Back</button></span></footer>
 </div>
 
 <div id="fatal" class="screen hidden"><div class="fatal-box"><h2>The game can’t start</h2><p id="fatal-message"></p></div></div>

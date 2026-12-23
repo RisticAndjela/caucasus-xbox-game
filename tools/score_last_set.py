@@ -1,0 +1,125 @@
+"""Sound for "The last set", then the finished video for the phone.
+
+Usage: python3 tools/score_last_set.py FRAMES_FOLDER
+Everything heard is made here from sines and noise; needs NumPy and ffmpeg.
+"""
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+import numpy as np
+
+RATE, LENGTH, BEAT = 48000, 483 / 24, 60 / 124
+N = int(RATE * LENGTH)
+rng = np.random.default_rng(7)
+OUT = Path(__file__).resolve().parent.parent / "assets/phone"
+
+
+def lowpass(x, hz):
+    spectrum = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / RATE)
+    return np.fft.irfft(spectrum / (1 + (f / hz) ** 4) ** 0.5, len(x))
+
+
+def highpass(x, hz):
+    return x - lowpass(x, hz)
+
+
+def put(track, at, sound, gain=1.0):
+    i = int(at * RATE)
+    part = sound[: max(0, len(track) - i)]
+    track[i : i + len(part)] += part * gain
+
+
+def span(seconds):
+    return np.arange(int(seconds * RATE)) / RATE
+
+
+def music(seconds):
+    out = np.zeros(int(seconds * RATE))
+    t = span(0.34)
+    kick = np.sin(2 * np.pi * (46 * t + 9 * (1 - np.exp(-t * 26)))) * np.exp(-t * 9)
+    h = span(0.06)
+    hat = highpass(rng.normal(size=len(h)), 6000) * np.exp(-h * 70)
+    b = span(BEAT / 2)
+    notes = [55, 55, 65.4, 55, 55, 49, 65.4, 73.4]
+    for i in range(int(seconds / BEAT) + 1):
+        put(out, i * BEAT, kick, 0.9)
+        put(out, (i + 0.5) * BEAT, hat, 0.10)
+        hz = notes[i % 8]
+        saw = 2 * ((b * hz) % 1) - 1
+        put(out, (i + 0.5) * BEAT, lowpass(saw * np.minimum(1, (BEAT / 2 - b) * 60), 420), 0.42)
+        for k, ratio in enumerate([4, 4.757, 5.993, 8]):
+            s = span(0.16)
+            put(out, (i + k / 4) * BEAT, np.sin(2 * np.pi * hz * ratio * s) * np.exp(-s * 26), 0.085)
+    return out
+
+
+# The set, then a tape dragged to a stop.
+rate = np.ones(N)
+t = np.arange(N) / RATE
+drag = (t > 6.6) & (t < 7.45)
+rate[drag] = np.clip(1 - (t[drag] - 6.6) / 0.85, 0, 1) ** 0.8
+rate[t >= 7.45] = 0
+position = np.cumsum(rate) / RATE
+song = music(9)
+played = np.interp(position * RATE, np.arange(len(song)), song) * (t < 7.45)
+# Heard through a small microphone, on an empty floor.
+room = played.copy()
+for delay, gain in [(0.043, 0.32), (0.097, 0.24), (0.181, 0.15), (0.31, 0.09)]:
+    k = int(delay * RATE)
+    room[k:] += played[:-k] * gain
+mix = np.tanh(highpass(room, 70) * 1.5) * 0.42
+
+wind = lowpass(rng.normal(size=N), 260)
+mix += wind / np.abs(wind).max() * 0.055 * (0.7 + 0.3 * np.sin(t * 0.9))
+hum = (np.sin(2 * np.pi * 50 * t) + 0.5 * np.sin(2 * np.pi * 150 * t)) * 0.018
+mix += hum * (((t > 7.5) & (t < 8.6)) | ((t > 9.4) & (t < 12.2)) | ((t > 15) & (t < 17.4)))
+
+
+def switch(at, gain=0.25):
+    s = span(0.05)
+    put(mix, at, lowpass(rng.normal(size=len(s)), 3000) * np.exp(-s * 120), gain)
+
+
+for at in (8.6, 9.4, 12.2, 13.05, 13.17, 15.0, 17.4):
+    switch(at)
+
+
+def step(at, gain):
+    s = span(0.4)
+    put(mix, at, np.sin(2 * np.pi * (52 * s - 18 * s**2)) * np.exp(-s * 13) + lowpass(rng.normal(size=len(s)), 700) * np.exp(-s * 30) * 0.5, gain)
+
+
+# Bare feet on boards, nearer each time; then something heavy taken away.
+for at, gain in [(10.35, 0.10), (11.0, 0.14), (11.6, 0.19), (12.5, 0.26), (12.85, 0.3)]:
+    step(at, gain)
+step(13.5, 0.55)
+s = span(1.1)
+drag_sound = lowpass(highpass(rng.normal(size=len(s)), 180), 900) * np.sin(np.pi * s / 1.1) * (0.6 + 0.4 * np.sin(s * 21))
+put(mix, 13.75, drag_sound, 0.16)
+# The tape tries once more, a few notes.
+for i, hz in enumerate([220, 261.6, 207.7]):
+    s = span(0.7)
+    put(mix, 15.35 + i * 0.52, np.sin(2 * np.pi * hz * (1 + 0.012 * np.sin(s * 19)) * s) * np.exp(-s * 5), 0.05)
+# Slow breathing that belongs to whoever holds the phone.
+for at in (9.9, 14.2, 16.3, 18.3, 19.35):
+    s = span(0.85)
+    put(mix, at, lowpass(highpass(rng.normal(size=len(s)), 500), 1500) * np.sin(np.pi * s / 0.85) ** 2, 0.075 if at < 17 else 0.13)
+mix[-int(0.02 * RATE) :] *= np.linspace(1, 0, int(0.02 * RATE))
+mix = np.clip(mix * 0.85, -0.95, 0.95)
+
+frames = Path(sys.argv[1])
+sound = frames / "sound.wav"
+with wave.open(str(sound), "wb") as f:
+    f.setnchannels(1)
+    f.setsampwidth(2)
+    f.setframerate(RATE)
+    f.writeframes((mix * 32767).astype("<i2").tobytes())
+OUT.mkdir(parents=True, exist_ok=True)
+subprocess.run(
+    ["ffmpeg", "-y", "-v", "error", "-framerate", "24", "-i", str(frames / "%04d.jpg"), "-i", str(sound), "-vf", "scale=540:960:flags=lanczos", "-c:v", "libvpx-vp9", "-crf", "38", "-b:v", "0", "-row-mt", "1", "-cpu-used", "3", "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", "64k", "-shortest", str(OUT / "last-set.webm")],
+    check=True,
+)
+subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(frames / "0040.jpg"), "-quality", "82", str(OUT / "last-set.webp")], check=True)

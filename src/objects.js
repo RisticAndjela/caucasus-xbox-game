@@ -8,6 +8,7 @@ export const WORLD_OBJECTS=[
  {id:'bandages',kind:'item',x:70,z:445,item:'medkit',title:'FIRST-AID KIT',visual:'medical'},
  {id:'trail_water',kind:'item',x:-110,z:700,item:'water',title:'WATER BOTTLE',visual:'water'},
  {id:'energy',kind:'item',x:480,z:745,item:'energy',title:'ENERGY BAR',visual:'supply'},
+ {id:'phone',kind:'item',x:172,z:603,item:'phone',title:'PHONE',visual:'phone'},
  {id:'camp_checkpoint',kind:'checkpoint',x:550,z:725,title:'WRESTLING CAMP',visual:'camp'},
  {id:'abandoned_bag',kind:'trace',x:-335,z:125,title:'THE MISSING HIKER',text:'A torn backpack lies beside the trail. The strap has been pulled clean apart. A faint scraping comes from the trees, then stops.',visual:'bag'},
  {id:'bag_supplies',kind:'item',hidden:true,x:0,z:0,item:'medkit',title:'BACKPACK SUPPLIES',visual:'supply'},

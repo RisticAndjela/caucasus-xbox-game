@@ -16,7 +16,7 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
  function applyHud(){$('ui').classList.toggle('full-hud',full);$('hud-setting').textContent=full?'Always visible':'Only when needed';}
  function setFull(value){full=!!value;applyHud();try{store?.setItem(HUD_KEY,full?'full':'quiet');}catch{}}
  function select(index){if(!menu)return;const items=visibleItems();if(!items.length)return;menuIndex=(index+items.length)%items.length;$(items[menuIndex]).focus?.({preventScroll:true});}
- const MENUS={start:['play','new-game','replay-intro'],pause:['resume','skip-intro','pause-journal','pause-map','hud-toggle','reduce-flashes']};
+ const MENUS={start:['play','new-game','replay-intro'],pause:['resume','skip-intro','pause-journal','pause-map','pause-phone','hud-toggle','reduce-flashes']};
  const visibleItems=()=>(MENUS[menu]||[]).filter(id=>!$(id).classList.contains?.('hidden')&&!$(id).disabled);
  // White words on black while the world waits underneath. Any key lifts it.
  function lift(){if(veil&&now()-veil.start>500)veil.end=Math.min(veil.end,now());}
@@ -28,7 +28,7 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
  for(const type of ['mousemove','keydown','pointerdown'])globalThis.addEventListener?.(type,touch);
  for(const [name,ids] of Object.entries(MENUS))for(const id of ids){$(id).addEventListener('focus',()=>{if(menu===name)menuIndex=Math.max(0,visibleItems().indexOf(id));});$(id).addEventListener('mouseenter',()=>$(id).focus?.({preventScroll:true}));}
  $('hud-toggle').addEventListener('click',()=>setFull(!full));
- applyHud();$('skip-intro').classList.toggle('hidden',true);$('replay-intro').classList.toggle('hidden',true);
+ applyHud();$('skip-intro').classList.toggle('hidden',true);$('pause-phone').classList.toggle('hidden',true);$('replay-intro').classList.toggle('hidden',true);
  return {
   get full(){return full;},setFull,lift,
   get veiled(){return !!veil;},

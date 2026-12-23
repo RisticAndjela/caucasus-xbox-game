@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync,readFileSync} from 'node:fs';
+import {APPS,CONTACT,NOTES,SQUARE_TEXT,VIDEO,VIDEO_STILL,createPhone,openPhone,phoneChoices,choosePhone,movePhone,backPhone,advancePhone,nearbyDistance,stepRanking,phoneGlow} from '../src/phone.js';
+import {makeObjects} from '../src/objects.js';
+import {distanceToTrail,START} from '../src/world.js';
+import {snapshotGame,validateSnapshot,applySnapshot} from '../src/save.js';
+import {createSurvival} from '../src/survival.js';
+const open=id=>{const p=createPhone();openPhone(p);assert.equal(choosePhone(p,APPS.findIndex(a=>a.id===id)),'open');return p;};
+test('the only contact is Andjela, and calling always ends without a signal',()=>{const p=open('contacts');assert.equal(CONTACT,'Andjela');assert.deepEqual(phoneChoices(p),['andjela']);choosePhone(p);assert.equal(p.page,'contact');
+ for(let i=0;i<3;i++){assert.equal(choosePhone(p),'dial');assert.equal(p.page,'calling');assert.equal(choosePhone(p),null);assert.equal(advancePhone(p,1),null);assert.equal(advancePhone(p,5),'no-signal');assert.equal(p.page,'no-signal');}
+ backPhone(p);assert.equal(p.page,'contact');backPhone(p);backPhone(p);assert.equal(p.page,'home');assert.equal(backPhone(p),'close');});
+test('hanging up while it rings goes back to the contact and never reports later',()=>{const p=open('contacts');choosePhone(p);choosePhone(p);backPhone(p);assert.equal(p.page,'contact');assert.equal(advancePhone(p,9),null);assert.equal(p.page,'contact');});
+test('the gallery holds the grey square, and a second picture only from the second opening',()=>{const p=open('photos');assert.deepEqual(phoneChoices(p),['square']);choosePhone(p);assert.equal(p.page,'photo');assert.equal(p.photo,0);assert.match(SQUARE_TEXT,/^Did you think/);
+ const q=createPhone();assert.equal(openPhone(q),false);assert.equal(openPhone(q),true);q.picture={width:1,height:1};choosePhone(q,1);assert.deepEqual(phoneChoices(q),['square','now']);choosePhone(q,1);assert.equal(q.photo,1);});
+test('the video of the last set can be played and both of its files are bundled',()=>{const p=open('videos');assert.equal(choosePhone(p),'play');assert.equal(p.page,'video');assert.equal(choosePhone(p),'play');for(const path of [VIDEO,VIDEO_STILL])assert.ok(existsSync(new URL('../'+path.slice(2),import.meta.url)),path);});
+test('apps are walked as a grid, lists as a line, without leaving either',()=>{const p=createPhone();openPhone(p);assert.equal(movePhone(p,-1,0),false);movePhone(p,1,0);movePhone(p,1,0);assert.equal(p.index,2);assert.equal(movePhone(p,1,0),false);movePhone(p,0,1);assert.equal(p.index,5);assert.equal(movePhone(p,0,1),false);
+ const n=open('notes');for(let i=0;i<9;i++)movePhone(n,0,1);assert.equal(n.index,NOTES.length-1);choosePhone(n);assert.equal(n.note,NOTES.length-1);assert.deepEqual(phoneChoices(n),[]);backPhone(n);assert.equal(n.index,NOTES.length-1,'going back keeps the place');});
+test('passing on the stranger brings them nearer, never all the way',()=>{const p=open('nearby');let last=nearbyDistance(p);for(let i=0;i<4;i++){choosePhone(p,0);assert.ok(nearbyDistance(p)<last);last=nearbyDistance(p);}choosePhone(p,0);assert.equal(nearbyDistance(p),1);choosePhone(p,1);assert.equal(p.matched,true);});
+test('somebody else has walked almost as far',()=>{for(const d of [0,1,3210]){const [a,b]=stepRanking(d);assert.equal(a.steps-b.steps,3);assert.ok(b.steps>=0);}});
+test('it lies beside a trail, away from the start, and lights up now and then',()=>{const o=makeObjects().find(o=>o.id==='phone');assert.ok(distanceToTrail(o.x,o.z)<8);assert.ok(Math.hypot(o.x-START.x,o.z-START.z)>100);assert.equal(phoneGlow(1),1);assert.equal(phoneGlow(6),0);});
+test('having picked it up is saved',()=>{const make=()=>({objects:makeObjects(),checkpoint:{...START},camera:'third',clues:[],survival:createSurvival()}),g=make();g.objects.find(o=>o.id==='phone').collected=true;const saved=validateSnapshot(JSON.parse(JSON.stringify(snapshotGame(g))),makeObjects());assert.ok(saved);const back=make();applySnapshot(back,saved,()=>0);assert.equal(back.objects.find(o=>o.id==='phone').collected,true);});
+test('every key shown for the phone has a controller label',()=>{const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),part=html.slice(html.indexOf('id="phone-screen"'),html.indexOf('id="fatal"'));assert.equal((part.match(/class="key"/g)||[]).length,3);assert.equal((part.match(/class="pad-key"/g)||[]).length,3);});

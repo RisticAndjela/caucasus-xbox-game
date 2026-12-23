@@ -83,6 +83,12 @@ The current missions provide objectives and rewards within the prototype; they d
 
 The map includes **ABANDONED STAGE** and **THE SILENT GROVE**. The stage has a still DJ, abandoned equipment and occasional faint electronic pulses; the body and stage use simple prototype graphics. Its back wall, console, speakers and columns block movement; the front is open. The grove contains a dead-end lane and a narrow route between tree trunks. The dead end can be exited by returning to its entrance. These are additions to the fictional map; mountain views and major routes remain open.
 
+## The phone
+
+A cracked phone lies beside the trail from the starting point to the abandoned stage. It lights up and buzzes now and then, and can be heard before it is seen. Pick it up with E / RB. Afterwards open it with P, or from the pause menu with a controller. Choose with the arrow keys or D-pad, open with Enter / A, go back with Esc / B. The world waits while it is open.
+
+It has one contact, Andjela; calling her ends in **No signal**. There are also photos, a video from the stage, notes, a step counter and an app for meeting people nearby. Nothing on it is needed to finish a mission. Whether it has been picked up is saved with progress.
+
 ## Map pins
 
 Open the large map with M / Tab, D-pad up or View. With a mouse, click a location; click an existing pin to edit it. On a controller, move the map cursor with the left stick and press A to create or edit a pin. Arrow keys move the cursor on a keyboard, and Enter opens the editor.
