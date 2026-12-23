@@ -24,6 +24,7 @@ Wardrobes, breath and the search are in `src/hiding.js`; the creature's `search`
 
 - A new building or wall-sized object must also go in `LANDMARK_SOLIDS` (`src/landmarks.js`) with a height. Movement, creature routes, sight lines, camera and spawn checks use it.
 - New `hasClearSight` calls in `src/game.js` need `blocked:throughBuilding`, or characters see through houses.
+- Houses, towers and the chapel are built in `src/buildings.js`. A corner carries light and how the picture lies instead of a color (`paint`); draw such geometry only with materials 3 to 6. Scanned things (furniture, barrels, what can be picked up, the wardrobes) are placed in `src/things.js`; barrels and chests outside are solid through `THING_SOLIDS`, furniture in shelters through `bunkerFurniture`. Plain box props are drawn with `crafted()`, which lays wood grain over brown.
 - Creatures never enter bunkers. Houses cannot be entered; the old tower can, by its south door.
 - New HUD text needs a key label for both keyboard and controller (`.key` / `.pad-key`). Show things only when they matter. The main target is Edge on Xbox Series S (`src/console.js`): no action may depend only on Menu or View.
 - Light and fog colors belong in `src/atmosphere.js`, rendering passes in `src/renderer.js`, trees and grass in `src/nature.js`. What is in sight, ground chunks and grass tiles are in `src/view.js`; new things drawn far away need an `inView` check.

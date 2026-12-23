@@ -2,6 +2,8 @@ import {RAVE} from './dread-world.js';
 import {groundHeightAt,LANDMARKS} from './world.js';
 import {HIDEOUT_SOLIDS} from './hiding.js';
 import {WINTER_SOLIDS} from './winter.js';
+import {HOUSES,TOWER_DOOR} from './buildings.js';
+import {THING_SOLIDS} from './things.js';
 import {BUNKERS,bunkerWalls} from './bunkers.js';
 // Simple solid footprints matching the new landmark meshes; the chapel is decorative, not enterable.
 // height is how far each one rises above the ground, for sight lines and the camera.
@@ -10,16 +12,16 @@ export const LANDMARK_SOLIDS=[{x:-1085,z:205,halfX:6,halfZ:6,height:29},{x:-925,
  {x:RAVE.x,z:RAVE.z-10,halfX:29,halfZ:.275,height:12},{x:RAVE.x,z:RAVE.z+1,halfX:4.5,halfZ:1.25,height:1.35},
  ...[-1,1].map(side=>({x:RAVE.x+side*23,z:RAVE.z+1,halfX:2,halfZ:1.5,height:5.8})),
  ...[-28,-20,20,28].flatMap(dx=>[-9,9].map(dz=>({x:RAVE.x+dx,z:RAVE.z+dz,halfX:.35,halfZ:.35,height:15}))),
- // Cabins at the camp, village and weather station: the footprints buildCabins draws.
- ...[[550,760,3],[-1000,260,4],[930,-580,2]].flatMap(([x,z,count])=>Array.from({length:count},(_,i)=>({x:x+i*30-(count-1)*15,z:z+(i%2)*24,halfX:9,halfZ:6.5,height:10}))),
+ // Cabins at the camp, village and weather station: the footprints of the houses in buildings.js.
+ ...HOUSES.map(h=>({x:h.x,z:h.z,halfX:9,halfZ:6.5,height:10})),
  // Old tower: four walls around an open floor, with its doorway to the south.
- {x:-620,z:-773,halfX:15,halfZ:2,height:48},...[-1,1].flatMap(side=>[{x:-620+side*13,z:-760,halfX:2,halfZ:13,height:48},{x:-620+side*10,z:-747,halfX:4,halfZ:2,height:48}]),
+ {x:-620,z:-773,halfX:15,halfZ:2,height:48},...[-1,1].flatMap(side=>[{x:-620+side*13,z:-760,halfX:2,halfZ:13,height:48},{x:-620+side*(15+TOWER_DOOR)/2,z:-747,halfX:(15-TOWER_DOOR)/2,halfZ:2,height:48}]),
  // Wooden signposts beside the named places, and the summit cross. The village
  // signpost stands inside a cabin, so that cabin already covers it.
  ...LANDMARKS.filter(p=>p.type!=='tower'&&p.type!=='summit'&&p.type!=='ruins').map(p=>({x:p.x+20,z:p.z,halfX:.5,halfZ:.5,height:9})),
  {x:0,z:-1160,halfX:.85,halfZ:.85,height:22},
  // The laid table, the scale, the wreck beyond the ridge and the two cellars.
- ...WINTER_SOLIDS,...HIDEOUT_SOLIDS];
+ ...WINTER_SOLIDS,...HIDEOUT_SOLIDS,...THING_SOLIDS];
 export function insideLandmark(x,z,pad=.3){return LANDMARK_SOLIDS.some(b=>Math.abs(x-b.x)<b.halfX+pad&&Math.abs(z-b.z)<b.halfZ+pad);}
 export function resolveLandmarkMotion(x,z,dx,dz){const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15)),sx=dx/count,sz=dz/count;let px=x,pz=z,blocked=false;
  // Someone already inside may move along or out, never deeper.

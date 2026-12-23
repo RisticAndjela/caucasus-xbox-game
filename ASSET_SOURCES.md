@@ -2,7 +2,7 @@
 
 The models and textures below are from [Poly Haven](https://polyhaven.com/) and are available under its [CC0 license](https://polyhaven.com/license). The photogrammetry meshes were simplified for WebGL and use bundled 1K diffuse maps. Their original normal maps light the close-range meshes; the ARM maps are included but not used. `tools/simplify_scans.py` makes the close and distant versions.
 
-Buildings, roofs, wood and bunkers use local 2K diffuse and 1K OpenGL normal maps. The renderer uses approximate triplanar lighting rather than full PBR: the normal maps affect lighting but do not change the 3D geometry.  All assets needed to run this version are included in the package.
+Bunkers and bare trees use local 2K diffuse and 1K OpenGL normal maps. The renderer uses approximate triplanar lighting rather than full PBR: the normal maps affect lighting but do not change the 3D geometry.  All assets needed to run this version are included in the package.
 
 - [Rock 09](https://polyhaven.com/a/rock_09)
 - [Boulder 01](https://polyhaven.com/a/boulder_01)
@@ -10,15 +10,18 @@ Buildings, roofs, wood and bunkers use local 2K diffuse and 1K OpenGL normal map
 - [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02)
 - [Rock Face](https://polyhaven.com/a/rock_face) — an included older texture
 - [Rock Face 03](https://polyhaven.com/a/rock_face_03) — an included older texture
-- [Rock Wall 09](https://polyhaven.com/a/rock_wall_09) — tower and house walls
-- [Roof Slates 02](https://polyhaven.com/a/roof_slates_02) — roofs
-- [Rough Wood](https://polyhaven.com/a/rough_wood) — doors, signs and structures
 - [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008) — bunkers
 - [Pine Bark](https://polyhaven.com/a/pine_bark) — bare trees
 
 Mountains and rocks use `assets/wet_rock.jpg`, a previously generated texture that came with the project.
 
 The protagonist and fallback creature use previously generated textures and procedural placeholder geometry. The normal creature render uses the CC0 model described below.
+
+## Buildings and things
+
+The houses, towers and chapel are procedural geometry (`src/buildings.js`). Their pictures in `assets/surfaces/` are made by `tools/forest/pack.py` from Poly Haven textures (CC0): [castle_wall_slates](https://polyhaven.com/a/castle_wall_slates) (houses), [rock_wall_08](https://polyhaven.com/a/rock_wall_08) (the old tower), [grey_roof_01](https://polyhaven.com/a/grey_roof_01) (roofs), [old_planks_02](https://polyhaven.com/a/old_planks_02) (wood).
+
+`assets/things/` holds scanned models, cut to size and packed together by `tools/forest/kit.py`. The backpack is the [Hiking Backpack](https://tevy.dev/models/hiking-backpack) by tevy (CC0), the same that Filip wears. The rest are from Poly Haven (CC0): [GothicCabinet_01](https://polyhaven.com/a/GothicCabinet_01), [medical_box](https://polyhaven.com/a/medical_box), [vintage_radio_transceiver](https://polyhaven.com/a/vintage_radio_transceiver), [Lantern_01](https://polyhaven.com/a/Lantern_01), [Camera_01](https://polyhaven.com/a/Camera_01), [modified_thermos](https://polyhaven.com/a/modified_thermos), [russian_food_cans_01](https://polyhaven.com/a/russian_food_cans_01), [old_military_crate](https://polyhaven.com/a/old_military_crate), [wooden_military_crate](https://polyhaven.com/a/wooden_military_crate), [old_bed_frame](https://polyhaven.com/a/old_bed_frame), [worn_metal_rack](https://polyhaven.com/a/worn_metal_rack), [barrel_stove](https://polyhaven.com/a/barrel_stove), [wooden_candlestick](https://polyhaven.com/a/wooden_candlestick), [wooden_bucket_01](https://polyhaven.com/a/wooden_bucket_01), [wine_barrel_01](https://polyhaven.com/a/wine_barrel_01), [wooden_axe](https://polyhaven.com/a/wooden_axe), [wicker_basket_01](https://polyhaven.com/a/wicker_basket_01), [wooden_ladder_02](https://polyhaven.com/a/wooden_ladder_02), [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01), [wooden_stool_01](https://polyhaven.com/a/wooden_stool_01), [painted_wooden_chair_01](https://polyhaven.com/a/painted_wooden_chair_01), [wooden_table_02](https://polyhaven.com/a/wooden_table_02), [old_gas_mask](https://polyhaven.com/a/old_gas_mask), [small_plastic_torch](https://polyhaven.com/a/small_plastic_torch), [carved_wooden_plate](https://polyhaven.com/a/carved_wooden_plate), [rusted_spade_01](https://polyhaven.com/a/rusted_spade_01), [binder_notebook](https://polyhaven.com/a/binder_notebook), [postcard_set_01](https://polyhaven.com/a/postcard_set_01).
 
 ## Interface
 

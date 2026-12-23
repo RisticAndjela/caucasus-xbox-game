@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Geometry,makeScenery} from '../src/world.js';
+import {unpackTrees} from '../src/nature.js';import {THINGS,LOOKS} from '../src/things.js';
 import {makeDetailedFir} from '../src/models3d.js';
 test('splitting world materials preserves every original triangle and collision placement',()=>{
  const old={rocks:[],trees:[]},current={rocks:[],trees:[]};
@@ -19,7 +20,7 @@ test('detailed fir still has all its branches when its bark is separated',()=>{
  assert.equal(complete.data.length,stem.data.length+crown.data.length);
 });
 test('all surface textures and their normal maps are bundled locally',()=>{
- for(const name of ['rock_wall_09','roof_slates_02','rough_wood','concrete_wall_008']){
+ for(const name of ['concrete_wall_008']){
   for(const suffix of ['diff_2k','nor_gl_1k']){
    const buffer=readFileSync(new URL(`../assets/polyhaven/${name}_${suffix}.jpg`,import.meta.url));
    assert.ok(buffer.length>50000,`${name} ${suffix} missing or empty`);
@@ -27,3 +28,4 @@ test('all surface textures and their normal maps are bundled locally',()=>{
   }
  }
 });
+test('walls, roofs, timber and the scanned things have their picture and relief',()=>{for(const name of ['surfaces/wall','surfaces/tower','surfaces/roof','surfaces/wood'])for(const end of ['','_nh'])assert.ok(readFileSync(new URL(`../assets/${name}${end}.webp`,import.meta.url)).length>50000);const kit=unpackTrees(new Uint8Array(readFileSync(new URL('../assets/things/things.bin',import.meta.url))).buffer);for(const name of [...THINGS.map(t=>t.name),...Object.values(LOOKS).flat().map(l=>l[0]),'cabinet'])assert.ok(kit[name],name);});

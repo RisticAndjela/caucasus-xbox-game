@@ -9,8 +9,13 @@ import {resolveTreeMotion} from '../src/foliage.js';
 test('every wall-sized box drawn at ground level is solid',()=>{
  const drawn=[],box=Geometry.prototype.box;Geometry.prototype.box=function(x,y,z,w,h,d,c){drawn.push({x,y,z,w,h,d});return box.call(this,x,y,z,w,h,d,c);};
  try{makeScenery({rocks:[],trees:[]},new Geometry(),Object.fromEntries(['wall','roof','wood','bark','needles'].map(k=>[k,new Geometry()])));makeRaveGeometry();}finally{Geometry.prototype.box=box;}
- const walls=drawn.filter(b=>{const g=groundHeightAt(b.x,b.z);return !(b.w===1.3&&b.d===1.3)&&b.y<g+1.8&&b.y+b.h>g+.6;});assert.ok(walls.length>30);
+ const walls=drawn.filter(b=>{const g=groundHeightAt(b.x,b.z);return !(b.w===1.3&&b.d===1.3)&&b.y<g+1.8&&b.y+b.h>g+.6;});assert.ok(walls.length>8);
  for(const b of walls)assert.ok(insideLandmark(b.x,b.z,.35),`nothing stops Filip at ${b.x},${b.z}`);
+});
+test('houses, chapel and towers are solid where their walls are drawn, and the tower door is open',()=>{
+ const wall=new Geometry(),layers=Object.fromEntries(['roof','wood','bark','needles'].map(k=>[k,new Geometry()]));makeScenery({rocks:[],trees:[]},new Geometry(),{...layers,wall,tower:wall});let seen=0;
+ for(let i=0;i<wall.data.length;i+=9){const [x,y,z]=wall.data.slice(i,i+3),g=groundHeightAt(x,z);if(y<g+.7||y>g+1.9)continue;seen++;assert.ok(insideLandmark(x,z,1.15),`nothing stops Filip at ${x},${z}`);}
+ assert.ok(seen>300);for(const dx of [-2.4,0,2.4])assert.equal(insideLandmark(-620+dx,-747,.3),false);
 });
 test('no item, character or bunker is sealed inside a building',()=>{for(const o of [...WORLD_OBJECTS,...NPCS,...BUNKERS])assert.equal(insideLandmark(o.x,o.z,.5),false,o.id);});
 test('touching a wall by a hair does not let anyone walk through it',()=>{const house=LANDMARK_SOLIDS.find(b=>b.halfZ===6.5);let x=house.x-house.halfX-.29,z=house.z;assert.equal(insideLandmark(x,z),true);for(let i=0;i<100;i++){const p=resolveLandmarkMotion(x,z,.2,0);x=p.x;z=p.z;}assert.ok(x<house.x-house.halfX);const b=BUNKERS[0];x=b.x-4.27;z=b.z;for(let i=0;i<100;i++){const p=resolveBunkerMotion(x,z,.2,0);x=p.x;z=p.z;}assert.ok(x<b.x-4);});

@@ -1,6 +1,7 @@
 // Every shader of the 3D world. Lighting is computed in linear light and
 // tone mapped at the end of each shader, so the passes can share an 8-bit target.
 const COMMON=`
+#define BEAM_STEPS 7
 uniform vec3 u_eye;uniform float u_time;uniform float u_dread;
 uniform vec3 u_lightDir;uniform vec3 u_lightColor;uniform vec3 u_fogColor;uniform vec3 u_fogGlow;
 uniform float u_fogDensity;uniform float u_fogBase;uniform float u_exposure;uniform float u_flash;
@@ -36,8 +37,8 @@ float lampLit(vec3 p,float bias){if(u_lampShadowOn<.5)return 1.0;vec4 q=u_lampMa
 // Light caught by the mist inside the beam, cut by whatever stands in it.
 vec3 lampMist(vec3 rayDir,float dist){
  if(u_lampOn<.01)return vec3(0.0);float reach=min(dist,38.0),sum=0.0,jitter=hash(gl_FragCoord.xy+fract(u_time)*61.0);
- for(int i=0;i<7;i++){float t=(float(i)+jitter)/7.0;t=t*t*reach;vec3 p=u_eye+rayDir*t,l=p-u_lampPos;float d=length(l);sum+=lampCone(l)/(1.0+.35*d+.05*d*d)*lampLit(p,.004)*(.4+t/reach);}
- return vec3(1.0,.96,.88)*sum*reach/7.0*u_lampOn*(.002+min(u_fogDensity,.03)*.52);
+ for(int i=0;i<BEAM_STEPS;i++){float t=(float(i)+jitter)/float(BEAM_STEPS);t=t*t*reach;vec3 p=u_eye+rayDir*t,l=p-u_lampPos;float d=length(l);sum+=lampCone(l)/(1.0+.35*d+.05*d*d)*lampLit(p,.004)*(.4+t/reach);}
+ return vec3(1.0,.96,.88)*sum*reach/float(BEAM_STEPS)*u_lampOn*(.002+min(u_fogDensity,.03)*.52);
 }
 `;
 const PRECISION=`#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -72,7 +73,7 @@ void main(){if(u_hairCut>.5&&texture2D(u_assetTexture,v_uv).a<.4)discard;if(u_ma
 
 // u_material: 0 vertex color or model texture, 1 terrain, 2 rock, 3 wall, 4 roof,
 // 5 wood, 6 concrete, 7 bark, 9 alpha-cut foliage, 10 glowing, 11 pictured fir, 12 steel,
-// 13 a trunk with its own picture of bark.
+// 13 a trunk with its own picture of bark, 15 a scanned thing.
 export const WORLD_FS=`#ifdef GL_OES_standard_derivatives
 #extension GL_OES_standard_derivatives : enable
 #endif
@@ -90,10 +91,12 @@ uniform sampler2D u_sunShadow;uniform mat4 u_sunMatrix;uniform float u_sunShadow
 // The lighter levels leave out the relief that shifts with the eye and the second, broader look.
 #ifdef PLAIN
 #define LAMP_TAPS 2
+#define RIPPLE 0.0
 #define RAISE(x)
 #define TWICE(map,a,b,k) texture2D(map,a).rgb
 #else
 #define LAMP_TAPS 4
+#define RIPPLE (noise(v_world.xz*.33)-.5)*.14
 #define RAISE(x) x
 #define TWICE(map,a,b,k) mix(texture2D(map,a).rgb,texture2D(map,b).rgb,k)
 #endif
@@ -124,7 +127,7 @@ void main(){
  if(u_hairCut>.5&&texture2D(u_assetTexture,v_uv).a*(1.0+dist*.02)<.4)discard;
  if(u_material<8.5||u_material>9.5)if(u_assetMode>.5&&dot(n,toEye)<-.25)n=-n;
  vec3 color=toLinear(v_color)*u_tint;float rough=.85,shine=.25,occlusion=1.0,through=0.0;
- float broad=noise(v_world.xz*.043),fine=noise(v_world.xz*.29);
+ float broad=0.0,fine=0.0;if(u_material<8.5){broad=noise(v_world.xz*.043);fine=noise(v_world.xz*.29);}
  if(u_assetMode>.5)color=toLinear(texture2D(u_assetTexture,v_uv).rgb)*u_tint;
  // 1 is Filip: worn cloth that takes the rain. 2 mutes the clothes of everyone
  // else to weathered wool, told from skin and hair by color. 3 is fur.
@@ -188,11 +191,27 @@ void main(){
   float wetness=clamp(.35+u_wet,0.0,1.0)*(1.0-moss*.7);color*=1.55-.35*wetness;rough=mix(.88,.60,wetness);shine=.18+.26*wetness;
   color=mix(color,vec3(.50,.55,.60),u_snow*smoothstep(.45,.85,n.y)*.8);
  }else if(u_material>2.5&&u_material<7.5){
-  vec3 w=blendWeights(n);float scale=u_material<3.5?.16:u_material<4.5?.14:u_material<5.5?.22:u_material<6.5?.25:.42;vec3 p=v_world*scale;
-  if(u_surfaceReady>.5){vec3 s=toLinear(triplanar(u_surface,p,w));color=u_material<4.5||u_material>5.5&&u_material<6.5?stoneColor(s):mix(vec3(dot(s,vec3(.33))),s,.45);if(u_material<3.5){color=mix(color,stoneColor(toLinear(triplanar(u_surface,p.yzx*.37+.31,w.yzx))),.45)*1.35;float damp=smoothstep(.42,.72,noise(v_world.xz*.21+v_world.y*.13)*.65+fine*.35);color=mix(color,vec3(.052,.062,.036),damp*.42);}if(u_material>6.5)color*=.55;}
-  if(u_normalReady>.5)n=triplanarNormal(u_surfaceNormal,p,w,n,1.0);
+  // Walls, roofs and timber are laid on each side as a mason would, never blended: the courses stay straight.
+  // Corners of a building carry sky, brightness and how the picture lies (buildings.js) in place of a color.
+  float scale=u_material<3.1?.27:u_material<3.5?.13:u_material<4.5?.30:u_material<5.5?.62:u_material<6.5?.25:.42;vec3 p=v_world*scale;
+  if(u_material>6.5){vec3 w=blendWeights(n);color=stoneColor(toLinear(triplanar(u_surface,p,w)))*.55;n=triplanarNormal(u_surfaceNormal,p,w,n,1.0);}
+  else{vec3 a=abs(n),side=a.x>a.z?vec3(0.0,0.0,n.x>0.0?-1.0:1.0):vec3(n.z>0.0?1.0:-1.0,0.0,0.0),rise;vec2 at;bool laid=v_color.r>1.5;
+   if(a.y>.95){side=vec3(1.0,0.0,0.0);rise=vec3(0.0,0.0,-1.0);at=vec2(p.x,-p.z);}
+   else{rise=normalize(vec3(0.0,1.0,0.0)-n*n.y);at=vec2(dot(p,side),p.y/max(rise.y,.3));}
+   float tone=1.0;
+   if(laid){occlusion=clamp(v_color.r-2.0,0.0,1.0);tone=v_color.g;float lie=v_color.b;if(lie>1.5){lie-=2.0;if(u_material>4.5){at=vec2(at.y,at.x);vec3 t=side;side=rise;rise=t;}}at+=vec2(lie*7.31,lie*3.17);}
+   vec3 h=texture2D(u_surfaceNormal,at).xyz;
+#ifndef PLAIN
+   if(u_material<4.5&&dist<30.0){vec2 slide=vec2(dot(toEye,side),dot(toEye,rise))/max(dot(toEye,n),.35);at+=slide*(h.z-.7)*.075*scale*(1.0-dist/30.0);h=texture2D(u_surfaceNormal,at).xyz;}
+#endif
+   vec3 s=toLinear(texture2D(u_surface,at).rgb);
+   if(u_material<3.1)s=stoneColor(s)*.36;else if(u_material<3.5)s=stoneColor(s)*1.75;else if(u_material<4.5)s=stoneColor(s)*.72;else if(u_material<5.5)s=mix(vec3(dot(s,vec3(.33))),s,.62)*.82;else s=stoneColor(s);
+   color=s*tone;
+   vec2 tilt=h.xy*2.0-1.0;tilt*=1.25;n=normalize(n*sqrt(max(.1,1.0-dot(tilt,tilt)))+side*tilt.x+rise*tilt.y);
+   if(u_material<5.5)occlusion*=.42+.58*smoothstep(.10,.62,h.z);
+   if(u_material<4.5){float damp=smoothstep(.42,.72,noise(v_world.xz*.21+v_world.y*.13)*.65+fine*.35);damp*=u_material<3.5?.45+.45*(1.0-h.z):.65;color=mix(color,vec3(.036,.046,.020)*(.5+.9*noise(at*31.0)),damp*(laid?1.0:.6));}}
   // Damp climbing from the ground, dark streaks running down.
-  float streak=noise(vec2((v_world.x+v_world.z)*1.6,v_world.y*.11));if(u_material<6.5)color*=.55+.6*smoothstep(.15,.75,streak)*(.75+.35*noise(v_world.xy*.4+v_world.z*.4));
+  float streak=noise(vec2((v_world.x+v_world.z)*1.6,v_world.y*.11));if(u_material<6.5)color*=.62+.5*smoothstep(.15,.75,streak)*(.75+.35*noise(v_world.xy*.4+v_world.z*.4));
   float wetness=clamp(.2+u_wet,0.0,1.0);color*=1.0-.35*wetness;rough=mix(.85,.45,wetness);shine=.3+.8*wetness;
   if(u_material>6.5){float green=smoothstep(.55,.8,noise(v_world.xy*1.3+v_world.z)+.25*n.x);color=mix(color,vec3(.028,.036,.016),green*.6);}
   color=mix(color,vec3(.50,.55,.60),u_snow*smoothstep(.5,.85,n.y)*.85);
@@ -208,7 +227,14 @@ void main(){
  if(u_material>10.5&&u_material<11.5){vec4 leaf=texture2D(u_assetTexture,v_uv,-.7);if(leaf.a*(1.0+min(dist,500.0)*.0016)<.50)discard;vec3 lie=texture2D(u_assetNormal,v_uv).rgb;vec3 q=vec3(lie.xy*2.0-1.0,0.0);q.z=sqrt(max(.05,1.0-dot(q.xy,q.xy)));vec3 to=normalize(v_normal);
   n=normalize(vec3(to.z*q.x,q.y+.12,-to.x*q.x)+to*q.z);color=toLinear(leaf.rgb)*v_color*u_tint;occlusion=mix(.25,1.0,lie.b);through=.45;rough=.7;shine=.3+.4*u_wet;color*=1.0-.30*u_wet;color=mix(color,vec3(.42,.47,.52),u_snow*smoothstep(.2,.8,n.y)*.5);}
  // Bark: damp and dark, green on one side and near the ground.
- if(u_material>12.5){color*=v_color*.72;occlusion=v_color.g;float green=smoothstep(.50,.80,noise(v_world.xz*1.7+v_world.y*.9)*.5+noise(v_world.zy*5.0)*.25+.22*n.x+.45*exp(-max(v_local.y,0.0)*22.0));color=mix(color,vec3(.034,.046,.016)*(.6+.8*noise(v_world.xy*13.0+v_world.z*9.0)),green*.70);
+#ifdef GL_OES_standard_derivatives
+ // 14: hand-made things of plain color. Brown is wood and gets its grain, cloth and paper get stains.
+ if(u_material>13.5&&u_material<14.5){vec3 ln=cross(dFdx(v_local),dFdy(v_local)),a=abs(ln),q=v_local*.9;vec2 at=a.y>max(a.x,a.z)?q.zx:a.x>a.z?q.zy:q.xy;at+=vec2(floor(v_color.r*97.0)*.37,floor(v_color.g*61.0)*.23);
+  float woody=smoothstep(.16,.40,(v_color.r-v_color.b)/max(v_color.r,.02)),grain=dot(toLinear(texture2D(u_surface,at).rgb),vec3(.33))/.085,stain=.62+.55*noise(v_local.xy*5.0+v_local.z*7.0)*(.6+.8*noise(v_local.zx*23.0));
+  color=v_color*u_tint*mix(stain,grain*(.55+.45*stain),woody);color=mix(vec3(dot(color,vec3(.33))),color,.8);vec2 h=texture2D(u_surfaceNormal,at).xy*2.0-1.0;vec3 up=abs(n.y)>.9?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0),t=normalize(cross(up,n));n=normalize(n+(t*h.x+cross(n,t)*h.y)*.9*woody);rough=.75;shine=.25+.4*u_wet;}
+#endif
+if(u_material>14.5){color=mix(vec3(dot(color,vec3(.33))),color,.72);float grime=smoothstep(.30,.75,noise(v_world.xy*3.1+v_world.z*2.3)*.6+noise(v_world.zx*11.0)*.4);color*=v_color*(.44+.30*grime);rough=.55;shine=.35+.4*u_wet;occlusion=.55+.45*smoothstep(-.02,.35,v_local.y);}
+ else if(u_material>12.5&&u_material<13.5){color*=v_color*.72;occlusion=v_color.g;float green=smoothstep(.50,.80,noise(v_world.xz*1.7+v_world.y*.9)*.5+noise(v_world.zy*5.0)*.25+.22*n.x+.45*exp(-max(v_local.y,0.0)*22.0));color=mix(color,vec3(.034,.046,.016)*(.6+.8*noise(v_world.xy*13.0+v_world.z*9.0)),green*.70);
   float wetness=clamp(.25+u_wet,0.0,1.0);color*=1.0-.40*wetness;rough=mix(.85,.45,wetness);shine=.3+.6*wetness;}
  // The creature's skin is black and running wet.
  if(u_wetSkin>.5){float slick=smoothstep(.35,.75,noise(vec2(v_uv.x*46.0,v_uv.y*17.0))*.6+noise(v_uv*130.0)*.4);color=color*.6+vec3(.0006);rough=mix(.58,.34,slick);shine=.10+.38*slick;}
@@ -220,7 +246,7 @@ void main(){
  vec3 result=color*(u_lightColor*direct*lit+ambient)*dark;
  result+=u_lightColor*lit*max(ndl,0.0)*specular(n,toEye,u_lightDir,rough)*shine*.22*dark;
  // At a low angle wet ground mirrors the dark woods at the foot of the sky.
- float fresnel=pow(1.0-max(dot(n,toEye),0.0),5.0),lift=reflect(rayDir,n).y;result+=(u_skyLight*.8+u_fogColor*.5)*mix(.30,1.0,smoothstep(.03,.34,lift+(noise(v_world.xz*.33)-.5)*.14))*fresnel*shine*(1.0-rough)*occlusion*dark;
+ float fresnel=pow(1.0-max(dot(n,toEye),0.0),5.0),lift=reflect(rayDir,n).y;result+=(u_skyLight*.8+u_fogColor*.5)*mix(.30,1.0,smoothstep(.03,.34,lift+RIPPLE))*fresnel*shine*(1.0-rough)*occlusion*dark;
  if(u_lampOn>.01){vec3 l=v_world-u_lampPos;float d=length(l),cone=lampCone(l);if(d<70.0&&cone>.001){vec3 toLamp=-l/max(d,.01);float facing=max(dot(n,toLamp),0.0);facing=mix(facing,.35+.65*facing,through);
   float seen=0.0;for(int i=0;i<LAMP_TAPS;i++){float a=hash(gl_FragCoord.xy+float(i))*6.2832;seen+=lampLit(v_world+normalize(v_normal)*.05+vec3(cos(a),sin(a*1.7),sin(a))*.018*(1.0+d*.12),.0014);}
   float power=cone*u_lampOn*seen/float(LAMP_TAPS)/(1.0+.05*d+.0034*d*d);
@@ -233,9 +259,9 @@ void main(){
  if(u_material>9.5&&u_material<10.5)result=color;
  float fog=fogAmount(v_world);result=mix(result,fogTint(rayDir),fog);result=mix(result,fogTint(rayDir)*.05,u_silhouette*(1.0-fog*.75));
  result+=lampMist(rayDir,dist);{float black=blackAmount(rayDir,dist);result=mix(result,u_fogColor*mix(.16,.018,black),black);}
- float smokeEdge=pow(clamp(abs(dot(normalize(v_normal),toEye)),0.0,1.0),1.8),smokeNoise=noise(v_world.xz*2.6+v_world.y*.45+u_time*.7)*.65+noise(v_world.zy*3.5-u_time*.4)*.35;
- float alpha=mix(u_opacity,u_opacity*smokeEdge*smokeNoise,u_smoke);result=mix(result,fogTint(rayDir)*.03,u_smoke);
- float shape=1.0-smoothstep(.08,.5,length(v_local.xz)),drift=noise(v_world.xz*.24+vec2(u_time*.15,-u_time*.1));alpha=mix(alpha,u_opacity*shape*(.22+.78*drift),u_groundMist);result=mix(result,fogTint(rayDir)*.03,u_groundMist);
+ float alpha=u_opacity;
+ if(u_smoke>0.0){float smokeEdge=pow(clamp(abs(dot(normalize(v_normal),toEye)),0.0,1.0),1.8),smokeNoise=noise(v_world.xz*2.6+v_world.y*.45+u_time*.7)*.65+noise(v_world.zy*3.5-u_time*.4)*.35;alpha=mix(u_opacity,u_opacity*smokeEdge*smokeNoise,u_smoke);result=mix(result,fogTint(rayDir)*.03,u_smoke);}
+ if(u_groundMist>0.0){float shape=1.0-smoothstep(.08,.5,length(v_local.xz)),drift=noise(v_world.xz*.24+vec2(u_time*.15,-u_time*.1));alpha=mix(alpha,u_opacity*shape*(.22+.78*drift),u_groundMist);result=mix(result,fogTint(rayDir)*.03,u_groundMist);}
  gl_FragColor=vec4(toneMap(result),alpha);
 }`;
 

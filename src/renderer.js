@@ -8,8 +8,8 @@ const UNITS={rock:0,surface:1,hiker:2,creature:3,assetTexture:4,surfaceNormal:5,
 export const QUALITY=[
  {scale:1,sun:2048,lamp:1024,grass:42,meadow:170,mist:22,every:2,near:95,firs:34,scan:60,shades:64,litter:100},
  {scale:.84,sun:1024,lamp:1024,grass:34,meadow:150,mist:13,every:2,near:65,firs:18,scan:40,shades:44,litter:70},
- {scale:.7,sun:1024,lamp:512,grass:22,meadow:110,mist:8,every:3,near:45,firs:8,scan:26,shades:22,litter:38,light:true},
- {scale:.54,sun:512,lamp:512,grass:16,meadow:85,mist:5,every:4,near:30,firs:5,scan:18,shades:12,litter:24,light:true}];
+ {scale:.66,sun:1024,lamp:512,grass:22,meadow:110,mist:8,every:3,near:45,firs:8,scan:26,shades:22,litter:38,light:true},
+ {scale:.52,sun:512,lamp:512,grass:16,meadow:85,mist:5,every:4,near:30,firs:5,scan:18,shades:12,litter:24,light:true}];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m);};
 function multiply(a,b){const out=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)out[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return out;}
 /** Box of shadow around focus, moved in whole texels so edges do not crawl. */
@@ -45,7 +45,7 @@ export function createRenderer(gl,{level=0,locked=false}={}){
  // The ground and the leaves cover most of the picture, so each has a program with
  // everything it never uses compiled away.
  const only=(material,extra={})=>Object.entries({material,assetMode:0,assetNormalOn:0,actorMode:0,outfit:0,hairCut:0,wetSkin:0,silhouette:0,smoke:0,groundMist:0,opacity:1,...extra}).reduce((s,[n,v])=>s.replace(new RegExp(`uniform float u_${n};`),`const float u_${n}=${Number(v).toFixed(1)};`),WORLD_FS);
- const taps=n=>s=>s.replace('#define SUN_TAPS 7','#define SUN_TAPS '+n+(level>1?'\n#define PLAIN':'')),soft=taps(level>1?5:7);
+ const taps=n=>s=>s.replace('#define SUN_TAPS 7','#define SUN_TAPS '+n+(level>1?'\n#define PLAIN':'')).replace('#define BEAM_STEPS 7','#define BEAM_STEPS '+(level>1?4:7)),soft=taps(level>1?5:7);
  const world=build(WORLD_VS,soft(WORLD_FS)),programs={world,ground:build(WORLD_VS,soft(only(1))),leaf:build(WORLD_VS,taps(4)(only(9))),picture:build(PICTURE_VS,taps(4)(only(11)))},shadow=build(SHADOW_VS,SHADOW_FS),sky=build(SKY_VS,SKY_FS),clouds=build(SKY_VS,CLOUD_FS),mist=build(MIST_VS,MIST_FS),post=build(POST_VS,POST_FS),blur=build(POST_VS,BLUR_FS);
  const bufferOf=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return b;};
  const screen=bufferOf(new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]));

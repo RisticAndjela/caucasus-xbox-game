@@ -2,15 +2,19 @@ import {Geometry} from './world.js';
 // Plain, tidy things that somebody has put out beside the trails.
 const WOOD=[.27,.20,.13],DARK=[.13,.10,.07],PAPER=[.66,.62,.50],CLOTH=[.62,.61,.56],IRON=[.16,.17,.17],YELLOW=[.55,.50,.18],EARTH=[.24,.185,.13],RED=[.34,.10,.08];
 const build=draw=>{const g=new Geometry();draw(g);return g;};
-export const WINTER_VISUALS={
- post:()=>build(g=>{g.box(0,-.4,0,.14,2.1,.14,WOOD);g.box(0,1.05,.085,.62,.46,.03,PAPER);for(let i=0;i<5;i++)g.box(-.03,1.12+i*.07,.103,.42-(i*13%3)*.06,.015,.006,DARK);}),
- cross:()=>build(g=>{g.box(0,-.4,0,.06,1.75,.06,YELLOW);g.box(0,.88,0,.74,.06,.06,YELLOW);g.box(0,.84,0,.13,.14,.12,DARK);g.box(0,.02,.55,.34,.03,.34,CLOTH);g.box(-.28,.02,.32,.05,.30,.05,[.20,.25,.12]);g.box(-.28,.30,.32,.15,.10,.15,RED);}),
- table:()=>build(g=>{
+const table=seats=>build(g=>{
   g.box(0,.72,0,3.4,.06,1.1,CLOTH);for(const s of [-1,1]){g.box(s*1.71,.44,0,.02,.30,1.1,CLOTH);g.box(0,.44,s*.56,3.4,.30,.02,CLOTH);for(const q of [-1,1])g.box(s*1.5,-.2,q*.42,.09,.94,.09,WOOD);}
   g.box(0,.78,0,.86,.09,.44,[.42,.42,.40]);g.box(0,.87,.06,.22,.15,.02,PAPER);
   for(const s of [-1,1])for(const x of [-1.1,0,1.1]){g.box(x,.78,s*.38,.27,.025,.22,[.70,.70,.66]);g.box(x,.80,s*.38,.17,.02,.13,[.30,.14,.09]);
+   if(!seats)continue;
    g.box(x,.42,s*.92,.42,.05,.40,WOOD);g.box(x,.45,s*1.11,.42,.60,.04,WOOD);for(const a of [-1,1])for(const b of [-1,1])g.box(x+a*.17,-.2,s*.92+b*.16,.04,.62,.04,WOOD);}
-  for(const x of [-.75,.75]){g.box(x,.78,0,.05,.20,.05,[.60,.56,.42]);g.box(x,.98,0,.02,.05,.02,[.95,.62,.22]);}}),
+  for(const x of [-.75,.75]){g.box(x,.78,0,.05,.20,.05,[.60,.56,.42]);g.box(x,.98,0,.02,.05,.02,[.95,.62,.22]);}});
+export const WINTER_VISUALS={
+ post:()=>build(g=>{g.box(0,-.4,0,.14,2.1,.14,WOOD);g.box(0,1.05,.085,.62,.46,.03,PAPER);for(let i=0;i<5;i++)g.box(-.03,1.12+i*.07,.103,.42-(i*13%3)*.06,.015,.006,DARK);}),
+ cross:()=>build(g=>{g.box(0,-.4,0,.06,1.75,.06,YELLOW);g.box(0,.88,0,.74,.06,.06,YELLOW);g.box(0,.84,0,.13,.14,.12,DARK);g.box(0,.02,.55,.34,.03,.34,CLOTH);g.box(-.28,.02,.32,.05,.30,.05,[.20,.25,.12]);g.box(-.28,.30,.32,.15,.10,.15,RED);}),
+ table:()=>table(true),
+ // Without its chairs, where the scanned ones can be drawn.
+ tableAlone:()=>table(false),
  scale:()=>build(g=>{g.box(0,-.4,0,.18,3.1,.18,WOOD);g.box(.48,2.5,0,1.1,.13,.13,WOOD);g.box(.88,2.05,0,.03,.45,.03,IRON);g.box(.88,1.78,0,.24,.30,.10,IRON);g.box(.88,1.82,.055,.17,.17,.01,PAPER);g.box(.88,1.45,0,.03,.33,.03,IRON);g.box(.94,1.40,0,.14,.13,.13,CLOTH);g.box(0,1.15,.10,.34,.46,.02,DARK);for(let i=0;i<3;i++)g.box(0,1.23+i*.12,.114,.22,.025,.006,PAPER);}),
  letter:()=>build(g=>{g.box(0,-.1,0,.55,.34,.42,[.30,.31,.29]);g.box(.02,.245,0,.24,.012,.32,PAPER);g.box(-.12,.25,.06,.11,.07,.09,[.36,.38,.35]);}),
  sledge:()=>build(g=>{for(const s of [-1,1]){g.box(s*.26,.02,0,.05,.07,1.5,IRON);g.box(s*.26,.09,-.72,.05,.26,.06,IRON);for(const z of [-.45,.45])g.box(s*.26,.08,z,.05,.20,.05,WOOD);}for(let i=0;i<5;i++)g.box(-.24+i*.12,.28,0,.10,.03,1.4,[.36,.13,.10]);for(const z of [-.15,.30])g.box(0,.312,z,.62,.012,.07,[.32,.30,.22]);g.box(0,.31,-.52,.40,.09,.26,CLOTH);}),
