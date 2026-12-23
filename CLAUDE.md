@@ -18,4 +18,6 @@ The aim is dread, not jumpscares. The watcher and the effects in `src/unease.js`
 - New HUD text needs a key label for both keyboard and controller (`.key` / `.pad-key`). Show things only when they matter.
 - Light and fog colors belong in `src/atmosphere.js`, rendering passes in `src/renderer.js`, trees and grass in `src/nature.js`.
 - Baked characters are in `assets/actors/<name>/` and are loaded by the list in `src/game.js`. Filip and the creature are packed with `tools/pack_actor.py`; which pose shows is decided in `src/actor-motion.js`. Animals are in `src/wildlife.js`: Vakho's flock with its dog and goat stays, the others visit and leave when something is near, without any text or sound.
+- The intro is `src/prologue.js` (story steps), `src/plane.js` (the plane) and `src/lessons.js` (controls taught on the ground). It runs in its own mode, `intro`, and must not touch saves. What falls beside Filip is never mentioned.
+- Walking, running and creature speeds are in `src/movement.js`; a chase must stay between walking and running.
 - Record the source and license of every new asset in `ASSET_SOURCES.md`.

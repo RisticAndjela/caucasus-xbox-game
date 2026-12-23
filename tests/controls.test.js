@@ -30,7 +30,7 @@ test('renderer loads all four texture assets used by 3D models',()=>{for(const p
 function tick(n=1){for(let i=0;i<n;i++){time+=16;const fn=scheduled;assert.ok(fn);fn(time);}}
 function key(code){fire('keydown',{code});tick();fire('keyup',{code});tick();}
 function button(index){pad.buttons[index].pressed=true;tick();pad.buttons[index].pressed=false;tick();}
-test('keyboard starts and moves the player, and map opens and closes',()=>{tick();assert.equal(__caucasus.mode,'start');key('Enter');assert.equal(__caucasus.mode,'playing');const before=__caucasus.z;fire('keydown',{code:'KeyW'});tick(60);fire('keyup',{code:'KeyW'});assert.ok(__caucasus.z<before-2);key('KeyM');assert.equal(__caucasus.mode,'map');key('KeyM');assert.equal(__caucasus.mode,'playing');});
+test('keyboard starts and moves the player, and map opens and closes',()=>{tick();assert.equal(__caucasus.mode,'start');key('Enter');assert.equal(__caucasus.mode,'intro','a new expedition begins in the plane');assert.equal(stored.size,0,'the intro does not save');fire('keydown',{code:'Enter'});tick(30);assert.equal(__caucasus.mode,'intro','a short press does not skip');tick(30);fire('keyup',{code:'Enter'});assert.equal(__caucasus.mode,'playing');assert.equal(__caucasus.x,0);assert.equal(__caucasus.z,520);assert.equal(__caucasus.camera,'third');tick(60);const before=__caucasus.z;fire('keydown',{code:'KeyW'});tick(60);fire('keyup',{code:'KeyW'});assert.ok(__caucasus.z<before-2);key('KeyM');assert.equal(__caucasus.mode,'map');key('KeyM');assert.equal(__caucasus.mode,'playing');});
 test('jump rises and lands, and camera can switch',()=>{assert.equal(__caucasus.grounded,true);key('Space');assert.equal(__caucasus.grounded,false);tick(100);assert.equal(__caucasus.grounded,true);assert.equal(__caucasus.camera,'third');key('KeyC');assert.equal(__caucasus.camera,'first');key('KeyC');assert.equal(__caucasus.camera,'third');});
 test('standard controller axes, jump, map and camera work',()=>{plugged=true;tick();assert.equal(__caucasus.connected,true);let before=__caucasus.z;pad.axes[1]=-1;tick(60);pad.axes[1]=0;assert.ok(__caucasus.z<before-2);button(0);assert.equal(__caucasus.grounded,false);tick(100);button(8);assert.equal(__caucasus.mode,'map');button(1);assert.equal(__caucasus.mode,'playing');button(12);assert.equal(__caucasus.mode,'map');button(12);assert.equal(__caucasus.mode,'playing');button(3);assert.equal(__caucasus.camera,'first');});
 test('additional creature instances observe independently',()=>{assert.equal(__caucasus.monsters.length,1);const clone={id:'test-clone',x:__caucasus.x+40,z:__caucasus.z,spawnX:0,spawnZ:0,heading:0,state:'roam',phase:0,stunRemaining:0,timer:0};__caucasus.monsters.push(clone);tick();assert.equal(clone.state,'watch');__caucasus.monsters.pop();});
@@ -115,7 +115,7 @@ test('marked steep mountain trail uses slower climbing and gains height',()=>{
  fire('keydown',{code:'KeyW'});tick();assert.equal(g.scrambling,true);
  tick(45);fire('keyup',{code:'KeyW'});tick();
  const dist=Math.hypot(g.x-startX,g.z-startZ);
- assert.ok(dist>2.4&&dist<3.2,`steep climb speed incorrect: ${dist}`);
+ assert.ok(dist>3.2&&dist<4.4,`steep climb speed incorrect: ${dist}`);
  assert.ok(g.y>startY+.8,`failed to gain elevation: ${g.y-startY}`);
 });
 

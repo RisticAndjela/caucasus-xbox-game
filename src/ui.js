@@ -16,7 +16,7 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
  function applyHud(){$('ui').classList.toggle('full-hud',full);$('hud-setting').textContent=full?'Always visible':'Only when needed';}
  function setFull(value){full=!!value;applyHud();try{store?.setItem(HUD_KEY,full?'full':'quiet');}catch{}}
  function select(index){if(!menu)return;const items=visibleItems();if(!items.length)return;menuIndex=(index+items.length)%items.length;$(items[menuIndex]).focus?.({preventScroll:true});}
- const MENUS={start:['play','new-game'],pause:['resume','pause-journal','pause-map','hud-toggle','reduce-flashes']};
+ const MENUS={start:['play','new-game','replay-intro'],pause:['resume','skip-intro','pause-journal','pause-map','hud-toggle','reduce-flashes']};
  const visibleItems=()=>(MENUS[menu]||[]).filter(id=>!$(id).classList.contains?.('hidden')&&!$(id).disabled);
  // White words on black while the world waits underneath. Any key lifts it.
  function lift(){if(veil&&now()-veil.start>500)veil.end=Math.min(veil.end,now());}
@@ -28,11 +28,16 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
  for(const type of ['mousemove','keydown','pointerdown'])globalThis.addEventListener?.(type,touch);
  for(const [name,ids] of Object.entries(MENUS))for(const id of ids){$(id).addEventListener('focus',()=>{if(menu===name)menuIndex=Math.max(0,visibleItems().indexOf(id));});$(id).addEventListener('mouseenter',()=>$(id).focus?.({preventScroll:true}));}
  $('hud-toggle').addEventListener('click',()=>setFull(!full));
- applyHud();
+ applyHud();$('skip-intro').classList.toggle('hidden',true);$('replay-intro').classList.toggle('hidden',true);
  return {
   get full(){return full;},setFull,lift,
   get veiled(){return !!veil;},
   cards(lines,{hold=3,delay=.7}={}){const start=now();veil={lines,hold,delay,start,shown:-1,end:start+(delay+lines.length*hold)*1000};$('veil-text').textContent='';show('veil-text',false);show('veil',true);},
+  // The control being learned; the words stay in place while they fade.
+  lesson(l,pad){if(l){$('lesson-key').textContent=pad?l.pad:l.key;$('lesson-text').textContent=l.text;}show('lesson',!!l);},
+  skipHint(on,held=0){show('skip-hint',on);$('skip-bar').style.transform=`scaleX(${held})`;},
+  // Lessons already say what the corner list of keys would repeat.
+  hideHints(){until.started=1;until.hints=0;},
   flinch(secs){flinchUntil=now()+secs*1000;},
   mode(mode){menu=MENUS[mode]?mode:null;menuIndex=0;if(menu)select(0);if(mode==='journal')this.turnPage(0,true);lastTouch=now();},
   // Up and down move through a menu; returns the id to activate, if any.

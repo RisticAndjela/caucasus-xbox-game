@@ -26,7 +26,7 @@ export function cycleLight(s){if(s.battery<=0&&s.inventory.battery<=0){s.lightMo
 export function advanceSurvival(s,dt,activity={}){
  const step=Math.max(0,Math.min(.1,dt));
  if(s.healing>0){s.healing=Math.max(0,s.healing-step);if(s.healing===0){s.inventory.medkit=Math.max(0,s.inventory.medkit-1);s.health=Math.min(MAX_STAT,s.health+50);}}
- if(activity.sprinting&&activity.moving&&canSprint(s)){s.stamina=Math.max(0,s.stamina-14*step);if(s.stamina<=0)s.exhausted=true;}
+ if(activity.sprinting&&activity.moving&&canSprint(s)){s.stamina=Math.max(0,s.stamina-10*step);if(s.stamina<=0)s.exhausted=true;}
  else {s.stamina=Math.min(MAX_STAT,s.stamina+(activity.moving?6:11)*(s.hydration>0?1.5:1)*step);if(s.stamina>=25)s.exhausted=false;}
  s.hydration=Math.max(0,s.hydration-step);
  if(s.lightMode){s.battery=Math.max(0,s.battery-(s.lightMode===2?.12:.06)*step);if(s.battery<=0){if(s.inventory.battery>0){s.inventory.battery--;s.battery=100;}else{s.lightMode=0;}}}

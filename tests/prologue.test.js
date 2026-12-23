@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ALTITUDE,CABIN,createPrologue,beginPrologue,endPrologue,advancePrologue,currentLesson,nearDoor,fallenAfter,cloudAt} from '../src/prologue.js';
+import {makeCabinGeometry,makeHullGeometry,makeDoorGeometry} from '../src/plane.js';
+import {FIELD_LESSONS,TIPS,createLessons,beginLessons,endLessons,lessonsActive,advanceLessons} from '../src/lessons.js';
+import {createSurvival} from '../src/survival.js';
+const still={forward:0,side:0,yaw:0,turned:0,light:false,use:false,height:Infinity};
+const run=(p,input,seconds)=>{const events=[];for(let i=0;i<Math.round(seconds/.05);i++)events.push(...advancePrologue(p,{...still,...input},.05));return events;};
+test('each control moves the story on, in order, until Filip falls and lands',()=>{
+ const p=beginPrologue(createPrologue());run(p,{},1);assert.equal(currentLesson(p).key,'Mouse');run(p,{turned:.1},1);assert.equal(p.step,'walk');
+ run(p,{forward:1},4);assert.notEqual(p.step,'walk');run(p,{},8);assert.equal(p.step,'light');assert.equal(p.lights,0);assert.equal(currentLesson(p).key,'R');
+ run(p,{light:true},.05);assert.equal(p.step,'door');assert.equal(p.open,1);run(p,{},3);assert.equal(currentLesson(p).pad,'Left stick');
+ run(p,{forward:1,yaw:Math.PI},3);assert.ok(nearDoor(p));assert.equal(currentLesson(p).key,'E');run(p,{use:true},.05);assert.equal(p.stage,'slip');
+ run(p,{},2);assert.equal(p.stage,'fall');assert.equal(currentLesson(p),null);assert.ok(run(p,{},15).some(e=>e.type==='land'));endPrologue(p);assert.equal(p.active,false);assert.deepEqual(advancePrologue(p,still,.05),[]);});
+test('someone who does nothing is still carried through the whole intro',()=>{const p=beginPrologue(createPrologue());assert.ok(run(p,{},240).some(e=>e.type==='land'));});
+test('Filip cannot walk out of the hull or through the cockpit wall',()=>{for(const yaw of [0,.8,1.57,2.4,3.14,4,4.71,5.5]){const p=beginPrologue(createPrologue());run(p,{forward:1,yaw,turned:.1},12);if(p.stage!=='cabin')continue;assert.ok(Math.abs(p.x)<=CABIN.half+1e-6&&p.z>=CABIN.front-1e-6&&p.z<=CABIN.back+1e-6);if(p.z<CABIN.bulkhead+.3)assert.ok(Math.abs(p.x)<=.3+1e-6);}});
+test('the fall gathers speed, passes one bank of cloud and reaches the ground in time',()=>{assert.ok(fallenAfter(1)<12);assert.ok(fallenAfter(14.5)>ALTITUDE-25&&fallenAfter(14.5)<ALTITUDE);assert.ok(cloudAt(350)>.9);assert.equal(cloudAt(600),0);assert.equal(cloudAt(60),0);});
+test('the one who falls beside him is far off, brief and never announced',()=>{const p=beginPrologue(createPrologue());p.stage='fall';p.stepTime=0;p.x=p.z=0;let seen=0;const names=new Set();for(let i=0;i<285;i++){for(const e of advancePrologue(p,{...still,forward:1,yaw:.42},.05))names.add(e.name||e.type);if(p.figure){seen+=.05;assert.ok(Math.hypot(p.figure.x-p.driftX,p.figure.z-p.driftZ)>14.9);}}assert.ok(seen>3&&seen<7);assert.deepEqual([...names],['thunder']);});
+test('the plane is modelled with an open doorway and finite vertices',()=>{for(const g of [makeCabinGeometry(),makeHullGeometry(),makeDoorGeometry()]){assert.ok(g.data.length>200);assert.ok(g.data.every(Number.isFinite));}});
+const player=()=>({mode:'playing',sprinting:false,crouched:false,grounded:true,vy:0,combat:{remaining:0},noise:null,weather:{hour:12},survival:createSurvival()});
+const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)};};
+const pass=(l,g,s,o)=>{let last=null;for(let i=0;i<s*20;i++)last=advanceLessons(l,g,.05,o);return last;};
+test('lessons appear one at a time and leave once the control was used',()=>{const l=createLessons(memory()),g=player();beginLessons(l);assert.equal(pass(l,g,1),null);assert.equal(pass(l,g,4).id,'run');g.sprinting=true;pass(l,g,1);g.sprinting=false;assert.equal(pass(l,g,3).id,'jump');
+ g.mode='map';pass(l,g,.1);g.mode='playing';g.grounded=false;g.vy=6;pass(l,g,.1);g.grounded=true;g.vy=0;assert.equal(pass(l,g,3).id,'sneak');assert.ok(l.done.has('map'),'a control found alone is not taught again');pass(l,g,300);assert.equal(lessonsActive(l),false);});
+test('lessons are silent near danger and can be left at once',()=>{const l=createLessons(memory()),g=player();beginLessons(l);assert.equal(pass(l,g,10,{quiet:true}),null);assert.equal(l.queue.length,FIELD_LESSONS.length);endLessons(l);assert.equal(pass(l,g,10),null);});
+test('later tips come only when they help, once per device',()=>{const store=memory(),l=createLessons(store),g=player();assert.equal(pass(l,g,5),null);g.survival.health=40;assert.equal(pass(l,g,1).id,'heal');g.survival.healing=2;pass(l,g,1);g.survival.healing=0;assert.equal(pass(createLessons(store),g,5),null);});
+test('every lesson names a key and a controller button',()=>{for(const x of [...FIELD_LESSONS,...TIPS])assert.ok(x.key&&x.pad&&x.text);});

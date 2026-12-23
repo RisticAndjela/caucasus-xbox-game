@@ -97,6 +97,15 @@ h1{font:700 clamp(34px,5vw,84px)/1.06 var(--title);text-transform:uppercase;lett
 .controls{display:grid;gap:7px;font-size:15px;color:var(--mist);width:min(430px,46vw)}
 .controls div{display:grid;grid-template-columns:135px 1fr;align-items:center;gap:18px}.controls dt{text-align:right}
 
+/* One control at a time, while it is being learned */
+#lesson,#skip-hint{position:absolute;pointer-events:none;text-shadow:var(--shadow)}
+#lesson{left:50%;bottom:20vh;transform:translateX(-50%);display:flex;align-items:center;gap:13px;width:max-content;max-width:84vw;font-size:21px}
+#lesson kbd{font-size:18px;padding:.2em .6em;background:#0007}
+#lesson.on,#skip-hint.on{transition-duration:.6s}#lesson:not(.on){transition-duration:.4s}
+#skip-hint{right:var(--gutter);bottom:var(--gutter);font-size:14px;color:var(--mist)}
+#skip-hint kbd{margin-right:.35em}
+#skip-bar{display:block;height:2px;margin-top:6px;background:var(--white);transform:scaleX(0);transform-origin:left}
+
 /* Title cards */
 #veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:var(--gutter);background:#000;opacity:0;pointer-events:none;transition:opacity 3.2s ease-in}
 #veil.on{opacity:1;transition:none}
