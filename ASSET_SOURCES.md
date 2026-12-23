@@ -62,4 +62,4 @@ The game attempts to load these local sound files after a user starts it. Proced
 
 ## The video on the phone
 
-`assets/phone/last-set.webm` and its still `last-set.webp` were made for this game: filmed inside the game with its own models (`tools/film_last_set.mjs`), with music and sound synthesized by `tools/score_last_set.py`. Nothing was added from other sources.
+`assets/phone/last-set.webm` and its still `last-set.webp` were made for this game: filmed inside the game with its own models (`tools/film_last_set.mjs`), with music, crowd and sound synthesized by `tools/score_last_set.py`. Some of the screams are the CC0 scream listed above under Sound effects, at different speeds. Nothing was added from other sources.

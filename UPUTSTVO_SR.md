@@ -22,7 +22,7 @@ Ako dvoklik na Windowsu ne uspe, proveri da li su Python 3 i njegov `py` launche
 
 ## Uvod
 
-Nova ekspedicija počinje noću, u malom avionu. Pogledaj oko sebe, idi do pilotske kabine, upali lampu i uhvati se kod otvorenih vrata: svaki korak isprobava jednu komandu. Filip ispada i budi se ujutru na stazi, gde se ostale komande pokazuju jedna po jedna i nestaju čim ih upotrebiš. Drži Enter, ili pritisni i drži desni stick (R3), da preskočiš uvod ili komande; isti izbor postoji i u pauzi. Uvod ne menja sačuvan napredak, a možeš da ga ponoviš iz glavnog menija: **Intro and controls**.
+Nova ekspedicija počinje noću, u malom avionu. Pogledaj oko sebe, idi do pilotske kabine, upali lampu, pročitaj spisak putnika i uhvati se kod otvorenih vrata: svaki korak isprobava jednu komandu. Filip ispada i budi se ujutru na stazi, gde se ostale komande pokazuju jedna po jedna i nestaju čim ih upotrebiš. Drži Enter, ili pritisni i drži desni stick (R3), da preskočiš uvod ili komande; isti izbor postoji i u pauzi. Uvod ne menja sačuvan napredak, a možeš da ga ponoviš iz glavnog menija: **Intro and controls**.
 
 ## Komande
 
@@ -66,7 +66,7 @@ Na blagim padinama idi napred; strmije označene staze usporavaju uspon. Na manj
 
 ## Razgovori
 
-Svakom čoveku možeš da postaviš više pitanja. Prve dve linije su odluka i mogu biti konačne, a pitanja ispod njih nisu. Odgovori otkrivaju priču, otvaraju nova pitanja za druge ljude i zapisuju se u dnevnik (J), a neka mesta se sama obeleže na mapi. „Ask what to do next“ daje nagoveštaj za misije koje još nisu gotove. Nova misija **The Man Who Came Back** otvara se kada nekog pitaš za avion. Biraš brojevima, mišem ili sa D-pad i A.
+Svakom čoveku možeš da postaviš više pitanja. Prve dve linije su odluka i mogu biti konačne, a pitanja ispod njih nisu. Odgovori otkrivaju priču, otvaraju nova pitanja za druge ljude i zapisuju se u dnevnik (J), a neka mesta se sama obeleže na mapi. „Ask what to do next“ daje nagoveštaj za misije koje još nisu gotove. Prva misija je **Last Night**: pogledaj oko mesta gde se Filip probudio, pa pitaj nekoga da li je video avion. Nova misija **The Man Who Came Back** otvara se kada nekog pitaš za avion. Biraš brojevima, mišem ili sa D-pad i A.
 
 ## Dvolični likovi i osećaj da te neko posmatra
 
@@ -75,6 +75,14 @@ Neki ljudi i životinje Filipu iskreno pomažu i iskreno mu štete: pastir Vakho
 Daleka figura ponekad stoji i gleda. Ne napada i nikada se ne najavljuje. Pojavljuje se i odlazi dok gledaš na drugu stranu, a vremenom stoji sve bliže. Koraci iza Filipa mogu da se čuju još trenutak pošto stane. Igraj sa slušalicama.
 
 Nove misije: **Do Not Turn Around**, **The Horse That Waits**, **Count the Knocks** (noću ostani u bunkeru; odgovori sa E ili ćuti), **The Last Frame** (posle pokvarene kamere), **The Other Elene** (kad je Elene kod kuće) i **A Name for the Mountain** (preko Vakha).
+
+## Tragovi, niska vrata i crna magla
+
+Pored staza stoji jedanaest tragova koji sami pričaju priču o jednoj zimi, bez ijednog razgovora. Ono što Filip nađe ostaje u dnevniku i otvara nova pitanja ljudima. Nova misija **The Long Winter** počinje kod prvog od četiri glavna traga. **The Last Set**, **The Lost Route**, **Across the Ridge** i **A Mountain Remembered** sada imaju nastavak posle prvog pronalaska.
+
+- **Niska vrata:** svako sklonište ima mala vrata u zadnjem zidu, a selo i meteorološka stanica imaju podrum. Ispod njih prolazi povezuju svih devet mesta, pa ne moraš ponovo da pešačiš. Otvaraš ih sa E / RB. Jedan izbor uvek vodi na mesto koje još nisi video.
+- **Crna magla:** nešto je unutra, čuje se, ali se ne vidi. Ima šest različitih susreta i nijedan se ne ponavlja dok ne prođu svi ostali. Magla ne ubija, ali te dodirne ako pogrešiš. Pravila su zakucana na stub pored staze ka kampu. Sklonište je uvek prekida.
+- Stvorenja se smenjuju: jedno dođe po tebe, drugo čeka u ljudskom obliku, treće samo pređe stazu ispred tebe, a između njih dolazi crna magla.
 
 ## Dan, noć i vremenske prilike
 

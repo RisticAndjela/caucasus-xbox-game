@@ -109,6 +109,8 @@ h1{font:700 clamp(34px,5vw,84px)/1.06 var(--title);text-transform:uppercase;lett
 /* Only on a console, while the browser holds the controller */
 #pad-notice{position:absolute;z-index:5;left:0;right:0;top:var(--gutter);padding:0 var(--gutter);text-align:center;font-size:24px;font-weight:700;text-shadow:var(--shadow);pointer-events:none}
 
+#caption{position:absolute;left:50%;bottom:28vh;transform:translateX(-50%);width:max-content;max-width:min(680px,84vw);text-align:center;font-size:22px;line-height:1.4;text-wrap:balance;text-shadow:var(--shadow);pointer-events:none}
+
 /* Title cards */
 #veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:var(--gutter);background:#000;opacity:0;pointer-events:none;transition:opacity 3.2s ease-in}
 #veil.on{opacity:1;transition:none}

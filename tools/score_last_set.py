@@ -1,7 +1,8 @@
 """Sound for "The last set", then the finished video for the phone.
 
 Usage: python3 tools/score_last_set.py FRAMES_FOLDER
-Everything heard is made here from sines and noise; needs NumPy and ffmpeg.
+Music, crowd and steps are made here from sines and noise; the screams also use the
+game's own scream recording (CC0, see ASSET_SOURCES.md). Needs NumPy and ffmpeg.
 """
 import subprocess
 import sys
@@ -71,6 +72,79 @@ for delay, gain in [(0.043, 0.32), (0.097, 0.24), (0.181, 0.15), (0.31, 0.09)]:
     k = int(delay * RATE)
     room[k:] += played[:-k] * gain
 mix = np.tanh(highpass(room, 70) * 1.5) * 0.42
+
+
+def recording(name):
+    path = OUT.parent / "sounds" / name
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-"], check=True, capture_output=True).stdout
+    x = np.frombuffer(raw, "<f4").astype(float)
+    return x / np.abs(x).max()
+
+
+def faster(x, rate):
+    return np.interp(np.arange(0, len(x) - 1, rate), np.arange(len(x)), x)
+
+
+def voice(seconds, start, top, end, rough=0.0):
+    """One throat: a pitch that rises and falls, through the shape of an open mouth."""
+    s = span(seconds)
+    k = s / seconds
+    hz = np.interp(k, [0, 0.18, 0.7, 1], [start, top, top * 0.96, end]) * (1 + 0.018 * np.sin(2 * np.pi * rng.uniform(5, 7.5) * s))
+    hz = hz * (1 + rough * lowpass(rng.normal(size=len(s)), 60) * 6)
+    phase = np.cumsum(hz) / RATE
+    out = sum(np.sin(2 * np.pi * phase * n) * (np.exp(-((hz * n - 1150) / 620) ** 2) + 0.55 * np.exp(-((hz * n - 2900) / 800) ** 2) + 0.12 / n) for n in range(1, 9))
+    out += highpass(rng.normal(size=len(s)), 1800) * 0.10
+    return out * np.minimum(1, k * 14) * np.minimum(1, (1 - k) * 5) ** 1.4
+
+
+def crowd_room(x):
+    out = x.copy()
+    for delay, gain in [(0.031, 0.4), (0.073, 0.3), (0.127, 0.22), (0.223, 0.14), (0.35, 0.08)]:
+        k = int(delay * RATE)
+        out[k:] += x[:-k] * gain
+    return out
+
+
+# A full floor: a murmur under the music, whoops on the beat, clapping.
+people = np.zeros(N)
+murmur = lowpass(highpass(rng.normal(size=N), 250), 1100)
+murmur *= 0.6 + 0.4 * np.clip(lowpass(rng.normal(size=N), 5) * 60, -1, 1)
+people += murmur * np.interp(t, [0, 6.6, 7.4, 8.6, 9.0, 12.2, 12.8], [0.5, 0.5, 0.42, 0.36, 0.3, 0.12, 0])
+for _ in range(34):
+    at = rng.uniform(0, 6.4)
+    put(people, at, voice(rng.uniform(0.35, 0.9), rng.uniform(190, 330), rng.uniform(340, 620), rng.uniform(230, 400)), rng.uniform(0.02, 0.07))
+for beat in range(1, int(6.4 / BEAT), 2):
+    for _ in range(14):
+        c = span(0.05)
+        put(people, beat * BEAT + rng.normal(0, 0.022) + 0.03, highpass(rng.normal(size=len(c)), 900) * np.exp(-c * 95), rng.uniform(0.02, 0.05))
+# Puzzled voices when the music dies.
+for _ in range(9):
+    put(people, rng.uniform(7.2, 8.4), voice(rng.uniform(0.3, 0.6), rng.uniform(140, 260), rng.uniform(170, 300), rng.uniform(120, 200)), rng.uniform(0.03, 0.06))
+# The light goes out and they scream; it comes back and they scream at what they see.
+scream = recording("scream.mp3")
+for first, last, count, loud in [(8.64, 9.15, 24, 1.1), (9.5, 10.5, 20, 1.0), (10.5, 12.0, 9, 0.55), (12.22, 12.5, 5, 0.6)]:
+    for i in range(count):
+        at = first + (last - first) * (i / count) ** 1.4 + rng.uniform(0, 0.08)
+        near = rng.uniform(0.25, 1) * loud
+        if i % 3 == 0:
+            sound = lowpass(faster(scream, rng.uniform(0.78, 1.3)), 2200 + 5000 * near)
+            put(people, at, sound, 0.20 * near)
+        else:
+            woman = rng.random() < 0.6
+            top = rng.uniform(780, 1250) if woman else rng.uniform(380, 620)
+            put(people, at, voice(rng.uniform(0.7, 1.8), top * 0.6, top, top * 0.55, 0.05), 0.085 * near)
+# Many feet leaving.
+for _ in range(190):
+    at = rng.triangular(9.1, 10.3, 12.6)
+    f = span(0.12)
+    put(people, at, np.sin(2 * np.pi * rng.uniform(55, 95) * f) * np.exp(-f * 38) + lowpass(rng.normal(size=len(f)), 900) * np.exp(-f * 60) * 0.6, rng.uniform(0.03, 0.11))
+# One voice is left in the second darkness. It stops in the middle.
+alone = lowpass(faster(scream, 0.93), 3200)[: int(0.62 * RATE)]
+alone[-int(0.012 * RATE) :] *= np.linspace(1, 0, int(0.012 * RATE))
+people = crowd_room(people)
+put(people, 12.86, alone, 0.26)
+mix *= 0.8
+mix += np.tanh(people * 1.25) * 0.72
 
 wind = lowpass(rng.normal(size=N), 260)
 mix += wind / np.abs(wind).max() * 0.055 * (0.7 + 0.3 * np.sin(t * 0.9))

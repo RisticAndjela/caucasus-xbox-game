@@ -16,8 +16,9 @@ export function advanceHorrorDirector(d,game,dt,{findSpot,canSpawn}){
  if(d.remaining>0||game.inBunker||game.hidden||game.climb||game.grab||!game.monsters.length)return events;
  const m=game.monsters[0];
  if(game.monsters.some(e=>e.state!=='dead'&&(!['roam','investigate'].includes(e.state)||Math.hypot(e.x-game.x,e.z-game.z)<90))){d.remaining=8;return events;}
- // A fog-only scare can lead to the next encounter but cannot repeat indefinitely.
- if(d.lastKind!=='fog'&&d.random()<.3){d.lastKind='fog';d.fogRemaining=9;d.remaining=32;events.push({type:'fog'});return events;}
+ // After every creature that shows itself comes one that does not: the game turns
+ // a fog scare into the black fog (blackness.js). Neither kind comes twice running.
+ if(d.lastKind!=='fog'&&(d.lastKind==='danger'||d.random()<.3)){d.lastKind='fog';d.fogRemaining=9;d.remaining=95;events.push({type:'fog'});return events;}
  const spot=findSpot();if(!spot){d.remaining=12;return events;}
  const pack=d.random()<.48,count=pack?(d.random()<.45?3:2):1;
  // Only old companions that are far away may be removed; never erase a nearby threat.
@@ -28,9 +29,13 @@ export function advanceHorrorDirector(d,game,dt,{findSpot,canSpawn}){
   let pos=null;for(const [dx,dz] of [[i*5,3],[-i*5,3],[i*7,-2],[-i*7,-2]]){const x=clampWorld(spot.x+dx),z=clampWorld(spot.z+dz);if(canSpawn(x,z)){pos={x,z};break;}}
   if(pos){const extra=createEnemy({id:`encounter_${++d.serial}`,x:pos.x,z:pos.z});extra.temporary=true;position(extra,pos.x,pos.z);game.monsters.push(extra);}
  }
- d.encounters=(d.encounters||0)+1;const disguised=d.encounters%2===0;if(disguised)m.emergeAs='mimic';
- d.lastKind='danger';d.active={age:0,horn:d.random()<.1};d.remaining=120;
- events.push({type:'ambush',count:game.monsters.length,disguised});return events;
+ d.encounters=(d.encounters||0)+1;// Three ways to meet one, in turn: it comes, it waits looking like a man, or it
+ // crosses in front of Filip on its way somewhere else and does not look at him.
+ const way=d.encounters%3,disguised=way===2,crossing=way===0;if(disguised)m.emergeAs='mimic';
+ if(crossing){game.monsters.splice(1,game.monsters.length-1);const s=d.encounters%2?1:-1,ahead=[Math.sin(game.yaw)*34,-Math.cos(game.yaw)*34],across=[Math.cos(game.yaw)*s,Math.sin(game.yaw)*s];
+  Object.assign(m,{state:'called',emergeAs:null,timer:14,targetX:clampWorld(game.x+ahead[0]-across[0]*120),targetZ:clampWorld(game.z+ahead[1]-across[1]*120)});}
+ d.lastKind='danger';d.active={age:0,horn:!crossing&&d.random()<.1};d.remaining=135;
+ events.push({type:'ambush',count:game.monsters.length,disguised,crossing});return events;
 }
 
 // Mission ambushes use the same horn-rescue chance and respect nearby threats.
