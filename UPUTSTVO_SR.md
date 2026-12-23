@@ -43,9 +43,9 @@ Nova ekspedicija počinje noću, u malom avionu. Pogledaj oko sebe, idi do pilot
 | Energetska pločica | Z | D-pad levo |
 | Voda | V | D-pad desno |
 | Promena pogleda | C | Y |
-| Mapa | M ili Tab | View ili D-pad gore; B zatvara |
+| Mapa | M ili Tab | D-pad gore ili View; B zatvara |
 | Dnevnik tragova | J | otvori mapu pa Y, ili kroz pauzu; B zatvara. Strane se listaju strelicama, LB / RB ili D-padom |
-| Pauza / povratak | Esc | Menu; B nastavlja. Strelice ili D-pad biraju, Enter ili A potvrđuje |
+| Pauza / povratak | Esc | pritisni desni stick (R3) ili Menu; B nastavlja. Strelice ili D-pad biraju, Enter ili A potvrđuje |
 
 Na blagim padinama idi napred; strmije označene staze usporavaju uspon. Na manju stenu pokušaj da zakoračiš ili skočiš. Za veću se okreni ka njoj i, kada vidiš CLIMB ROCK, pritisni E / RB. Ako je zid previsok ili teren van staze prestrm, potraži pristupačniju stranu. Kod interakcije stani blizu predmeta i pročitaj tekst na ekranu. Sabljom ne ubijaš stvorenje: pogodak ga privremeno omamljuje. Dobro tempiran pogodak dok priprema napad prekida napad; prikriveni udarac sa leđa može ga duže omamiti. Jači zamah troši više stamine i sporiji je. Stisak zahteva *odvojene* pritiske, ne držanje dugmeta.
 
@@ -97,7 +97,14 @@ Ekran je prazan dok nešto ne zatreba: zdravlje, izdržljivost, baterija i zalih
 
 ## Xbox Series S i USB
 
-Ovo je HTML/WebGL prototip, **nije instalaciona Xbox igra**. Folder igre na USB-u sam po sebi ne instalira niti pokreće ovu igru na Xboxu. Plan je da se fajlovi postave na HTTPS web hosting i otvore u Microsoft Edge-u na Xboxu. Link nije napravljen niti javno objavljen. Ponašanje Edge-a, kontrolera, zvuka i brzina na pravoj Series S konzoli nisu provereni i mogu zahtevati doradu. Ne postoji garancija da će raditi dok ne bude testirano na uređaju.
+Ovo je HTML/WebGL prototip, **nije instalaciona Xbox igra**. Folder igre na USB-u sam po sebi ne instalira niti pokreće ovu igru na Xboxu. Može da se otvori u Microsoft Edge-u na konzoli kada se postavi na HTTPS adresu; taj link još nije napravljen.
+
+1. U Edge-u levi stick prvo pomera kursor. Drži **Menu ☰**, izaberi **Use game controls** i pritisni A. Igra to ispisuje dok kontroler ne proradi u njoj. Ponovno držanje dugmeta Menu vraća kursor.
+2. Sve može da se igra bez dugmadi Menu i View: pritisak na desni stick (R3) je pauza, D-pad gore je mapa, a D-pad gore pa Y je dnevnik.
+3. Edge može da oduzme kontroler igri kada pritisneš View. Pritisni Xbox dugme dvaput da ga vratiš. Igra se pauzira kada to primeti.
+4. Ako radi sporo, isključi **Apps can add a border** u podešavanjima TV-a i ekrana na konzoli; kod drugih igara u pregledaču to pomaže.
+
+Ponašanje Edge-a, kontrolera, zvuka i brzina na pravoj Series S konzoli nisu provereni.
 
 ## Testovi i tehničke napomene
 

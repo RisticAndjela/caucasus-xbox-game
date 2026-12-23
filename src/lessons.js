@@ -7,9 +7,9 @@ export const FIELD_LESSONS=[
  {id:'sneak',key:'Ctrl',pad:'LT',text:'Hold to sneak. Behind rocks it hides you',hold:.6,seen:g=>g.crouched},
  {id:'sabre',key:'F',pad:'X',text:'Swing the sabre. Hold for a heavy blow',seen:g=>g.combat.remaining>0},
  {id:'stone',key:'Q',pad:'LB',text:'Throw a stone. Sound draws things away',seen:g=>!!g.noise,skip:g=>g.survival.inventory.stones<1},
- {id:'map',key:'M',pad:'View',text:'Open the map',seen:g=>g.mode==='map'},
- {id:'journal',key:'J',pad:'View, Y',text:'Open the journal. It says what to do next',seen:g=>g.mode==='journal'},
- {id:'all',key:'Esc',pad:'Menu',text:'See all controls',seen:g=>g.mode==='pause'},
+ {id:'map',key:'M',pad:'D-pad up',text:'Open the map',seen:g=>g.mode==='map'},
+ {id:'journal',key:'J',pad:'D-pad up, Y',text:'Open the journal. It says what to do next',seen:g=>g.mode==='journal'},
+ {id:'all',key:'Esc',pad:'R3',text:'See all controls',seen:g=>g.mode==='pause'},
 ];
 export const TIPS=[
  {id:'heal',key:'H',pad:'D-pad down',text:'Use first aid',when:g=>g.survival.health<60&&g.survival.inventory.medkit>0&&g.survival.healing<=0,seen:g=>g.survival.healing>0},

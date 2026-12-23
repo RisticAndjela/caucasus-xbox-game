@@ -38,9 +38,9 @@ A new expedition begins at night, in a small plane. Look around, walk to the coc
 | Break a grab | Tap F three separate times | Tap X or B three separate times |
 | First-aid kit / energy bar / water | H / Z / V | D-pad down / left / right |
 | Switch camera | C | Y |
-| Map | M or Tab | View or D-pad up; B closes |
+| Map | M or Tab | D-pad up or View; B closes |
 | Journal and missions | J | Open the map, then Y, or use the pause menu; B returns. Turn pages with the arrows, LB / RB or D-pad |
-| Pause / resume | Esc | Menu; B resumes. Arrows or D-pad choose, Enter or A confirms |
+| Pause / resume | Esc | Press the right stick (R3) or Menu; B resumes. Arrows or D-pad choose, Enter or A confirms |
 
 Face a climbable rock and hold Ctrl while pressing Space, or hold LT and press A. Then hold forward and alternate A / D, or alternate the left stick left / right while keeping it forward. Each alternating grip moves Filip up; repeating the same side does not. Rest if stamina is low, and press Space / B to cancel back to the start. Marked rope routes still use E / RB to start and hold forward to advance. Walls over roughly 3.8 m cannot be climbed in a single move; rock collision uses approximate height maps. The sabre damages and can kill a creature: three light hits or two heavy hits defeat one at full health. Hits must connect within reach while facing it; repeated quick swings cycle between three motions, and a held swing is heavier and uses more stamina.
 
@@ -85,7 +85,7 @@ The map includes **ABANDONED STAGE** and **THE SILENT GROVE**. The stage has a s
 
 ## Map pins
 
-Open the large map with M / Tab or View. With a mouse, click a location; click an existing pin to edit it. On a controller, move the map cursor with the left stick and press A to create or edit a pin. Arrow keys move the cursor on a keyboard, and Enter opens the editor.
+Open the large map with M / Tab, D-pad up or View. With a mouse, click a location; click an existing pin to edit it. On a controller, move the map cursor with the left stick and press A to create or edit a pin. Arrow keys move the cursor on a keyboard, and Enter opens the editor.
 
 Type a name and select **Save pin**. On a controller, the on-screen keyboard uses the D-pad to select a character, A to type, X to erase, Y to save and B to cancel. When editing an existing pin, LB deletes it. The mouse controls include a **Delete pin** button. Names are limited to 24 characters and the map supports up to 30 pins. Pins and their names are saved locally, and pins also appear as small crosses on the compass line. Weather previews do not save pins.
 
@@ -135,7 +135,14 @@ The game lowers picture quality by itself if frames stay slow. To choose a level
 
 ## Xbox Series S and USB
 
-This is an HTML/WebGL prototype, not an installable Xbox game. Copying the game folder to a USB drive does not install or launch it on Xbox. A possible future approach is to host the files over HTTPS and open them in Microsoft Edge, but no hosted link has been created. Edge behavior, controller and text-entry behavior, audio and performance have not been verified on a physical Series S.
+This is an HTML/WebGL prototype, not an installable Xbox game. Copying the game folder to a USB drive does not install or launch it on Xbox. It can be opened in Microsoft Edge on the console once it is hosted over HTTPS; no hosted link has been created yet.
+
+1. In Edge, the left stick first moves a cursor. Hold **Menu ☰**, choose **Use game controls** and press A. The game shows this until the controller reaches it. Holding Menu again returns to the cursor.
+2. Everything can be played without Menu and View: press the right stick (R3) to pause, D-pad up for the map, and D-pad up then Y for the journal.
+3. Edge may take the controller away when View is pressed. Press the Xbox button twice to get it back. The game pauses when it notices the loss.
+4. If it runs slowly, switch off **Apps can add a border** in the console's TV and display settings; other browser games report that it helps.
+
+Edge behavior, controller, audio and performance have not been verified on a physical Series S.
 
 ## Tests and previews
 

@@ -35,6 +35,7 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
   cards(lines,{hold=3,delay=.7}={}){const start=now();veil={lines,hold,delay,start,shown:-1,end:start+(delay+lines.length*hold)*1000};$('veil-text').textContent='';show('veil-text',false);show('veil',true);},
   // The control being learned; the words stay in place while they fade.
   lesson(l,pad){if(l){$('lesson-key').textContent=pad?l.pad:l.key;$('lesson-text').textContent=l.text;}show('lesson',!!l);},
+  notice(text){if(text)$('pad-notice').textContent=text;show('pad-notice',!!text);},
   skipHint(on,held=0){show('skip-hint',on);$('skip-bar').style.transform=`scaleX(${held})`;},
   // Lessons already say what the corner list of keys would repeat.
   hideHints(){until.started=1;until.hints=0;},
