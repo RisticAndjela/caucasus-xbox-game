@@ -1,5 +1,6 @@
 import {RAVE} from './dread-world.js';
 import {groundHeightAt,LANDMARKS} from './world.js';
+import {HIDEOUT_SOLIDS} from './hiding.js';
 import {WINTER_SOLIDS} from './winter.js';
 import {BUNKERS,bunkerWalls} from './bunkers.js';
 // Simple solid footprints matching the new landmark meshes; the chapel is decorative, not enterable.
@@ -18,7 +19,7 @@ export const LANDMARK_SOLIDS=[{x:-1085,z:205,halfX:6,halfZ:6,height:29},{x:-925,
  ...LANDMARKS.filter(p=>p.type!=='tower'&&p.type!=='summit'&&p.type!=='ruins').map(p=>({x:p.x+20,z:p.z,halfX:.5,halfZ:.5,height:9})),
  {x:0,z:-1160,halfX:.85,halfZ:.85,height:22},
  // The laid table, the scale, the wreck beyond the ridge and the two cellars.
- ...WINTER_SOLIDS];
+ ...WINTER_SOLIDS,...HIDEOUT_SOLIDS];
 export function insideLandmark(x,z,pad=.3){return LANDMARK_SOLIDS.some(b=>Math.abs(x-b.x)<b.halfX+pad&&Math.abs(z-b.z)<b.halfZ+pad);}
 export function resolveLandmarkMotion(x,z,dx,dz){const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15)),sx=dx/count,sz=dz/count;let px=x,pz=z,blocked=false;
  // Someone already inside may move along or out, never deeper.

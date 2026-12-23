@@ -76,6 +76,12 @@ Daleka figura ponekad stoji i gleda. Ne napada i nikada se ne najavljuje. Pojavl
 
 Nove misije: **Do Not Turn Around**, **The Horse That Waits**, **Count the Knocks** (noću ostani u bunkeru; odgovori sa E ili ćuti), **The Last Frame** (posle pokvarene kamere), **The Other Elene** (kad je Elene kod kuće) i **A Name for the Mountain** (preko Vakha).
 
+## Skrivanje
+
+Pored staza stoje stari ormari. Uđi sa E / RB i isto tako izađi. Ako te stvorenje izbliza vidi kako ulaziš, otvoriće vrata. Ako te je izgubilo, doći će da te traži: hoda okolo, stane i osluškuje. Kad stane blizu, drži Ctrl / LT da zadržiš dah. Dah traje devet sekundi, a kad ga ponestane, Filip glasno udahne. Upaljena lampa te lakše odaje.
+
+Sablja samo kupuje vreme: tri brza ili dva jaka udarca obore stvorenje na devet sekundi, pa ono ponovo ustane.
+
 ## Tragovi, niska vrata i crna magla
 
 Pored staza stoji jedanaest tragova koji sami pričaju priču o jednoj zimi, bez ijednog razgovora. Ono što Filip nađe ostaje u dnevniku i otvara nova pitanja ljudima. Nova misija **The Long Winter** počinje kod prvog od četiri glavna traga. **The Last Set**, **The Lost Route**, **Across the Ridge** i **A Mountain Remembered** sada imaju nastavak posle prvog pronalaska.

@@ -10,8 +10,8 @@ import {createSurvival} from '../src/survival.js';
 import {START,groundHeightAt} from '../src/world.js';
 
 const player={x:0,z:0,yaw:0,hidden:false,moving:false};
-test('three light hits or two heavy hits kill, and dead creatures cannot attack',()=>{
- for(const [kind,hits] of [['light',3],['heavy',2]]){const m=createEnemy({id:'m',x:0,z:-1});const c=createCombat();for(let i=0;i<hits;i++){m.x=0;m.z=-1;c.remaining=0;assert.ok(beginSwing(c,kind));assert.equal(advanceSwing(c,player,[m],.4),1);}assert.equal(m.health,0);assert.equal(m.state,'dead');assert.equal(c.lastResult,'KILLED');assert.deepEqual(updateEnemy(m,player,{visible:true},7),[]);assert.equal(m.deathRemaining,0);c.remaining=0;beginSwing(c);assert.equal(advanceSwing(c,player,[m],.3),0);}
+test('with a sabre that kills, three light hits or two heavy hits kill, and dead creatures cannot attack',()=>{
+ for(const [kind,hits] of [['light',3],['heavy',2]]){const m=createEnemy({id:'m',x:0,z:-1});const c=createCombat();for(let i=0;i<hits;i++){m.x=0;m.z=-1;c.remaining=0;assert.ok(beginSwing(c,kind));assert.equal(advanceSwing(c,player,[m],.4,true),1);}assert.equal(m.health,0);assert.equal(m.state,'dead');assert.equal(c.lastResult,'KILLED');assert.deepEqual(updateEnemy(m,player,{visible:true},7),[]);assert.equal(m.deathRemaining,0);c.remaining=0;beginSwing(c);assert.equal(advanceSwing(c,player,[m],.3),0);}
 });
 test('pursuit ends after lost sight or after a prolonged chase',()=>{
  const m=createEnemy({id:'m',x:30,z:0});m.state='chase';m.lastX=0;m.lastZ=0;let events=[];for(let i=0;i<26;i++)events.push(...updateEnemy(m,player,{visible:false},.1));assert.equal(m.state,'retreat');assert.ok(events.some(e=>e.type==='lost'));
