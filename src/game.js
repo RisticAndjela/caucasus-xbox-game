@@ -26,8 +26,8 @@ import {MAP_KEYBOARD,MAX_PIN_NAME,worldToMap,clientToMap,closestPin,savePin,dele
 import {BUNKERS,insideBunker,nearBunker,resolveBunkerMotion,makeBunkerGeometry} from './bunkers.js';
 import {createAudio} from './audio.js';
 import {createUi,renderJournal,OPENING_CARDS,wakingLine} from './ui.js';
-import {ALTITUDE,createPrologue,beginPrologue,endPrologue,advancePrologue,currentLesson,cabinEye,cabinRoll,cloudAt,cloudCards,airStreaks} from './prologue.js';
-import {NAV_LIGHTS,makeCabinGeometry,makeHullGeometry,makeDoorGeometry,makeYokeGeometry,makeLightsGeometry,makeDialsGeometry} from './plane.js';
+import {ALTITUDE,createPrologue,beginPrologue,endPrologue,advancePrologue,currentLesson,cabinEye,cabinRoll,cloudAt,cloudCards,airStreaks,lanterns} from './prologue.js';
+import {NAV_LIGHTS,makeCabinGeometry,makeHullGeometry,makeDoorGeometry,makeOldDoorGeometry,makeYokeGeometry,makeLightsGeometry,makeDialsGeometry} from './plane.js';
 import {createLessons,beginLessons,endLessons,lessonsActive,advanceLessons} from './lessons.js';
 import {recordTrail,followingSteps,makeMapCache,drawPaperMap,drawSmallMap,drawCompass} from './ui-map.js';
 import {createTalk,talkTopics,askTopic,talkJournal} from './talk.js';
@@ -215,7 +215,9 @@ function startGame(){if(game.mode!=='start'||(previewMode==='scare'&&actorAssets
 // A new expedition begins in the plane. The intro never touches saved progress,
 // so it can also be watched again before continuing.
 function startIntro(){if(game.mode!=='start'||previewMode)return;mouseWanted=true;sounds.init();beginPrologue(prologue);endLessons(lessons);game.camera='first';game.yaw=0;game.pitch=-.04;game.survival.lightMode=0;placeInPlane();setMode('intro');ui.cards(OPENING_CARDS.slice(0,1),{hold:3,delay:.7});}
-function finishIntro(skipped){endPrologue(prologue);sounds.endFlight();Object.assign(game,{x:START.x,z:START.z,y:groundHeightAt(START.x,START.z)+1.75,vy:0,yaw:0,pitch:-.08,grounded:true,playerHeading:0,moving:false});game.survival.lightMode=0;enterWorld(skipped?'skipped':'played');}
+// He wakes looking toward the first thing worth finding.
+function wakeFacing(){const o=game.objects.find(o=>o.id==='plane_door');return o?Math.atan2(o.x-START.x,START.z-o.z)-.2:0;}
+function finishIntro(skipped){endPrologue(prologue);sounds.endFlight();ui.say('');Object.assign(game,{x:START.x,z:START.z,y:groundHeightAt(START.x,START.z)+1.75,vy:0,yaw:wakeFacing(),pitch:-.08,grounded:true,playerHeading:0,moving:false});game.survival.lightMode=0;enterWorld(skipped?'skipped':'played');}
 function skipLessons(){if(prologue.active)finishIntro(true);else{endLessons(lessons);if(game.mode!=='playing')setMode('playing');}}
 const planeBase={x:START.x,y:groundHeightAt(START.x,START.z)+ALTITUDE,z:START.z};
 function placeInPlane(){if(prologue.stage==='fall'){game.x=planeBase.x+prologue.startX+prologue.driftX;game.z=planeBase.z+prologue.startZ+prologue.driftZ;game.y=planeBase.y+1.1-prologue.fallen;return;}const e=cabinEye(prologue);game.x=planeBase.x+e.x;game.y=planeBase.y+e.y;game.z=planeBase.z+e.z;}
@@ -227,12 +229,12 @@ function updateIntro(p,a,b,dt){
  if(ui.veiled)return;
  const input={forward:axis(['KeyW','ArrowUp'],['KeyS','ArrowDown'],-deadzone(a[1])),side:axis(['KeyD','ArrowRight'],['KeyA','ArrowLeft'],deadzone(a[0])),yaw:game.yaw,turned,light:btnEdge(p,7)||edges.has('KeyR'),use:btnEdge(p,5)||edges.has('KeyE'),height:prologue.stage==='fall'?game.y-groundHeightAt(game.x,game.z):Infinity};
  for(const e of advancePrologue(prologue,input,dt)){
-  if(e.type==='sound')sounds.event(e.name);if(e.type==='torch')game.survival.lightMode=1;
+  if(e.type==='sound')sounds.event(e.name);if(e.type==='say')ui.say(e.text,e.hold);if(e.type==='torch')game.survival.lightMode=1;
   if(e.type==='fall'){game.camera='third';game.survival.lightMode=0;prologue.startX=prologue.x;prologue.startZ=prologue.z;}
   if(e.type==='land'){finishIntro(false);return;}
  }
  // The eyes follow the ground on the way down, unless the player looks elsewhere.
- if(prologue.stage==='fall'&&!turned)game.pitch+=(-.76-game.pitch)*Math.min(1,dt*.55*Math.min(1,prologue.stepTime/2));
+ if(prologue.stage==='fall'&&!turned)game.pitch+=((prologue.ring?-1.0:-.76)-game.pitch)*Math.min(1,dt*(prologue.ring?1.6:.55)*Math.min(1,prologue.stepTime/2));
  placeInPlane();
 }
 // Enter or a press of the right stick, held for a moment, leaves the intro or the lessons.
@@ -310,6 +312,8 @@ function questionInput(p,step){
 }
 function selectStory(index){if(settled)return;if(currentStoryNpc?.bond){selectBond(index);return;}if(!currentStoryNpc||!canChooseStory(game.story,currentStoryNpc.id))return;const npc=currentStoryNpc,choice=chooseStory(game.story,npc.id,npc.choices[index]?.id);if(!choice)return;if(choice.reward)addItem(game.survival,choice.reward);$('inspect-text').textContent=storyText(game.story,npc);settled=true;if(!choice.transform)showQuestions();if(choice.transform){const enemy=createEnemy({id:'impostor_'+npc.id,x:npc.x,z:npc.z});enemy.state='transforming';enemy.timer=4;enemy.transformDuration=4;enemy.transformRole=npc.role;enemy.transformNpcId=npc.id;enemy.heading=Math.atan2(game.x-npc.x,game.z-npc.z);enemy.vanishCooldown=8;game.monsters.push(enemy);if(!encounterDirector.active)encounterDirector.active={age:0,horn:Math.random()<.1};setMode('playing');sounds.event('transform');}if(game.story.elene==='help'||game.story.elene==='safe')recordMissionFlag(game,'elene_found');if(game.story.elene==='safe')recordMissionFlag(game,'nino_reunited');announceMissions();saveProgress(game,previewMode);}
 for(const row of QUESTION_ROWS)$(row).addEventListener('click',()=>questions.find(q=>q.row===row)?.pick());
+// Boot prints lead from the plane door to the camp, where a lamp is kept burning.
+const CAMP_LAMP={x:550,z:725,name:'Lamp'};
 function interact(){
  if(game.inBunker&&answerShelterKnock())return;
  const o=nearestInteractable(availableObjects(),game.x,game.z);
@@ -317,7 +321,7 @@ function interact(){
  if(o.kind==='npc'){openStory(o);return;}
  if(o.id==='phone'){o.collected=true;saveProgress(game,previewMode);sounds.event('pickup');openThePhone('playing');return;}
  if(o.kind==='item'){if(addItem(game.survival,o.item)){o.collected=true;if(o.id==='map')queueMissionScene(game.missions,'station_map');if(o.id==='rope')queueMissionScene(game.missions,'station_gear');message(calmTitle(o.title),2);announceMissions();saveProgress(game,previewMode);sounds.event('pickup');}return;}
- if(o.kind==='trace'){currentStoryNpc=null;ui.voice(false);$('story-choices').classList.add('hidden');let reward='';if(o.id==='abandoned_bag'){const loot=game.objects.find(item=>item.id==='bag_supplies');if(loot&&!loot.collected){addItem(game.survival,'medkit');addItem(game.survival,'energy');loot.collected=true;reward='\n\nFOUND: +1 FIRST-AID KIT, +1 ENERGY BAR.';}else reward='\n\nThe supplies have already been collected.';} $('inspect-title').textContent=o.title;$('inspect-text').textContent=o.text+reward;if(['abandoned_bag','camera','tower_note'].includes(o.id)&&!game.clues.includes(o.id))game.clues.push(o.id);if(o.id==='memory')recordMissionFlag(game,'memory');if(o.requires==='camera'&&recordMissionFlag(game,o.id)){raiseWatched(game.bonds,1);startFollowing(game.watcher,30);}if(o.id==='rave_deck'){recordMissionFlag(game,'rave');sounds.event('rave_echo');}const sceneForTrace={abandoned_bag:'bag',camera:'camera',tower_note:'tower_log',memory:'memory'}[o.id];if(sceneForTrace)queueMissionScene(game.missions,sceneForTrace);announceMissions();saveProgress(game,previewMode);setMode('inspect');sounds.event('pickup');return;}
+ if(o.kind==='trace'){currentStoryNpc=null;ui.voice(false);$('story-choices').classList.add('hidden');let reward='';if(o.id==='abandoned_bag'){const loot=game.objects.find(item=>item.id==='bag_supplies');if(loot&&!loot.collected){addItem(game.survival,'medkit');addItem(game.survival,'energy');loot.collected=true;reward='\n\nFOUND: +1 FIRST-AID KIT, +1 ENERGY BAR.';}else reward='\n\nThe supplies have already been collected.';} $('inspect-title').textContent=o.title;$('inspect-text').textContent=o.text+reward;if(['abandoned_bag','camera','tower_note'].includes(o.id)&&!game.clues.includes(o.id))game.clues.push(o.id);if(['memory','plane_door'].includes(o.id))recordMissionFlag(game,o.id);if(o.id==='plane_door'&&!game.pins.some(p=>p.name===CAMP_LAMP.name))savePin(game.pins,CAMP_LAMP,CAMP_LAMP.name);if(o.requires==='camera'&&recordMissionFlag(game,o.id)){raiseWatched(game.bonds,1);startFollowing(game.watcher,30);}if(o.id==='rave_deck'){recordMissionFlag(game,'rave');sounds.event('rave_echo');}const sceneForTrace={abandoned_bag:'bag',camera:'camera',tower_note:'tower_log',memory:'memory'}[o.id];if(sceneForTrace)queueMissionScene(game.missions,sceneForTrace);announceMissions();saveProgress(game,previewMode);setMode('inspect');sounds.event('pickup');return;}
  if(o.kind==='checkpoint'){game.checkpoint={x:o.x,z:o.z};message('If something happens, you will wake up here',3);announceMissions();const saved=saveProgress(game,previewMode);if(!saved&&!previewMode)message('Checkpoint set, but progress could not be saved',3);sounds.event('pickup');return;}
  if(o.kind==='mission'&&o.id==='tower_radio'){if(!game.clues.includes('tower_note')){message('There should be a tower log here. Read it first',3);return;}if(recordMissionFlag(game,'radio')){queueMissionScene(game.missions,'tower_radio');message('Static. A recording mentions the horn',3);sounds.event('radio');announceMissions();saveProgress(game,previewMode);}else message('Only static now',2);return;}
  if(o.kind==='climb'){
@@ -603,7 +607,7 @@ function updateFog(dt){
  if(fog.strength<.08)fog.notified=false;
  // World-space fog and precipitation are rendered with the scene.
 }
-const cabinMesh=upload(makeCabinGeometry()),hullMesh=upload(makeHullGeometry()),doorMesh=upload(makeDoorGeometry()),yokeMesh=upload(makeYokeGeometry()),bulbMesh=upload(makeLightsGeometry()),dialMesh=upload(makeDialsGeometry());
+const cabinMesh=upload(makeCabinGeometry()),hullMesh=upload(makeHullGeometry()),doorMesh=upload(makeDoorGeometry()),oldDoorMesh=upload(makeOldDoorGeometry()),yokeMesh=upload(makeYokeGeometry()),bulbMesh=upload(makeLightsGeometry()),dialMesh=upload(makeDialsGeometry());
 // Dead of night, the moon behind torn cloud.
 const PROLOGUE_WEATHER={hour:1.4,type:'cloudy',cloud:.42,rain:0,snow:0,wind:.6,flash:0};
 const planeMatrix=()=>{const gone=prologue.plane;return multiply(model(planeBase.x,planeBase.y-gone*.10,planeBase.z-gone),multiply(rotateZ(-Math.min(.5,gone*.02)),rotateX(-Math.min(.22,gone*.006))));};
@@ -619,6 +623,7 @@ function drawObject(o){if(o.kind==='npc'){if(!o.hidden&&visibleNpc(o,game.story)
  if(o.visual==='cover'){gl.uniform1f(loc.material,2);draw(stoneMesh,model(x,y,z,.3,5,3.4,3));gl.uniform1f(loc.material,0);return;}
  if(o.visual==='climb'){useSurface('wood');draw(gearMesh,model(x,y+1.5,z,0,.3,3,.3));draw(paperMesh,model(x,y+2.8,z,0,1,.28,.3));gl.uniform1f(loc.material,0);return;}
  if(o.visual==='camp')return;
+ if(o.visual==='door'){const lean=multiply(model(x,y-.18,z,-.22),multiply(rotateX(-.30),rotateZ(.13)));gl.uniform1f(loc.material,0);draw(oldDoorMesh,lean);return;}
  if(o.visual==='bag'){mesh=packRound;w=1.0;h=.8;d=.6;}else if(o.visual==='medical')mesh=medicalMesh;else if(o.visual==='water'){mesh=waterMesh;w=.35;h=.8;d=.35;}else if(o.visual==='battery')mesh=batteryMesh;else if(['map','photo','note'].includes(o.visual)){mesh=paperMesh;w=1.1;h=.15;d=.8;}else if(['gear','camera','lamp','radio'].includes(o.visual))mesh=gearMesh;else if(o.visual==='stone'){mesh=stoneMesh;w=.4;h=.35;d=.4;}
  if(o.visual==='phone'){draw(gearMesh,model(x,y+.03,z,.5,.42,.05,.8));const lit=.10+.75*phoneGlow(worldTime);gl.uniform1f(loc.material,10);gl.uniform3fv(loc.tint,[lit*.62,lit*.78,lit]);draw(screenMesh,model(x,y+.08,z,.5,.36,.02,.72));gl.uniform3fv(loc.tint,NO_TINT);gl.uniform1f(loc.material,0);return;}
  draw(mesh,model(x,y+.05,z,.22,w,h,d));if(o.visual==='bag')draw(bloodRound,model(x+1.2,y+.025,z+.4,.2,1.4,.04,.7));if(o.visual==='medical'){draw(redMesh,model(x,y+h+.06,z,0,.55,.08,.15));draw(redMesh,model(x,y+h+.07,z,0,.15,.08,.55));}
@@ -692,7 +697,7 @@ function frame(now){const rawDelta=now-last,elapsed=Math.min(rawDelta/1000||0,.2
  if(foliageAtlas.ready&&!scene.pictured&&scene.instanced)picturesDue=true;drawScene(drawn);
  const crow=air.fog.map(v=>Math.sqrt(v)*.42);if(!title&&!intro&&!game.inBunker)drawPlain(gl.TRIANGLES,flockTriangles(game,now*.001,unease.birds*(1-game.fog.strength)),vp,[...crow,1]);
  if(unease.eyes&&unease.eyes.open>0&&!title&&!intro){const e=unease.eyes,a=Math.atan2(game.x-e.x,game.z-e.z),shown=e.blink<0?0:e.open,pts=[-1,1].flatMap(k=>[e.x+Math.cos(a)*e.gap*k,e.y,e.z-Math.sin(a)*e.gap*k]);if(shown>0)drawPlain(gl.POINTS,pts,vp,[.86,.93,.72,shown*.85],canvas.height*.12*shown);}
- if(falling){const m=planeMatrix(),blink=now%1300<140;for(const n of NAV_LIGHTS)if(n.color[0]<1||n.color[1]<1||blink)drawPlain(gl.POINTS,[0,1,2].map(i=>m[i]*n.at[0]+m[4+i]*n.at[1]+m[8+i]*n.at[2]+m[12+i]),vp,n.color,canvas.height*.45);scene.drawMist(cloudCards(eye,.15+.75*cloudAt(ALTITUDE-prologue.fallen)));drawPlain(gl.LINES,airStreaks(eye,prologue.speed),vp,[.62,.72,.78,.20*Math.min(1,prologue.speed/45)]);}
+ if(falling){const m=planeMatrix(),blink=now%1300<140;for(const n of NAV_LIGHTS)if(n.color[0]<1||n.color[1]<1||blink)drawPlain(gl.POINTS,[0,1,2].map(i=>m[i]*n.at[0]+m[4+i]*n.at[1]+m[8+i]*n.at[2]+m[12+i]),vp,n.color,canvas.height*.45);scene.drawMist(cloudCards(eye,.15+.75*cloudAt(ALTITUDE-prologue.fallen)));for(const l of lanterns(prologue)){const lx=planeBase.x+prologue.startX+l.x,lz=planeBase.z+prologue.startZ+l.z;drawPlain(gl.POINTS,[lx,groundHeightAt(lx,lz)+1.3,lz],vp,[1,.66,.30,l.glow*(.85+.15*Math.sin(now*.013+l.x))],canvas.height*1.7);}drawPlain(gl.LINES,airStreaks(eye,prologue.speed),vp,[.62,.72,.78,.20*Math.min(1,prologue.speed/45)]);}
  else if(!intro&&(!game.inBunker||title))scene.drawMist(mistCards(eye[0],eye[2],now*.001,Math.min(.62,.10+.34*air.night+.30*weather.cloud+.2*weather.rain+(title?.12:0))*(1-.4*game.fog.strength),scene.quality.mist));
  if(!title&&!intro)drawWeather3D(vp);if(!outside&&game.mode!=='start'&&!intro)drawFirstPersonSabre(projection);scene.finish(canvas.width,canvas.height);if(shot){pictureDue=false;phone.picture=takePicture(canvas);if(phone.page==='photos')drawPhone();}if(governQuality(scene.governor,rawDelta))try{localStorage.setItem(QUALITY_KEY,scene.governor.level);}catch{}
  if(game.mode==='playing')drawCompass($('compass'),game);else if(game.mode==='map')drawMap();

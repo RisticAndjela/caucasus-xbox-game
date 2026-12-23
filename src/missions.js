@@ -1,6 +1,7 @@
 // Independent objectives; discoveries may happen in any order.
-export const MISSION_FLAGS=['bag','camera','camp','bunker','map','gear','tower_log','radio','signal_shelter','ridge','memory','elene_found','nino_reunited','rave','walk_open','walk_out','frame_1','frame_2','frame_3','knock_three','knock_two','debt_open','debt','horse_open','horse_led','horse_known','other_seen','other_elene','heard_plane','heard_book','heard_sent'];
+export const MISSION_FLAGS=['bag','camera','camp','bunker','map','gear','tower_log','radio','signal_shelter','ridge','memory','elene_found','nino_reunited','rave','walk_open','walk_out','frame_1','frame_2','frame_3','knock_three','knock_two','debt_open','debt','horse_open','horse_led','horse_known','other_seen','other_elene','heard_plane','heard_book','heard_sent','plane_door'];
 export const MISSIONS=[
+ {id:'last_night',title:'LAST NIGHT',description:'I fell from a plane last night. Look around the place where I woke up, then ask somebody whether they saw it come down. A lamp is burning at the camp in the south-east.',needs:['plane_door','heard_plane'],reward:{energy:1}},
  {id:'family',title:'A VOICE IN THE FOG',description:'Find Elene near the village and let Nino know where she is. The voices in the fog are not all human.',needs:['elene_found','nino_reunited'],reward:{medkit:1}},
  {id:'missing',title:'THE MISSING HIKER',description:'Follow a torn backpack strap toward the abandoned village. Inspect the camera before whatever follows finds you.',needs:['bag','camera'],reward:{medkit:1}},
  {id:'shelter',title:'SHELTER IN THE MOUNTAINS',description:'Activate the wrestling camp checkpoint, then get inside a bunker. The sound at the door is not the wind.',needs:['camp','bunker'],reward:{water:1}},

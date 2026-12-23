@@ -52,14 +52,41 @@ function cockpit(g,metal,dark){
   if(y<1.15)g.triangle([ax*k,m(ay),far],[bx*k,m(by),far],[0,.75,tip],blue.map(v=>v*.6));}
  for(let x=-.9;x<.89;x+=.6)g.quad([x,0,near],[x,0,far],[x+.6,0,far],[x+.6,0,near],[.10,.10,.095]);
  g.box(0,.72,-6.0,1.7,.42,.22,[.06,.065,.06]);
+ // The flight list on its cord, between the seats.
+ g.box(0,0,-5.62,.20,.70,.34,[.07,.075,.07]);g.box(0,.70,-5.60,.17,.012,.24,[.20,.14,.08]);g.box(.004,.712,-5.59,.148,.004,.205,[.80,.78,.70]);
+ for(let k=0;k<6;k++)g.box(-.012,.717,-5.665+k*.028,.10,.001,.005,[.16,.16,.17]);for(let k=0;k<2;k++)g.box(.062,.717,-5.655+k*.006,.014,.001,.012,[.45,.08,.06]);
+ g.box(-.10,.70,-5.70,.012,.012,.16,[.55,.50,.38]);g.box(-.095,.708,-5.70,.035,.025,.035,[.58,.53,.40]);
  for(const s of [-1,1]){
-  // Two seats with the belts hanging loose, and nobody in either.
+  // Two seats and nobody in either. The belts are fastened, and hold the shape of someone.
   g.box(s*.46,.34,-5.25,.46,.1,.44,[.17,.13,.09]);g.box(s*.46,.44,-5.05,.46,.68,.08,[.15,.115,.08]);g.box(s*.46,1.12,-5.05,.26,.18,.07,[.14,.11,.075]);g.box(s*.46,0,-5.25,.10,.34,.10,[.06,.06,.06]);
-  for(const k of [-1,1])g.box(s*.46+k*.14,.44,-4.995-.10,.035,.62,.012,[.32,.30,.22]);
+  const strap=[.40,.37,.27],band=(a,b,w,axis)=>{const o=axis==='x'?[w,0,0]:[0,0,w];g.quad(a,a.map((v,i)=>v+o[i]),b.map((v,i)=>v+o[i]),b,strap);g.quad(b,b.map((v,i)=>v+o[i]),a.map((v,i)=>v+o[i]),a,strap);};
+  const lap=[[-.23,.44],[-.17,.60],[-.06,.67],[.06,.67],[.17,.60],[.23,.44]];for(let k=0;k<5;k++)band([s*.46+lap[k][0],lap[k][1],-5.36],[s*.46+lap[k+1][0],lap[k+1][1],-5.36],.05,'z');
+  for(const k of [-1,1]){const x=s*.46+k*.12-.02,run=[[1.12,-5.09],[1.06,-5.24],[.86,-5.32],[.67,-5.34]];for(let j=0;j<3;j++)band([x-k*j*.02,...run[j]],[x-k*(j+1)*.02,...run[j+1]],.04,'x');}
+  g.box(s*.46,.65,-5.335,.075,.05,.06,[.62,.62,.58]);
  }
 }
 /** The two yokes, drawn apart because they keep moving. */
 export function makeYokeGeometry(){const g=new Geometry(),c=[.12,.12,.11];g.box(0,-.42,.02,.05,.42,.05,c);g.box(0,0,0,.30,.045,.045,c);for(const s of [-1,1])g.box(s*.15,-.02,0,.045,.17,.045,c);return g;}
+/** What is left of the door on the ground: rust, moss on the handle, a young birch through it. */
+export function makeOldDoorGeometry(){
+ const g=new Geometry(),h=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v);},paint=[.27,.30,.28],rust=[.21,.125,.08],moss=[.11,.14,.055];
+ const W=1.5,H=1.95,nx=44,ny=56,bow=u=>.17*(1-(u*2-1)**2),at=(u,v,k=0)=>[(u-.5)*W,v*H,bow(u)+k],mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*Math.max(0,Math.min(1,t)));
+ for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const u=i/nx,v=j/ny,du=1/nx,dv=1/ny;
+  // The window, on the right, above the middle, with rounded corners.
+  if(((u-.70)/.15)**4+((v-.72)/.12)**4<1)continue;
+  const blot=Math.sin(u*7+Math.sin(v*4)*1.3)*Math.sin(v*6+u*3),run=Math.sin(u*37+Math.sin(v*3)*.6),ragged=Math.sin(u*9+1)*.09+Math.sin(u*23)*.045+Math.sin(u*51+v*9)*.02;
+  let c=mix(paint,rust,.35+blot*.45+run*.22);c=mix(c,rust,1-Math.min(u,1-u,1-v)*12);c=mix(c,moss,(.33+ragged-v)*7);const q=c.map(x=>x*(.94+.12*h(i+j*31)));
+  g.quad(at(u,v),at(u+du,v),at(u+du,v+dv),at(u,v+dv),q);g.quad(at(u,v+dv,-.05),at(u+du,v+dv,-.05),at(u+du,v,-.05),at(u,v,-.05),q.map(x=>x*.6));}
+ for(const x of [-.77,.77])g.box(x,0,-.02,.04,H,.09,rust);g.box(0,H-.02,-.02,W,.04,.09,rust);
+ const bar=[.30,.26,.09];g.box(-.40,.98,.20,.32,.045,.05,bar);for(const x of [-.53,-.27])g.box(x,.98,.13,.04,.045,.12,bar);
+ for(let k=0;k<9;k++)g.box(-.54+k*.035,1.018,.20,.035,.012+h(k)*.025,.062,moss.map(x=>x*(1+h(k+3)*.5)));
+ // The birch grew behind the door, found the window and came out through it.
+ const limb=(a,b,w,c)=>{const n=Math.max(2,Math.ceil(Math.hypot(...a.map((v,i)=>v-b[i]))/.045));for(let k=0;k<n;k++){const p=a.map((v,i)=>v+(b[i]-v)*k/n);const s=i=>Math.max(w*(1-k/n*.5),Math.abs(b[i]-a[i])/n*1.15);g.box(p[0],p[1],p[2],s(0),Math.max(w,Math.abs(b[1]-a[1])/n*1.15),s(2),c(k));}},bark=k=>h(k*3)>.72?[.10,.095,.09]:[.52,.51,.47],twig=()=>[.12,.085,.07];
+ const stem=[[.18,0,-.42],[.24,.7,-.36],[.30,1.38,-.02],[.34,1.7,.22],[.30,2.35,.30],[.36,2.95,.26]];for(let k=0;k<5;k++)limb(stem[k],stem[k+1],.055-k*.008,bark);
+ for(let k=0;k<11;k++){const t=k/11,y=1.75+t*1.05,x=.33+Math.sin(k)*.02,a=k*2.4,r=.42*(1-t*.6),end=[x+Math.cos(a)*r,y+.28,.25+Math.sin(a)*r];limb([x,y,.25],end,.014,twig);
+  for(let q=0;q<4;q++){const e=[end[0]+(h(k+q*7)-.5)*.22,end[1]-.02-h(k*3+q)*.16,end[2]+(h(k*5+q)-.5)*.22];g.box(e[0],e[1],e[2],.035,.045,.012,h(k+q)>.5?[.20,.19,.06]:[.13,.155,.055]);}}
+ return g;
+}
 export function makeDoorGeometry(){const g=new Geometry(),{z,half}=CABIN.door;for(let i=0;i<SIDES;i++){const [ax,ay]=point(i,RADIUS),[bx,by]=point(i+1,RADIUS);if(hole(i,z)!=='door')continue;for(let q=z-half-.15;q<z+half+.14;q+=.25)panel(g,[ax,ay,q],[bx,by,q],[bx,by,q+.25],[ax,ay,q+.25],[.36,.39,.36]);}block(g,1.18,.95,z+.35,.06,.05,.28,[.55,.50,.18]);return g;}
 /** Bulbs and dials: drawn glowing while the plane has power. */
 export function makeLightsGeometry(){const g=new Geometry();for(const [x,y,z] of BULBS)g.box(x,y-.05,z,.16,.06,.10,[1,.72,.42]);return g;}
