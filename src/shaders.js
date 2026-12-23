@@ -85,9 +85,10 @@ void main(){
  float broad=noise(v_world.xz*.043),fine=noise(v_world.xz*.29);
  if(u_assetMode>.5)color=toLinear(texture2D(u_assetTexture,v_uv).rgb)*u_tint;
  // 1 is Filip: worn cloth that takes the rain. 2 mutes the clothes of everyone
- // else to weathered wool, told from skin and hair by color.
+ // else to weathered wool, told from skin and hair by color. 3 is fur.
  if(u_outfit>.5){vec3 worn=texture2D(u_assetTexture,v_uv).rgb;float l=dot(color,vec3(.3,.55,.15)),skin=smoothstep(.08,.15,worn.r-worn.b);
-  if(u_outfit<1.5){color*=mix(1.0-.35*u_wet,.8,skin);rough=mix(.62-.2*u_wet,.55,skin);shine=.3+.8*u_wet;}
+  if(u_outfit<1.5){color*=mix(1.7-.6*u_wet,.85,skin);rough=mix(.62-.2*u_wet,.55,skin);shine=.3+.8*u_wet;}
+  else if(u_outfit>2.5)color=mix(vec3(l),color,.55)*.42;
   else color=mix(mix(vec3(l),color,.30)*.34*(.75+.5*noise(v_local.xy*27.0)),color*.68,skin);}
  if(u_actorMode>.5){vec2 uv=u_uvA.xy+vec2(clamp(v_local.x+.5,0.0,1.0),1.0-clamp(v_local.y,0.0,1.0))*u_uvB.xy;vec4 texel=u_actorMode<1.5?texture2D(u_hiker,uv):texture2D(u_creature,uv);color=mix(color,toLinear(texel.rgb),texel.a*.72);}
 #ifdef GL_OES_standard_derivatives

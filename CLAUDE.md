@@ -17,5 +17,5 @@ The aim is dread, not jumpscares. The watcher and the effects in `src/unease.js`
 - Creatures never enter bunkers. Houses cannot be entered; the old tower can, by its south door.
 - New HUD text needs a key label for both keyboard and controller (`.key` / `.pad-key`). Show things only when they matter.
 - Light and fog colors belong in `src/atmosphere.js`, rendering passes in `src/renderer.js`, trees and grass in `src/nature.js`.
-- Baked characters are in `assets/actors/<name>/` and are loaded by the list in `src/game.js`. Filip and the creature are packed with `tools/pack_actor.py`; which pose shows is decided in `src/actor-motion.js`.
+- Baked characters are in `assets/actors/<name>/` and are loaded by the list in `src/game.js`. Filip and the creature are packed with `tools/pack_actor.py`; which pose shows is decided in `src/actor-motion.js`. Sheep, crows, deer and the fox are in `src/wildlife.js`; they leave when something is near, without any text or sound.
 - Record the source and license of every new asset in `ASSET_SOURCES.md`.

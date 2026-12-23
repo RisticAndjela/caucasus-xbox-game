@@ -2,12 +2,14 @@
 
     python tools/pack_actor.py filip    <models folder> assets/actors/filip
     python tools/pack_actor.py creature <models folder> assets/actors/creature
+    python tools/pack_actor.py sheep    <models folder> assets/actors/sheep
 
 The input is frames.bin with 12 poses of loose triangles (position, normal, uv
 as float32). The output is actor.bin: for each pose, every vertex as three
 float32 and four int8 (position, normal); then one uv pair of float32 per vertex;
 then uint16 indices. actor.json holds the counts, the index ranges of the parts
-and, for Filip, where his right hand is in each pose. Needs numpy.
+and, for Filip, where his right hand is in each pose. Needs numpy, and meshoptimizer for
+the animals.
 """
 import json
 import sys
@@ -113,6 +115,21 @@ def stump(frames, index, forearm):
     return np.concatenate([frames, added], 1), (tris + base).ravel()
 
 
+KEEP = {'crow': .4, 'sheep': .3, 'deer': .6, 'fox': .65}  # share of the triangles
+
+
+def thin(frames, index, keep):
+    """Fewer triangles for animals that are small on the screen."""
+    if keep == 1:
+        return frames, index
+    import meshoptimizer as mo
+    points = np.ascontiguousarray(frames[8, :, :3], np.float32)
+    source, out = index.astype(np.uint32), np.zeros(len(index), np.uint32)
+    size = mo.simplify(out, source, points, target_index_count=int(len(index) * keep) // 3 * 3, target_error=.02)
+    used, index = np.unique(out[:size], return_inverse=True)
+    return frames[:, used], index.ravel()
+
+
 def close_right_hand(frames, index, rest_pose=8):
     """Curl the right fingers round a hilt. Returns the grip in each pose:
     its centre, then the direction of the blade, then out of the palm."""
@@ -187,10 +204,13 @@ def main(name, models, out):
         whole = np.concatenate([index[arm], index[body], cap])
         n = len(index)
         write(out, frames, whole, {'parts': {'whole': [0, n], 'armLost': [len(arm), len(body) + len(cap)]}, 'grip': grips})
-    else:
+    elif name == 'creature':
         # Both postures share one surface, so the game can blend between them.
         both = np.concatenate([read(models / 'creature_upright'), read(models / 'creature')])
         write(out, *weld(both), {'postures': {'upright': 0, 'crawl': 12}})
+    else:
+        frames, index = weld(read(models / name))
+        write(out, *thin(frames, index, KEEP.get(name, 1)), {})
 
 
 if __name__ == '__main__':

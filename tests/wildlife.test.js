@@ -1,0 +1,14 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync,statSync} from 'node:fs';
+import {createWildlife,advanceWildlife,visitorFor,wildlifeNear,FOLD} from '../src/wildlife.js';import {packed,packedLayout} from '../src/actor-assets.js';import {motionPose} from '../src/actor-motion.js';
+const player=(extra={})=>({x:0,z:520,yaw:0,weather:{hour:12},inBunker:false,...extra}),free=(x,z,dx,dz)=>({x:x+dx,z:z+dz});
+const env=(extra={})=>({findSpot:()=>({x:0,z:560}),resolve:free,random:()=>.1,...extra});
+test('the fox comes at night, crows and deer by day',()=>{assert.equal(visitorFor(23,()=>.1),'fox');assert.equal(visitorFor(12,()=>.1),'crow');assert.equal(visitorFor(12,()=>.6),'deer');});
+test('no animal arrives while something is near, and visitors leave when it comes',()=>{const w=createWildlife(),g=player();for(let i=0;i<4000;i++)advanceWildlife(w,g,.05,env({threat:true}));assert.equal(w.visitors.length,0);
+ for(let i=0;i<1000&&!w.visitors.length;i++)advanceWildlife(w,g,.05,env());assert.equal(w.kind,'crow');assert.equal(w.visitors.length,5);
+ for(let i=0;i<1200&&w.visitors.length;i++){advanceWildlife(w,g,.05,env({threat:true}));for(const v of w.visitors){const p=motionPose(v.motion);assert.ok(p.frame<12&&p.nextFrame<12&&Number.isFinite(v.x+v.y+v.z));}}assert.equal(w.visitors.length,0);});
+test('crows turn to look, then fly off when Filip walks up to them',()=>{const w=createWildlife(),g=player();for(let i=0;i<1000&&!w.visitors.length;i++)advanceWildlife(w,g,.05,env());g.z=541;for(let i=0;i<200;i++)advanceWildlife(w,g,.05,env());assert.ok(!w.leaving);
+ for(const v of w.visitors){const d=Math.atan2(g.x-v.x,g.z-v.z)-v.heading;assert.ok(Math.cos(d)>.99);}
+ g.z=553;g.yaw=Math.PI;for(let i=0;i<80;i++)advanceWildlife(w,g,.05,env());assert.ok(w.leaving);assert.ok(w.visitors.every(v=>v.y>1));});
+test('sheep stay with the flock and give way to Filip',()=>{const w=createWildlife(),g=player({x:FOLD.x+20,z:FOLD.z});for(let i=0;i<8000;i++)advanceWildlife(w,g,.05,env({random:Math.random}));for(const s of w.sheep)assert.ok(Math.hypot(s.x-FOLD.x,s.z-FOLD.z)<12);
+ const s=w.sheep[0];g.x=s.x+1;g.z=s.z;for(let i=0;i<100;i++)advanceWildlife(w,g,.05,env({random:Math.random}));assert.ok(Math.hypot(s.x-g.x,s.z-g.z)>2);assert.ok(wildlifeNear(w,g,100).length>=5);});
+test('animal and villager models are complete',()=>{for(const name of ['crow','sheep','deer','fox','dato','vakho','nino','elene']){assert.ok(packed[name]);const base=new URL(`../assets/actors/${name}/`,import.meta.url),meta=JSON.parse(readFileSync(new URL('actor.json',base))),raw=readFileSync(new URL('actor.bin',base)),l=packedLayout(meta);assert.equal(raw.length,l.total);for(let i=0;i<meta.count;i++)assert.ok(raw.readUInt16LE(l.index+i*2)<meta.vertices);for(const t of [packed[name].texture,'normal.jpg'])assert.ok(statSync(new URL(t,base)).size>1000);}});
