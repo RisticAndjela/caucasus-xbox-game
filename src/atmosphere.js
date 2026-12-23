@@ -15,7 +15,7 @@ export function atmosphere(weather,dread=0){
  let fog=mix3([.0125,.0185,.0235],mix3([.215,.275,.290],[.140,.180,.187],cloud),day);
  fog=mix3(fog,[.150,.098,.072],twilight*.55*(1-cloud*.6));fog=mix3(fog,mix3([.030,.037,.043],[.36,.40,.42],day),weather.snow*.7);
  fog=mix3(fog,mix3([.0040,.0060,.0068],[.022,.029,.031],day),dread);
- let density=mix(mix(.0046,.0014,day),mix(.0062,.0030,day),cloud)+haze*.0085;density=mix(density,.036,dread);
+ let density=mix(mix(.0085,.0036,day),mix(.0115,.0068,day),cloud)+haze*.0085;density=mix(density,.036,dread);
  return {day,night:1-day,
   dir:byDay?sun:moon,moon,color:byDay?sunlight:moonlight,
   sky:mix3([.0165,.0235,.0310],mix3([.235,.300,.345],[.205,.245,.262],cloud),day).map((v,i)=>v*mix(1,[1.0,.84,.78][i],twilight*.5)),

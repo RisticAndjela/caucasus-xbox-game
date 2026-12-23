@@ -12,7 +12,7 @@ vec3 toLinear(vec3 c){return pow(c,vec3(2.2));}
 vec3 toneMap(vec3 c){c*=u_exposure;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return pow(clamp(c,0.0,1.0),vec3(1.0/2.2));}
 // Fog hugs the ground and drifts in slow banks, thicker below the walker.
 float fogAmount(vec3 p){
- vec3 ray=p-u_eye;float dist=length(ray),fall=mix(.042,.012,u_dread),dy=ray.y*fall;
+ vec3 ray=p-u_eye;float dist=length(ray),fall=mix(.064,.012,u_dread),dy=ray.y*fall;
  float slab=abs(dy)<.001?1.0:(1.0-exp(-dy))/dy;
  float banks=.55+.9*noise(p.xz*.021+vec2(u_time*.035,-u_time*.02))*noise(p.xz*.0071-vec2(u_time*.011,0.0))*1.7;
  float fog=1.0-exp(-u_fogDensity*banks*dist*exp(-clamp((u_eye.y-u_fogBase)*fall,-1.0,3.0))*min(slab,6.0));
@@ -21,6 +21,14 @@ float fogAmount(vec3 p){
   fog=1.0-(1.0-fog)*(1.0-.90*band*smoothstep(.40,.70,torn)*smoothstep(150.0,430.0,dist)*clamp(u_fogDensity*300.0,.25,1.0));}
  return fog;
 }
+// The black bank that comes with a creature: a soft flat ball of dark, summed along
+// the line of sight. The first steps around the eye stay clear.
+uniform vec4 u_blackBank;uniform float u_blackThick;
+float bell(float x){float s=1.0-exp(-1.273*x*x);return sign(x)*sqrt(s);}
+float blackAmount(vec3 dir,float dist){
+ if(u_blackThick<.001||dist<5.5)return 0.0;vec3 s=vec3(1.0,2.6,1.0)/u_blackBank.w,o=(u_eye-u_blackBank.xyz)*s,d=dir*s;float a=dot(d,d),middle=-dot(o,d)/a,k=sqrt(a);
+ vec3 p=u_eye+dir*clamp(middle,5.5,dist);vec2 q=vec2(p.x+p.z*.4,p.y*1.5-p.z*.25);float torn=noise(q*.075+vec2(u_time*.16,-u_time*.21))*.52+noise(q*.21-vec2(u_time*.13,u_time*.34))*.30+noise(q*.55+vec2(u_time*.22,-u_time*.61))*.18;
+ float away=dot(o,o)-middle*middle*a;return 1.0-exp(-u_blackThick*exp(-max(0.0,away+(torn-.5)*3.0))*.8862/k*max(0.0,bell(k*(dist-middle))-bell(k*(5.5-middle))));}
 vec3 fogTint(vec3 rayDir){return u_fogColor+u_fogGlow*pow(max(dot(rayDir,u_lightDir),0.0),7.0)+vec3(.30,.36,.42)*u_flash*.5;}
 // A hand torch: hot centre, soft rim, faint ring from the reflector.
 float lampCone(vec3 fromLamp){float a=dot(normalize(fromLamp),u_lampDir);float core=smoothstep(.955,.998,a),rim=smoothstep(.86,.95,a);return rim*.42+core*.95+.10*smoothstep(.006,.0,abs(a-.957));}
@@ -207,7 +215,7 @@ void main(){
   result=mix(result*1.2,v_color*around*(.45+.75*worn)+v_color*u_lightColor*specular(n,toEye,u_lightDir,.22+.25*worn)*max(ndl,0.0)*.5+result*.25*(1.2-worn),metal);}
  if(u_material>9.5&&u_material<10.5)result=color;
  float fog=fogAmount(v_world);result=mix(result,fogTint(rayDir),fog);result=mix(result,fogTint(rayDir)*.05,u_silhouette*(1.0-fog*.75));
- result+=lampMist(rayDir,dist);
+ result+=lampMist(rayDir,dist);{float black=blackAmount(rayDir,dist);result=mix(result,u_fogColor*mix(.16,.018,black),black);}
  float smokeEdge=pow(clamp(abs(dot(normalize(v_normal),toEye)),0.0,1.0),1.8),smokeNoise=noise(v_world.xz*2.6+v_world.y*.45+u_time*.7)*.65+noise(v_world.zy*3.5-u_time*.4)*.35;
  float alpha=mix(u_opacity,u_opacity*smokeEdge*smokeNoise,u_smoke);result=mix(result,fogTint(rayDir)*.03,u_smoke);
  float shape=1.0-smoothstep(.08,.5,length(v_local.xz)),drift=noise(v_world.xz*.24+vec2(u_time*.15,-u_time*.1));alpha=mix(alpha,u_opacity*shape*(.22+.78*drift),u_groundMist);result=mix(result,fogTint(rayDir)*.03,u_groundMist);
@@ -240,7 +248,7 @@ void main(){
   float snow=smoothstep(.10,.19,d.y)*smoothstep(.42,.62,noise(vec2(az*34.0,d.y*85.0+az*20.0)));vec3 stone=mix(u_skyLight*.10,u_skyLight*.42+u_lightColor*.06,snow);color=mix(color,mix(stone,horizon,haze),inside*step(f,2.5));if(inside>.99)break;}
  color=mix(color,horizon,(1.0-smoothstep(-.02,.09,d.y))*.85);
  color=mix(color,horizon*.8,u_dread*.85);color+=vec3(.42,.50,.62)*u_flash*(.25+cover*(1.0-thick)*1.2);
- color+=lampMist(d,38.0);gl_FragColor=vec4(toneMap(color),1.0);
+ color+=lampMist(d,38.0);{float black=blackAmount(d,900.0);color=mix(color,u_fogColor*mix(.16,.018,black),black);}gl_FragColor=vec4(toneMap(color),1.0);
 }`;
 
 // Clouds are soft, so they are worked out on a small picture: red is how much
@@ -259,7 +267,7 @@ export const MIST_VS=`attribute vec2 a_corner;uniform mat4 u_viewproj;uniform ve
 export const MIST_FS=PRECISION+`varying vec2 v_uv;varying vec3 v_world;uniform float u_seed;uniform float u_strength;`+COMMON+`
 void main(){vec3 ray=v_world-u_eye;float dist=length(ray);vec3 dir=ray/dist;vec2 p=v_uv*vec2(2.1,1.1)+u_seed*7.0;float n=noise(p*1.4+vec2(u_time*.045,-u_time*.02))*.6+noise(p*3.7-vec2(u_time*.03,u_time*.05))*.3+noise(p*8.0)*.1;
  float edge=(1.0-smoothstep(.35,1.0,abs(v_uv.x)))*(1.0-smoothstep(-.35,1.0,v_uv.y))*smoothstep(-1.0,-.45,v_uv.y);float a=edge*smoothstep(.30,.75,n)*u_strength*smoothstep(3.0,13.0,dist)*(1.0-smoothstep(70.0,120.0,dist));
- gl_FragColor=vec4(toneMap(fogTint(dir)*1.18+lampMist(dir,min(dist,38.0))*1.3),a);}`;
+ gl_FragColor=vec4(toneMap(fogTint(dir)*1.18+lampMist(dir,min(dist,38.0))*1.3),a*(1.0-blackAmount(dir,dist)));}`;
 
 export const POST_VS=`attribute vec2 a_pos;varying vec2 v_uv;void main(){v_uv=a_pos*.5+.5;gl_Position=vec4(a_pos,0.0,1.0);}`;
 // Keeps only what is brighter than its surroundings, then two wide blurs.

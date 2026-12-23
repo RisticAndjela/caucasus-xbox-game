@@ -37,7 +37,7 @@ import {createPhone,openPhone,choosePhone,movePhone,backPhone,advancePhone,rende
 import {readSave,clearSave,applySnapshot} from './save.js';
 import {getPreviewMode,getScarePreview,prepareScarePreview,applyWeatherPreview,saveProgress} from './preview.js';
 import {playerPose,modelHeadingForMovement} from './animation.js';
-import {makeFoliage,resolveTreeMotion} from './foliage.js';
+import {makeFoliage,resolveTreeMotion,treeWithin} from './foliage.js';import {createBlackFog,callBlackFog,advanceBlackFog,blackFogLook} from './black-fog.js';
 import {makeSegment} from './models3d.js';
 import {createRenderer,governQuality,startingLevel} from './renderer.js';
 import {loadPicture,limitPictures} from './textures.js';
@@ -104,8 +104,8 @@ const collisionTrees=[...foliage,...sceneryColliders.trees];
 const forest=prepareTrees(collisionTrees),forestMeshes={fir:scene.leafMesh(makeFirBranches()),firFar:scene.leafMesh(makeFirBranches(19,6,1)),trunk:upload(makeFirTrunk()),trunkFar:upload(makeFirTrunk(5)),bareA:upload(makeBareTree(3)),bareB:upload(makeBareTree(12)),grass:scene.leafMesh(makeGrass()),bracken:scene.leafMesh(makeBracken()),clump:scene.leafMesh(makeClump()),firPicture:scene.leafMesh(makeFirPicture()),stone:upload(makePebble(2,47)),bareAFar:upload(makeBareTree(3,3,true)),bareBFar:upload(makeBareTree(12,3,true)),pebble:upload(makePebble())};
 const planted=Object.fromEntries(['fir','firFar','bareA','bareB','bareAFar','bareBFar','shade','shadeBare'].map(k=>[k,scene.instances()])),meadows={near:createMeadow('near',scene.planted),far:createMeadow('far',scene.planted)};let forestAt=null,undergrowth={near:[],far:[]},sees=()=>true;
 function plantAround(x,z,vp){sees=frustum(vp);if(!scene.instanced)return;const q=scene.quality;
- if(!forestAt||Math.hypot(x-forestAt.x,z-forestAt.z)>8){forestAt={x,z,trees:treesNear(forest,x,z,2600)};const close=forestAt.trees.filter(t=>Math.hypot(t.x-x,t.z-z)<95),places=bare=>close.filter(t=>(t.kind!=='fir')===bare).flatMap(t=>t.place);scene.fill(planted.shade,places(false));scene.fill(planted.shadeBare,places(true));}
- for(const [kind,list] of Object.entries(treesInSight(forestAt.trees,x,z,q.near,sees)))scene.fill(planted[kind],list);
+ if(!forestAt||Math.hypot(x-forestAt.x,z-forestAt.z)>8){forestAt={x,z,trees:treesNear(forest,x,z,2600)};const close=forestAt.trees.filter(t=>Math.hypot(t.x-x,t.z-z)<75).slice(0,64),places=bare=>close.filter(t=>(t.kind!=='fir')===bare).flatMap(t=>t.place);scene.fill(planted.shade,places(false));scene.fill(planted.shadeBare,places(true));}
+ for(const [kind,list] of Object.entries(treesInSight(forestAt.trees,x,z,q.near,sees,q.firs)))scene.fill(planted[kind],list);
  undergrowth={near:meadows.near.update(x,z,q.grass),far:meadows.far.update(x,z,q.meadow,1)};}
 const unease=createUnease(),wildlife=createWildlife();
 // Weather uses 3D positions in world space, not painted screen overlays.
@@ -157,7 +157,7 @@ function drawPacked(mesh,mat){gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);const n
  gl.uniform1f(loc.hairCut,mesh.hair?1:0);gl.uniformMatrix4fv(loc.model,false,mat);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indexBuffer);gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,mesh.first*2);gl.uniform1f(loc.hairCut,0);}
 const IDENTITY=identity(),NO_TINT=[1,1,1];gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
 
-const game={victims:[],mode:'start',camera:'third',x:START.x,z:START.z,y:groundHeightAt(START.x,START.z)+1.75,vy:0,yaw:0,pitch:-.08,grounded:true,playerHeading:0,moving:false,crouched:false,hidden:false,sprinting:false,monsters:MONSTER_SPAWNS.map(createEnemy),combat:createCombat(),survival:createSurvival(),objects:makeObjects(),clues:[],story:{},missions:createMissionState(),pins:[],fog:{strength:0,target:0,notified:false},weather:createWeather(),apparition:null,missionApparition:null,lightning:null,weatherRender:{rain:0,snow:0,bolt:0,flash:0},checkpoint:{...START},grab:null,climb:null,noise:null,distanceWalked:0,connected:false,frame:0};
+const game={victims:[],mode:'start',camera:'third',x:START.x,z:START.z,y:groundHeightAt(START.x,START.z)+1.75,vy:0,yaw:0,pitch:-.08,grounded:true,playerHeading:0,moving:false,crouched:false,hidden:false,sprinting:false,monsters:MONSTER_SPAWNS.map(createEnemy),combat:createCombat(),survival:createSurvival(),objects:makeObjects(),clues:[],story:{},missions:createMissionState(),pins:[],fog:{strength:0,target:0,notified:false},blackFog:createBlackFog(),weather:createWeather(),apparition:null,missionApparition:null,lightning:null,weatherRender:{rain:0,snow:0,bolt:0,flash:0},checkpoint:{...START},grab:null,climb:null,noise:null,distanceWalked:0,connected:false,frame:0};
 const sounds=createAudio();let worldTime=0,noiseId=0,attackHeld=false,charge=0,chargePending=false,suppressAttackUntilRelease=false,towerSoundPlayed=false,lastStepDistance=0,lastAutosave=0;
 let lastRaveAmbient=-30,lastGroveAmbient=-60;
 let reduceFlashes=false;try{reduceFlashes=localStorage.getItem('caucasus-reduce-flashes')==='1';}catch{}function setReducedFlashes(value){reduceFlashes=!!value;$('reduce-flashes').checked=reduceFlashes;try{localStorage.setItem('caucasus-reduce-flashes',reduceFlashes?'1':'0');}catch{}}$('reduce-flashes').checked=reduceFlashes;$('reduce-flashes').addEventListener('change',()=>setReducedFlashes($('reduce-flashes').checked));
@@ -412,7 +412,7 @@ function updateDread(dt){
  syncPresence(game);const w=game.watcher;
  const living=game.monsters.filter(m=>!['dead','mimic'].includes(m.state)),nearest=Math.min(Infinity,...living.map(m=>Math.hypot(m.x-game.x,m.z-game.z)));
  const threat=living.some(m=>['chase','windup','lunge','leap_prepare','leap_air','transforming','watch'].includes(m.state)&&Math.hypot(m.x-game.x,m.z-game.z)<90);
- const clear=(x,z)=>Math.abs(x)<HALF-12&&Math.abs(z)<HALF-12&&!nearBunker(x,z)&&!insideLandmark(x,z,2)&&walkableHeight(x,z)<groundHeightAt(x,z)+.6&&!collisionTrees.some(t=>Math.hypot(t.x-x,t.z-z)<1.8);
+ const clear=(x,z)=>Math.abs(x)<HALF-12&&Math.abs(z)<HALF-12&&!nearBunker(x,z)&&!insideLandmark(x,z,2)&&walkableHeight(x,z)<groundHeightAt(x,z)+.6&&!treeWithin(collisionTrees,x,z,1.8);
  const sight=(x,z)=>hasClearSight({x:game.x,y:game.y,z:game.z},{x,y:groundHeightAt(x,z)+1.6,z},{terrain:groundHeightAt,rock:(a,b)=>rockSurfaceAt(a,b,rockCollision),trees:collisionTrees,covers:game.objects,blocked:throughBuilding});
  advanceWatcher(w,game,dt,{threat,findSpot:()=>findWatcherSpot(game,{isClear:clear,hasSight:sight})});
  for(const s of advanceFollower(w,game,dt))sounds.event(s.type,s);
@@ -460,7 +460,7 @@ function updateWorld(dt){
   if(scene.type==='ambush'&&beginMissionAmbush(encounterDirector,game,findRevealSpot()))sounds.event('ambush');
   saveProgress(game,previewMode);
  }
- for(const event of advanceHorrorDirector(encounterDirector,game,dt,{findSpot:()=>findEncounterSpot()||findRevealSpot(),canSpawn:(x,z)=>!nearBunker(x,z)&&!insideLandmark(x,z,2)&&walkableHeight(x,z)<groundHeightAt(x,z)+.6&&!foliage.some(t=>Math.hypot(t.x-x,t.z-z)<2)})){if(event.type==='fog'){sounds.event('fog');if(ui.full)message('Something moves in the fog',2);}if(event.type==='ambush'){saveProgress(game,previewMode);if(!event.disguised)sounds.event('ambush');}if(event.type==='horn'){sounds.event('horn');message('Far away, a horn. They stop to listen.',4);}}
+ for(const event of advanceHorrorDirector(encounterDirector,game,dt,{findSpot:()=>findEncounterSpot()||findRevealSpot(),canSpawn:(x,z)=>!nearBunker(x,z)&&!insideLandmark(x,z,2)&&walkableHeight(x,z)<groundHeightAt(x,z)+.6&&!treeWithin(foliage,x,z,2)})){if(event.type==='fog'){sounds.event('fog');if(ui.full)message('Something moves in the fog',2);}if(event.type==='ambush'){saveProgress(game,previewMode);if(!event.disguised)sounds.event('ambush');}if(event.type==='horn'){sounds.event('horn');message('Far away, a horn. They stop to listen.',4);}}
  if(game.noise){const before=game.noise.flight||0;game.noise.flight=Math.max(0,before-dt);if(before>0&&game.noise.flight===0)sounds.event('stone');game.noise.remaining-=dt;if(game.noise.remaining<=0)game.noise=null;}
  if(game.grab){game.grab.remaining-=dt;if(game.grab.presses>=3){const m=game.grab.enemy;m.stunRemaining=2;m.state='stunned';game.grab=null;message('It lets go',2);}else if(game.grab.remaining<=0){const lost=loseLeftArm(game.survival);sounds.event('bite');takeWound(game.survival,50);damagePlayer(50);if(lost)message('Your left arm is gone. Climbing will be harder',5);}}
  const healingBefore=game.survival.healing;advanceSurvival(game.survival,dt,{moving:game.moving,sprinting:game.sprinting});if(healingBefore>0&&game.survival.healing===0)saveProgress(game,previewMode);
@@ -469,7 +469,7 @@ function updateWorld(dt){
  for(const m of game.monsters){updateGroundMist(m,dt);advanceCreature(m,dt);const range=Math.hypot(m.x-game.x,m.z-game.z);if(!['mimic','dead','emerging','retreat','called'].includes(m.state)&&!(m.state==='transforming'&&m.timer>1.55))closest=Math.min(closest,range);if(['chase','windup','lunge','leap_prepare','leap_air'].includes(m.state))visibleThreat=Math.min(visibleThreat,range);if(game.grab&&game.grab.enemy===m)continue;
   const enemyX=m.x,enemyZ=m.z;
   const visible=seesPlayer(m,range);
-  const canLeapTo=(x,z)=>!nearBunker(x,z)&&!insideLandmark(x,z,2)&&Math.hypot(x-game.x,z-game.z)>=5&&walkableHeight(x,z)<groundHeightAt(x,z)+.6&&!collisionTrees.some(t=>Math.hypot(t.x-x,t.z-z)<1.6)&&!game.objects.some(o=>o.kind==='cover'&&Math.hypot(o.x-x,o.z-z)<3)&&Math.abs(groundHeightAt(x,z)-groundHeightAt(game.x,game.z))<7;
+  const canLeapTo=(x,z)=>!nearBunker(x,z)&&!insideLandmark(x,z,2)&&Math.hypot(x-game.x,z-game.z)>=5&&walkableHeight(x,z)<groundHeightAt(x,z)+.6&&!treeWithin(collisionTrees,x,z,1.6)&&!game.objects.some(o=>o.kind==='cover'&&Math.hypot(o.x-x,o.z-z)<3)&&Math.abs(groundHeightAt(x,z)-groundHeightAt(game.x,game.z))<7;
   for(const event of updateEnemy(m,{...game,lightMode:game.survival.lightMode,lightUpgraded:game.survival.lightUpgraded},{noise:game.noise&&game.noise.flight<=0?game.noise:null,fogStrength:game.fog.strength,visible,canLeapTo,steer,findPrey:enemy=>choosePrey(enemy,game,game.objects,game,(e,n)=>visibleNpc(n,game.story)&&!insideBunker(n.x,n.z)&&hasClearSight({x:e.x,z:e.z,y:walkableHeight(e.x,e.z)+2},{x:n.x,z:n.z,y:walkableHeight(n.x,n.z)+1},{terrain:groundHeightAt,rock:(x,z)=>rockSurfaceAt(x,z,rockCollision),trees:collisionTrees,covers:game.objects,blocked:throughBuilding})),getPrey:id=>game.objects.find(n=>n.id===id&&!game.victims.includes(id)&&visibleNpc(n,game.story)&&(!n.predatorId||n.predatorId===m.id))},dt)){
    if(event.type==='transform_break')sounds.event('transform_break');if(['pursuit','reveal'].includes(event.type))sounds.event('roar');if(['spotted','windup','leap_warning'].includes(event.type))sounds.event('warning');
    if(event.type==='prey_attacked'){const n=game.objects.find(o=>o.id===event.id);if(n)n.predatorId=m.id;}
@@ -483,17 +483,17 @@ function updateWorld(dt){
  }
  nearestThreat=visibleThreat;$('danger').textContent=visibleThreat<90?(visibleThreat<32?'It is close':'Something is near'):'';worldTime+=dt;if(game.moving&&game.grounded&&game.distanceWalked-lastStepDistance>(game.crouched?3:game.sprinting?1.65:2.2)){lastStepDistance=game.distanceWalked;sounds.event(game.sprinting?'run':'walk');}if(worldTime-lastAutosave>20&&!game.grab&&!game.climb&&game.survival.healing<=0){lastAutosave=worldTime;saveProgress(game,previewMode);}if(!towerSoundPlayed&&Math.hypot(game.x+600,game.z+735)<45){towerSoundPlayed=true;sounds.event('footstep');message('Footsteps above',2);}buzzPhone(dt);if(Math.hypot(game.x-RAVE.x,game.z-RAVE.z)<135&&worldTime-lastRaveAmbient>28){lastRaveAmbient=worldTime;sounds.event('rave_echo');}if(Math.hypot(game.x-GROVE.x,game.z-GROVE.z)<120&&worldTime-lastGroveAmbient>50){lastGroveAmbient=worldTime;sounds.event('whisper');}sounds.update(worldTime,game.survival.health,game.survival.stamina,closest,game.weather.wind,game.weather.rain);
 }
-function findEncounterSpot(){const fx=Math.sin(game.yaw),fz=-Math.cos(game.yaw),rx=Math.cos(game.yaw),rz=Math.sin(game.yaw);for(const dist of [55,65,75])for(const side of [0,-8,8,-16,16]){const x=clampWorld(game.x+fx*dist+rx*side),z=clampWorld(game.z+fz*dist+rz*side),y=groundHeightAt(x,z);if(Math.abs(Math.atan2(y+2-game.y,dist)-game.pitch)>.5)continue;let blocked=false;for(let k=1;k<=8;k++){const t=k/9,px=game.x+(x-game.x)*t,pz=game.z+(z-game.z)*t,ray=game.y+(y+2-game.y)*t;if(groundHeightAt(px,pz)>ray-.1||foliage.some(tree=>Math.hypot(tree.x-px,tree.z-pz)<1.8)){blocked=true;break;}}if(!blocked&&!nearBunker(x,z)&&!insideLandmark(x,z,2)&&walkableHeight(x,z)<y+1&&!throughBuilding({x:game.x,y:game.y,z:game.z},{x,y:y+2,z}))return {x,z};}return null;}
+function findEncounterSpot(){const fx=Math.sin(game.yaw),fz=-Math.cos(game.yaw),rx=Math.cos(game.yaw),rz=Math.sin(game.yaw);for(const dist of [55,65,75])for(const side of [0,-8,8,-16,16]){const x=clampWorld(game.x+fx*dist+rx*side),z=clampWorld(game.z+fz*dist+rz*side),y=groundHeightAt(x,z);if(Math.abs(Math.atan2(y+2-game.y,dist)-game.pitch)>.5)continue;let blocked=false;for(let k=1;k<=8;k++){const t=k/9,px=game.x+(x-game.x)*t,pz=game.z+(z-game.z)*t,ray=game.y+(y+2-game.y)*t;if(groundHeightAt(px,pz)>ray-.1||treeWithin(foliage,px,pz,1.8)){blocked=true;break;}}if(!blocked&&!nearBunker(x,z)&&!insideLandmark(x,z,2)&&walkableHeight(x,z)<y+1&&!throughBuilding({x:game.x,y:game.y,z:game.z},{x,y:y+2,z}))return {x,z};}return null;}
 // Prefer a visible, unobstructed spot for the scripted lightning silhouette.
 function findRevealSpot(){const fx=Math.sin(game.yaw),fz=-Math.cos(game.yaw),rx=Math.cos(game.yaw),rz=Math.sin(game.yaw),eyeY=game.y;
  for(const dist of [16,20,26,32])for(const side of [0,-4,4,-7,7]){const x=clampWorld(game.x+fx*dist+rx*side),z=clampWorld(game.z+fz*dist+rz*side),y=groundHeightAt(x,z),targetY=y+2.0;if(Math.abs(Math.atan2(targetY-eyeY,dist)-game.pitch)>.42)continue;let blocked=false;
-  for(let k=1;k<=5;k++){const t=k/6,px=game.x+(x-game.x)*t,pz=game.z+(z-game.z)*t,ray=eyeY+(targetY-eyeY)*t;if(groundHeightAt(px,pz)>ray-.15||foliage.some(tree=>Math.hypot(tree.x-px,tree.z-pz)<2.2)){blocked=true;break;}}
+  for(let k=1;k<=5;k++){const t=k/6,px=game.x+(x-game.x)*t,pz=game.z+(z-game.z)*t,ray=eyeY+(targetY-eyeY)*t;if(groundHeightAt(px,pz)>ray-.15||treeWithin(foliage,px,pz,2.2)){blocked=true;break;}}
   if(!blocked&&!nearBunker(x,z)&&!insideLandmark(x,z,2)&&!throughBuilding({x:game.x,y:eyeY,z:game.z},{x,y:targetY,z})&&!game.objects.some(o=>o.kind==='cover'&&Math.hypot(o.x-x,o.z-z)<3)&&walkableHeight(x,z)<y+.6)return {x,y,z};
  }return null;
 }
 // Animals arrive behind Filip or to the side, on open ground.
 function findVisitorSpot(){for(let i=0;i<8;i++){const a=game.yaw+(i%2?1:-1)*(1.25+Math.random()*1.4),d=34+Math.random()*16,x=clampWorld(game.x+Math.sin(a)*d),z=clampWorld(game.z-Math.cos(a)*d);
-  if(!nearBunker(x,z)&&!insideLandmark(x,z,3)&&walkableHeight(x,z)<groundHeightAt(x,z)+.2&&Math.abs(groundHeightAt(x+2,z)-groundHeightAt(x-2,z))<1.6&&!collisionTrees.some(t=>Math.hypot(t.x-x,t.z-z)<3))return {x,z};}return null;}
+  if(!nearBunker(x,z)&&!insideLandmark(x,z,3)&&walkableHeight(x,z)<groundHeightAt(x,z)+.2&&Math.abs(groundHeightAt(x+2,z)-groundHeightAt(x-2,z))<1.6&&!treeWithin(collisionTrees,x,z,3))return {x,z};}return null;}
 function updateEnvironment(dt){
  if(game.apparition){game.apparition.remaining-=dt;if(game.apparition.remaining<=0)game.apparition=null;}
  for(const event of advanceWeather(game.weather,dt)){
@@ -593,10 +593,19 @@ function drawFirstPersonSabre(projection){
  gl.uniform3fv(loc.tint,[.28,.29,.30]);draw(jacketSegment,model(.74+motion.x*.35,-1.13+motion.y,-1.05+motion.z,0,.23,.55,.24));gl.uniform3fv(loc.tint,[.55,.5,.47]);draw(skinSegment,model(.67+motion.x,-.78+motion.y,-1.12+motion.z,0,.15,.18,.15));gl.uniform3fv(loc.tint,NO_TINT);gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(multiply(model(.60+motion.x,-.86+motion.y,-1.35+motion.z,0,.82,.82,.82),rotateZ(-.12+motion.roll)),rotateX(.35+motion.pitch)));gl.uniform3fv(loc.tint,NO_TINT);
 }
 const mapCache=makeMapCache(()=>document.createElement('canvas')),mapPaper=new Image();mapPaper.onload=()=>{if(game.mode==='map')drawMap();};mapPaper.src='./assets/ui/paper.jpg';
-let nearestThreat=Infinity,deaths=0;const trail=[];game.trail=trail;
+let airInside=1,nearestThreat=Infinity,deaths=0;const trail=[];game.trail=trail;
 function drawMap(){drawPaperMap({steps:followingSteps(trail,game),canvas:$('full-map'),cache:mapCache,paper:mapPaper,game,cursor:mapCursor});}
 function drawMiniMap(){drawSmallMap($('mini-map'),mapCache,game,game.monsters.filter(m=>chasingBehind(m,game)));}
+// Now and then a creature that has not been noticed brings the black fog with it.
+let blackFogIn=40;
+function darkBank(){const f=game.blackFog,look=blackFogLook(f,groundHeightAt(f.x,f.z));look.thick*=airInside;return look;}
+function summonBlackFog(dt){
+ if((blackFogIn-=dt)>0||game.inBunker||game.blackFog.level>0)return;
+ const m=game.monsters.find(m=>{const d=Math.hypot(m.x-game.x,m.z-game.z);return !['dead','mimic','emerging','retreat','chase'].includes(m.state)&&!m.seenByPlayer&&d>22&&d<80;});
+ if(m){callBlackFog(game.blackFog,m,{seconds:24});blackFogIn=150;}
+}
 function updateFog(dt){
+ summonBlackFog(dt);advanceBlackFog(game.blackFog,game,dt);airInside+=((game.inBunker?0:1)-airInside)*(1-Math.exp(-3*dt));
  const fog=game.fog;fog.target=game.inBunker?0:Math.max(fogStrengthAt(game.x,game.z),encounterDirector.fogRemaining>0?.72:0);
  fog.strength+=(fog.target-fog.strength)*(1-Math.exp(-1.8*dt));
  if(fog.strength>.3&&!fog.notified){if(ui.full)message('The fog is closing in',3);fog.notified=true;}
@@ -687,13 +696,13 @@ function frame(now){const rawDelta=now-last,elapsed=Math.min(rawDelta/1000||0,.2
  if(picturesDue){picturesDue=false;gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,foliageAtlas.texture);scene.takePictures(forestMeshes.fir,forestMeshes.trunk);loc=scene.world;}
  swayClock+=elapsed*(1-.96*unease.stillness)*(.7+weather.wind*1.6);plantAround(eye[0],eye[2],vp);
  const drawn={showPlayer,x:eye[0],z:eye[2],title,now},casters=(radial,matrix)=>{loc=scene.loc;drawScene({...drawn,shadow:radial?'lamp':'sun',inView:frustum(matrix)});loc=scene.world;};
- scene.begin({eye,right,up,forward:dir,lens:[lens*canvas.width/canvas.height,lens],focus:[x,intro?y:groundHeightAt(x,z)+2,z],viewproj:vp,time:now*.001,swayTime:swayClock,ground:Math.min(groundHeightAt(eye[0],eye[2]),eye[1]),lamp,dread:intro?(falling?cloudAt(ALTITUDE-prologue.fallen)*.55:0):title?0:game.fog.strength,flash:visibleFlash(),vision:title?0:game.survival.lightMode,boost:game.survival.lightMode===2?(air.night>.5?2.3:1.05):1},air,canvas.width,canvas.height,casters);
+ scene.begin({eye,right,up,forward:dir,lens:[lens*canvas.width/canvas.height,lens],focus:[x,intro?y:groundHeightAt(x,z)+2,z],viewproj:vp,time:now*.001,swayTime:swayClock,ground:Math.min(groundHeightAt(eye[0],eye[2]),eye[1]),lamp,dread:intro?(falling?cloudAt(ALTITUDE-prologue.fallen)*.55:0):title?0:game.fog.strength,flash:visibleFlash(),black:title||intro||game.blackFog.level<=0?null:darkBank(),vision:title?0:game.survival.lightMode,boost:game.survival.lightMode===2?(air.night>.5?2.3:1.05):1},air,canvas.width,canvas.height,casters);
  scene.each(l=>{gl.uniform1f(l.textureReady,rockReady?1:0);gl.uniform1f(l.grassReady,grassTexture.ready?1:0);gl.uniform1f(l.outfit,0);});loc=scene.world;for(const [unit,t] of [[12,foliageAtlas],[14,meadowRelief],[15,meadowTexture]]){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t.texture);}
  if(foliageAtlas.ready&&!scene.pictured&&scene.instanced)picturesDue=true;drawScene(drawn);
  const crow=air.fog.map(v=>Math.sqrt(v)*.42);if(!title&&!intro&&!game.inBunker)drawPlain(gl.TRIANGLES,flockTriangles(game,now*.001,unease.birds*(1-game.fog.strength)),vp,[...crow,1]);
  if(unease.eyes&&unease.eyes.open>0&&!title&&!intro){const e=unease.eyes,a=Math.atan2(game.x-e.x,game.z-e.z),shown=e.blink<0?0:e.open,pts=[-1,1].flatMap(k=>[e.x+Math.cos(a)*e.gap*k,e.y,e.z-Math.sin(a)*e.gap*k]);if(shown>0)drawPlain(gl.POINTS,pts,vp,[.86,.93,.72,shown*.85],canvas.height*.12*shown);}
  if(falling){const m=planeMatrix(),blink=now%1300<140;for(const n of NAV_LIGHTS)if(n.color[0]<1||n.color[1]<1||blink)drawPlain(gl.POINTS,[0,1,2].map(i=>m[i]*n.at[0]+m[4+i]*n.at[1]+m[8+i]*n.at[2]+m[12+i]),vp,n.color,canvas.height*.45);scene.drawMist(cloudCards(eye,.15+.75*cloudAt(ALTITUDE-prologue.fallen)));drawPlain(gl.LINES,airStreaks(eye,prologue.speed),vp,[.62,.72,.78,.20*Math.min(1,prologue.speed/45)]);}
- else if(!intro&&(!game.inBunker||title))scene.drawMist(mistCards(eye[0],eye[2],now*.001,Math.min(.62,.10+.34*air.night+.30*weather.cloud+.2*weather.rain+(title?.12:0))*(1-.4*game.fog.strength),scene.quality.mist));
+ else if(!intro&&(!game.inBunker||title))scene.drawMist(mistCards(eye[0],eye[2],now*.001,Math.min(.74,.20+.36*air.night+.32*weather.cloud+.2*weather.rain+(title?.12:0))*(1-.4*game.fog.strength),scene.quality.mist));
  if(!title&&!intro)drawWeather3D(vp);if(!outside&&game.mode!=='start'&&!intro)drawFirstPersonSabre(projection);scene.finish(canvas.width,canvas.height);if(shot){pictureDue=false;phone.picture=takePicture(canvas);if(phone.page==='photos')drawPhone();}if(governQuality(scene.governor,rawDelta))try{localStorage.setItem(QUALITY_KEY,scene.governor.level);}catch{}
  if(game.mode==='playing')drawCompass($('compass'),game);else if(game.mode==='map')drawMap();
  if(now-lastHud>150){$('location').textContent=zoneName(game.x,game.z);$('weather-status').textContent=clockText(game.weather.hour)+', '+({cloudy:'cloudy',rain:'rain',storm:'thunderstorm',snow:'snowstorm',clear:'light clouds'}[game.weather.type]);$('coordinates').textContent=`${Math.round(game.x)} E  /  ${Math.round(-game.z)} N`;if(ui.full&&game.mode==='playing')drawMiniMap();updateHud();lastHud=now;}

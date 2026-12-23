@@ -1,3 +1,4 @@
+import {treesIn} from './foliage.js';
 // World-space visibility against height-field terrain, scanned rocks, trunks and
 // the visible cover rocks. The same world geometry is used by the game.
 function segmentCircle(a,b,c,r){const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;if(len2<1e-8)return null;const t=((c.x-a.x)*dx+(c.z-a.z)*dz)/len2;if(t<=.02||t>=.98)return null;return Math.hypot(a.x+dx*t-c.x,a.z+dz*t-c.z)<r?t:null;}
@@ -8,7 +9,7 @@ export function hasClearSight(a,b,{terrain,rock=()=>undefined,trees=[],covers=[]
  for(let i=1;i<steps;i++){const t=i/steps,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t,ray=a.y+(b.y-a.y)*t;
   const ground=terrain(x,z),r=rock(x,z);if(ground>ray-.08||(r!==undefined&&r>ray-.08))return false;
  }
- for(const tree of trees){const t=segmentCircle(a,b,tree,.8);if(t!==null){const ray=a.y+(b.y-a.y)*t;if(ray<terrain(tree.x,tree.z)+(tree.height||18)*.7)return false;}}
+ for(const tree of treesIn(trees,Math.min(a.x,b.x)-1,Math.min(a.z,b.z)-1,Math.max(a.x,b.x)+1,Math.max(a.z,b.z)+1)){const t=segmentCircle(a,b,tree,.8);if(t!==null){const ray=a.y+(b.y-a.y)*t;if(ray<terrain(tree.x,tree.z)+(tree.height||18)*.7)return false;}}
  for(const cover of covers){if(cover.kind!=='cover')continue;const t=segmentCircle(a,b,cover,2.2);if(t!==null){const ray=a.y+(b.y-a.y)*t;if(ray<terrain(cover.x,cover.z)+3.4)return false;}}
  return true;
 }

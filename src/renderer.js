@@ -6,10 +6,10 @@ const ATTRIBUTES=['position','normal','nextPosition','nextNormal','color','uv','
 const UNITS={rock:0,surface:1,hiker:2,creature:3,assetTexture:4,surfaceNormal:5,groundNormal:6,grass:7,rockNormal:8,assetNormal:9,sunShadow:10,lampShadow:11,foliage:12,meadowNormal:14,meadow:15};
 // Lower levels save on pixels and shadows. How far the world is drawn stays the same.
 export const QUALITY=[
- {scale:1,sun:2048,lamp:1024,grass:42,meadow:170,mist:20,every:2,near:95,scan:60},
- {scale:.84,sun:1024,lamp:1024,grass:34,meadow:150,mist:12,every:2,near:65,scan:40},
- {scale:.7,sun:1024,lamp:512,grass:26,meadow:120,mist:8,every:3,near:45,scan:26},
- {scale:.54,sun:512,lamp:512,grass:20,meadow:100,mist:5,every:4,near:30,scan:18}];
+ {scale:1,sun:2048,lamp:1024,grass:42,meadow:170,mist:22,every:2,near:95,firs:34,scan:60},
+ {scale:.84,sun:1024,lamp:1024,grass:34,meadow:150,mist:13,every:2,near:65,firs:18,scan:40},
+ {scale:.7,sun:1024,lamp:512,grass:26,meadow:120,mist:8,every:3,near:45,firs:11,scan:26},
+ {scale:.54,sun:512,lamp:512,grass:20,meadow:100,mist:5,every:4,near:30,firs:7,scan:18}];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m);};
 function multiply(a,b){const out=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)out[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return out;}
 /** Box of shadow around focus, moved in whole texels so edges do not crawl. */
@@ -60,7 +60,7 @@ export function createRenderer(gl,{level=0,locked=false}={}){
   if(!sunMap||sunMap.width!==q.sun){drop(sunMap);sunMap=target(q.sun,q.sun,gl.NEAREST,true);sunM=null;}if(!lampMap||lampMap.width!==q.lamp){drop(lampMap);lampMap=target(q.lamp,q.lamp,gl.NEAREST,true);}}
  function resetInstance(){gl.disableVertexAttribArray(6);gl.disableVertexAttribArray(7);gl.vertexAttrib4f(6,0,0,0,1);gl.vertexAttrib4f(7,1,0,1,0);}
  function use(next){pass=next;gl.useProgram(next.program);resetInstance();return next;}
- function common(l){gl.uniform3fv(l.eye,view.eye);gl.uniform1f(l.time,view.time);gl.uniform1f(l.dread,view.dread);gl.uniform3fv(l.lightDir,air.dir);gl.uniform3fv(l.lightColor,air.color);gl.uniform3fv(l.fogColor,air.fog);gl.uniform3fv(l.fogGlow,air.glow);gl.uniform1f(l.fogDensity,air.density);gl.uniform1f(l.fogBase,view.ground);gl.uniform1f(l.exposure,air.exposure*view.boost);gl.uniform1f(l.flash,view.flash);
+ function common(l){gl.uniform3fv(l.eye,view.eye);gl.uniform1f(l.time,view.time);gl.uniform1f(l.dread,view.dread);gl.uniform3fv(l.lightDir,air.dir);gl.uniform3fv(l.lightColor,air.color);gl.uniform3fv(l.fogColor,air.fog);gl.uniform3fv(l.fogGlow,air.glow);gl.uniform1f(l.fogDensity,air.density);gl.uniform1f(l.fogBase,view.ground);gl.uniform1f(l.exposure,air.exposure*view.boost);gl.uniform1f(l.flash,view.flash);gl.uniform4fv(l.blackBank,view.black?.bank||[0,0,0,1]);gl.uniform1f(l.blackThick,view.black?.thick||0);
   gl.uniform1f(l.lampOn,view.lamp?view.lamp.power:0);if(view.lamp){gl.uniform3fv(l.lampPos,view.lamp.pos);gl.uniform3fv(l.lampDir,view.lamp.dir);gl.uniformMatrix4fv(l.lampMatrix,false,lampM);}gl.uniform1f(l.lampShadowOn,view.lamp?1:0);}
  const texture=(unitIndex,t)=>{gl.activeTexture(gl.TEXTURE0+unitIndex);gl.bindTexture(gl.TEXTURE_2D,t);};
  function fullScreen(){gl.bindBuffer(gl.ARRAY_BUFFER,screen);for(let i=1;i<8;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);}
@@ -107,7 +107,7 @@ export function createRenderer(gl,{level=0,locked=false}={}){
   drawMist(cards){if(!cards.length)return;const m=use(mist);common(m);gl.uniformMatrix4fv(m.viewproj,false,view.viewproj);gl.uniform3fv(m.side,unit([view.right[0],0,view.right[2]]));gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindBuffer(gl.ARRAY_BUFFER,screen);for(let i=1;i<8;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
    for(const c of cards){gl.uniform3fv(m.center,[c.x,c.y,c.z]);gl.uniform2fv(m.size,[c.width,c.height]);gl.uniform1f(m.seed,c.seed);gl.uniform1f(m.strength,c.strength);gl.drawArrays(gl.TRIANGLES,0,6);}gl.depthMask(true);gl.disable(gl.BLEND);use(world);},
   /** Hands and blade are drawn over the scene, in the camera's own space. */
-  beginHands(projection){const l=use(world),d=air.dir,lens=[view.right,view.up,view.forward.map(v=>-v)];gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(l.viewproj,false,projection);gl.uniform3fv(l.eye,[0,0,0]);gl.uniform1f(l.fogBase,0);gl.uniform3fv(l.lightDir,lens.map(a=>dot(a,d)));gl.uniform1f(l.sunShadowOn,0);gl.uniform1f(l.lampShadowOn,0);gl.uniform3fv(l.lightColor,air.color.map(v=>v*.45));gl.uniform1f(l.lampOn,view.lamp?view.lamp.power*.10:0);gl.uniform3fv(l.lampPos,[.3,-.2,.35]);gl.uniform3fv(l.lampDir,[0,0,-1]);},
+  beginHands(projection){const l=use(world),d=air.dir,lens=[view.right,view.up,view.forward.map(v=>-v)];gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(l.viewproj,false,projection);gl.uniform3fv(l.eye,[0,0,0]);gl.uniform1f(l.fogBase,0);gl.uniform1f(l.blackThick,0);gl.uniform3fv(l.lightDir,lens.map(a=>dot(a,d)));gl.uniform1f(l.sunShadowOn,0);gl.uniform1f(l.lampShadowOn,0);gl.uniform3fv(l.lightColor,air.color.map(v=>v*.45));gl.uniform1f(l.lampOn,view.lamp?view.lamp.power*.10:0);gl.uniform3fv(l.lampPos,[.3,-.2,.35]);gl.uniform3fv(l.lampDir,[0,0,-1]);},
   finish(width,height){gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);const b=use(blur);gl.uniform1i(b.image,13);
    const step=(from,to,sx,sy,cut)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,to.frame);gl.viewport(0,0,to.width,to.height);texture(13,from.texture);gl.uniform2fv(b.step,[sx/to.width,sy/to.height]);gl.uniform1f(b.cut,cut);fullScreen();};
    step(image,glowA,1.4,0,.42+.22*air.day);step(glowA,glowB,0,1.4,0);step(glowB,glowA,3.1,0,0);step(glowA,glowB,0,3.1,0);

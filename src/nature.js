@@ -62,7 +62,8 @@ const chance=(x,z,k=0)=>{const n=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.545
 // Trees are sicker near the black fog. Grove walls stay evergreen and dense.
 export function treeKind(x,z){if(inGroveLayout(x,z))return 'fir';return chance(x,z)<.10+.5*fogStrengthAt(x,z)?(chance(x,z,1)<.5?'bareA':'bareB'):'fir';}
 export function prepareTrees(trees){return trees.map(t=>{const a=chance(t.x,t.z,2)*6.283,kind=treeKind(t.x,t.z);return {...t,kind,place:[t.x,t.y,t.z,t.height*(kind==='fir'?1:.62),Math.cos(a),Math.sin(a),.8+chance(t.x,t.z,3)*.4,chance(t.x,t.z,4)*6.283]};});}
-export function treesNear(trees,x,z,reach){return trees.map(t=>({t,d:Math.hypot(t.x-x,t.z-z)})).filter(o=>o.d<reach).sort((a,b)=>a.d-b.d).map(o=>o.t);}
+/** Nearest first. Far off, where the trees stand behind each other in the haze, fewer are kept. */
+export function treesNear(trees,x,z,reach){const out=[];for(const t of trees){const d=Math.hypot(t.x-x,t.z-z);if(d<reach&&(d<170||(t.x*7.31+t.z*3.17)%1*Math.sign(t.x*7.31+t.z*3.17)<Math.max(.22,170/d)))out.push({t,d});}return out.sort((a,b)=>a.d-b.d).map(o=>o.t);}
 // Two layers of undergrowth: single tufts and stones close by, and broad clumps
 // that carry the same meadows on into the distance.
 const NEAR_STEP=.86,FAR_STEP=2.3,CELLS=24;
