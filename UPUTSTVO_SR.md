@@ -22,7 +22,7 @@ Ako dvoklik na Windowsu ne uspe, proveri da li su Python 3 i njegov `py` launche
 
 ## Uvod
 
-Nova ekspedicija počinje noću, u malom avionu. Pogledaj oko sebe, idi do pilotske kabine, upali lampu i uhvati se kod otvorenih vrata: svaki korak isprobava jednu komandu. Filip ispada i budi se ujutru na stazi, gde se ostale komande pokazuju jedna po jedna i nestaju čim ih upotrebiš. Drži Enter, ili pritisni i drži desni stick (R3), da preskočiš uvod ili komande; isti izbor postoji i u pauzi. Uvod ne menja sačuvan napredak, a možeš da ga ponoviš iz glavnog menija: **Intro and controls**.
+Nova ekspedicija počinje noću, u malom avionu. Pogledaj oko sebe, idi do pilotske kabine, upali lampu, pročitaj spisak putnika i uhvati se kod otvorenih vrata: svaki korak isprobava jednu komandu. Filip ispada i budi se ujutru na stazi, gde se ostale komande pokazuju jedna po jedna i nestaju čim ih upotrebiš. Drži Enter, ili pritisni i drži desni stick (R3), da preskočiš uvod ili komande; isti izbor postoji i u pauzi. Uvod ne menja sačuvan napredak, a možeš da ga ponoviš iz glavnog menija: **Intro and controls**.
 
 ## Komande
 
@@ -66,7 +66,7 @@ Na blagim padinama idi napred; strmije označene staze usporavaju uspon. Na manj
 
 ## Razgovori
 
-Svakom čoveku možeš da postaviš više pitanja. Prve dve linije su odluka i mogu biti konačne, a pitanja ispod njih nisu. Odgovori otkrivaju priču, otvaraju nova pitanja za druge ljude i zapisuju se u dnevnik (J), a neka mesta se sama obeleže na mapi. „Ask what to do next“ daje nagoveštaj za misije koje još nisu gotove. Nova misija **The Man Who Came Back** otvara se kada nekog pitaš za avion. Biraš brojevima, mišem ili sa D-pad i A.
+Svakom čoveku možeš da postaviš više pitanja. Prve dve linije su odluka i mogu biti konačne, a pitanja ispod njih nisu. Odgovori otkrivaju priču, otvaraju nova pitanja za druge ljude i zapisuju se u dnevnik (J), a neka mesta se sama obeleže na mapi. „Ask what to do next“ daje nagoveštaj za misije koje još nisu gotove. Prva misija je **Last Night**: pogledaj oko mesta gde se Filip probudio, pa pitaj nekoga da li je video avion. Nova misija **The Man Who Came Back** otvara se kada nekog pitaš za avion. Biraš brojevima, mišem ili sa D-pad i A.
 
 ## Dvolični likovi i osećaj da te neko posmatra
 
