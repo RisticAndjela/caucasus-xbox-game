@@ -11,7 +11,7 @@ export async function loadActorAsset(gl,name){
 export function actorFrame(mesh,walking,time){const start=walking?0:8,count=walking?8:4,rate=walking?8:.8,t=Math.max(0,time)*rate,i=Math.floor(t)%count;return {...mesh,frame:start+i,nextFrame:start+(i+1)%count,blend:t-Math.floor(t)};}
 // Made for this game by tools/pack_actor.py: shared vertices, indices, a normal
 // map and several draw ranges.
-export const packed={filip:{texture:'color.png',hair:true},creature:{texture:'color.jpg'},crow:{texture:'color.jpg'},sheep:{texture:'color.jpg'},deer:{texture:'color.jpg'},fox:{texture:'color.jpg'},dato:{texture:'color.png',hair:true},vakho:{texture:'color.png',hair:true},nino:{texture:'color.png',hair:true},elene:{texture:'color.png',hair:true}};
+export const packed={filip:{texture:'color.png',hair:true},creature:{texture:'color.jpg'},crow:{texture:'color.jpg'},sheep:{texture:'color.jpg'},deer:{texture:'color.jpg'},fox:{texture:'color.jpg'},wolf:{texture:'color.jpg'},sheepdog:{texture:'color.jpg'},raven:{texture:'color.jpg'},goat:{texture:'color.jpg'},bear:{texture:'color.jpg'},dato:{texture:'color.png',hair:true},vakho:{texture:'color.png',hair:true},nino:{texture:'color.png',hair:true},elene:{texture:'color.png',hair:true}};
 export async function loadPackedActor(gl,name){
  const spec=packed[name];if(!spec)throw Error('Unknown actor asset');const base=`./assets/actors/${name}/`;
  const [meta,bytes]=await Promise.all([fetch(base+'actor.json').then(r=>{if(!r.ok)throw Error('Actor unavailable: '+name);return r.json();}),fetch(base+'actor.bin').then(r=>{if(!r.ok)throw Error('Actor unavailable: '+name);return r.arrayBuffer();})]);

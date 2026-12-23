@@ -115,7 +115,8 @@ def stump(frames, index, forearm):
     return np.concatenate([frames, added], 1), (tris + base).ravel()
 
 
-KEEP = {'crow': .4, 'sheep': .3, 'deer': .6, 'fox': .65}  # share of the triangles
+KEEP = {'crow': .4, 'sheep': .3, 'deer': .6, 'fox': .65,
+        'wolf': .6, 'sheepdog': .6, 'raven': .45, 'goat': .6, 'bear': .6}  # share of the triangles
 
 
 def thin(frames, index, keep):

@@ -41,6 +41,7 @@ The runtime bundles derived positions, normals, UVs and base-color textures; it 
 - `assets/actors/creature`: reshaped from the MakeHuman base mesh (CC0 1.0); skin textures and motion were made for this game.
 - `assets/actors/dato`, `vakho`, `nino`, `elene`: MakeHuman system assets and the MakeHuman packs shirts01 (toigo_fisherman_sweater), pants01 (toigo_wool_pants), skirts01 (toigo_long_full_skirt), hats01 (jujube_newsboy_cap), shoes01 (culturalibre_male_boots, toigo_ankle_boots_male), hair01 (rehmanpolanski_hair_bun_brown), bodyparts05 (grinsegold_beard_sigmund_wip) and skins02 (jartur69_middleage_slavic_male), all CC0 1.0. Motion from Tevy's Casual Walker.
 - `assets/actors/crow`, `sheep`, `deer`, `fox`: [Hooded Crow](https://tevy.dev/models/hooded-crow), [Sheep](https://tevy.dev/models/sheep), [Roe Deer](https://tevy.dev/models/roe-deer) and [Red Fox](https://tevy.dev/models/red-fox), Tevy, CC0 1.0; simplified, with baked poses.
+- `assets/actors/wolf`, `sheepdog`, `raven`, `goat`, `bear`: [Black Wolf](https://mint.gg/models/black-wolf), [Border Collie Sheepdog](https://mint.gg/models/border-collie-sheepdog), [Common Raven](https://mint.gg/models/common-raven) (darkened), [Black Goat](https://mint.gg/models/black-goat) and [Walking Brown Bear](https://mint.gg/models/walking-brown-bear), Mint, CC0 1.0; static originals, simplified, with motion made for this game.
 
 `tools/pack_actor.py` turns the baked poses into the smaller indexed files the game loads, closes the sleeve of the lost arm and curls Filip's right hand round the sabre.
 
