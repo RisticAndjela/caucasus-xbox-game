@@ -130,7 +130,7 @@ void main(){
   if(u_material>6.5){float green=smoothstep(.55,.8,noise(v_world.xy*1.3+v_world.z)+.25*n.x);color=mix(color,vec3(.028,.036,.016),green*.6);}
   color=mix(color,vec3(.50,.55,.60),u_snow*smoothstep(.5,.85,n.y)*.85);
  }else if(u_material>8.5&&u_material<9.5){
-  vec4 leaf=texture2D(u_foliage,v_uv);if(leaf.a*(1.0+dist*.012)<.42)discard;
+  vec4 leaf=texture2D(u_foliage,v_uv);if(leaf.a*(1.0+min(dist,v_uv.y>.5?55.0:400.0)*.012)<.42)discard;
   color=toLinear(leaf.rgb)*v_color*mix(1.0,.72,step(.5,v_uv.y));occlusion=min(1.0,v_color.g*1.15);through=.55;rough=.6;shine=.35+.5*u_wet;
   color=mix(color,vec3(.42,.47,.52),u_snow*smoothstep(.3,.9,n.y)*.42);
  }
