@@ -12,7 +12,7 @@ import {chooseStory,storyText,storyJournal,visibleNpc,canChooseStory} from './np
 import {WORLD_SIZE, HALF, LANDMARKS, START, MONSTER_SPAWNS, ROUTES, heightAt, groundHeightAt, distanceToTrail, terrainColor, zoneName, fogStrengthAt, clampWorld, Geometry, makeTerrain, makeScenery} from './world.js';
 import {createCombat, beginSwing, advanceSwing, sabreMotion, ATTACKS} from './combat.js';
 import {makeSabreGeometry} from './sabre.js';
-import {createSurvival,healthStatus,healthSpeed,canSprint,damage,useItem,addItem,cycleLight,advanceSurvival} from './survival.js';
+import {createSurvival,healthStatus,healthSpeed,runFactor,damage,useItem,addItem,cycleLight,advanceSurvival} from './survival.js';
 import {makeObjects,nearestInteractable,nearbyCover,getClimbDestination} from './objects.js';
 import {createEnemy,updateEnemy,resetEnemy} from './enemy.js';
 import {WALK_SPEED,RUN_SPEED,CROUCH_SPEED} from './movement.js';
@@ -250,7 +250,7 @@ function storyChoices(npc){return npc.bond?bondView(game,npc.id).choices:canChoo
 // Consequences of a two-faced character's choice, or of answering a knock.
 function applyEffects(e={}){
  for(const [item,count] of Object.entries(e.give||{}))for(let i=0;i<count;i++)addItem(game.survival,item);
- if(e.heal){game.survival.health=100;game.survival.stamina=100;game.survival.exhausted=false;}
+ if(e.heal){game.survival.health=100;game.survival.stamina=100;}
  if(e.hours)game.weather.hour=(game.weather.hour+e.hours)%24;
  if(e.bell)game.bonds.bell=true;
  if(e.watched)raiseWatched(game.bonds,e.watched);
@@ -282,7 +282,7 @@ function interact(){
 }
 function tryRockClimb(){const ledge=game.grounded?findRockLedge({x:game.x,z:game.z,feetY:game.y-1.75,yaw:game.yaw,terrain:groundHeightAt,collision:rockCollision}):null;if(!ledge)return false;if(game.survival.stamina<12){message('You are too tired',2);return true;}game.survival.stamina-=12;game.grounded=false;game.vy=0;game.playerHeading=game.yaw;game.climb={type:'rock',from:{x:game.x,z:game.z,y:game.y},to:{x:ledge.x,z:ledge.z,y:ledge.height+1.75},elapsed:0,targetElapsed:0,expectedSide:0,lastStickSide:0,duration:(1.4+ledge.rise*.35)/healthSpeed(game.survival)};message('Keep going up, one hand and then the other',3);return true;}
 function throwStone(){if(game.survival.inventory.stones<=0){message('No stones left',1.5);return;}game.survival.inventory.stones--;game.noise={id:++noiseId,x:clampWorld(game.x+Math.sin(game.yaw)*22),z:clampWorld(game.z-Math.cos(game.yaw)*22),fromX:game.x,fromZ:game.z,fromY:game.y-.35,flight:.65,remaining:6};saveProgress(game,previewMode);}
-function damagePlayer(amount){if(game.climb){game.climb=null;game.y=groundHeightAt(game.x,game.z)+1.75;}game.grab=null;sounds.event('hurt');if(damage(game.survival,amount)&&cowTakesPlace(game)){game.survival.health=30;if(!game.victims.includes('cow'))game.victims.push('cow');for(const m of game.monsters)if(m.state!=='dead'){m.state='retreat';m.timer=25;m.leapHeight=0;m.targetX=clampWorld(m.x+(m.x-game.x||1)*20);m.targetZ=clampWorld(m.z+(m.z-game.z||1)*20);}encounterDirector.active=null;encounterDirector.remaining=Math.max(encounterDirector.remaining,180);sounds.event('bell');message('It lets go. Far away, a cow bell stops.',5);}else if(game.survival.health<=0){game.x=game.checkpoint.x;game.z=game.checkpoint.z;game.y=groundHeightAt(game.x,game.z)+1.75;game.vy=0;game.survival.health=75;game.survival.stamina=75;game.survival.exhausted=false;for(const m of game.monsters)resetEnemy(m);sounds.event('bite');trail.length=0;ui.cards([wakingLine(deaths++)],{hold:4.2,delay:1.1});}else message('You are hurt. Find somewhere safe',2);saveProgress(game,previewMode);}
+function damagePlayer(amount){if(game.climb){game.climb=null;game.y=groundHeightAt(game.x,game.z)+1.75;}game.grab=null;sounds.event('hurt');if(damage(game.survival,amount)&&cowTakesPlace(game)){game.survival.health=30;if(!game.victims.includes('cow'))game.victims.push('cow');for(const m of game.monsters)if(m.state!=='dead'){m.state='retreat';m.timer=25;m.leapHeight=0;m.targetX=clampWorld(m.x+(m.x-game.x||1)*20);m.targetZ=clampWorld(m.z+(m.z-game.z||1)*20);}encounterDirector.active=null;encounterDirector.remaining=Math.max(encounterDirector.remaining,180);sounds.event('bell');message('It lets go. Far away, a cow bell stops.',5);}else if(game.survival.health<=0){game.x=game.checkpoint.x;game.z=game.checkpoint.z;game.y=groundHeightAt(game.x,game.z)+1.75;game.vy=0;game.survival.health=75;game.survival.stamina=75;for(const m of game.monsters)resetEnemy(m);sounds.event('bite');trail.length=0;ui.cards([wakingLine(deaths++)],{hold:4.2,delay:1.1});}else message('You are hurt. Find somewhere safe',2);saveProgress(game,previewMode);}
 const throughBuilding=(a,b)=>firstSolidHit(a,b)<1;
 const solidNpcs=()=>game.objects.filter(n=>n.kind==='npc'&&visibleNpc(n,game.story)&&!game.victims.includes(n.id));
 function seesPlayer(m,range=Math.hypot(m.x-game.x,m.z-game.z)){
@@ -332,8 +332,8 @@ function applyInput(dt){const opening=readPad();if(ui.veiled&&opening?.buttons.s
     if(game.climb){const c=game.climb;if(c.type==='rock'){const stick=Math.abs(a[0]||0)>.48?Math.sign(a[0]):0,edgeSide=edges.has('KeyA')||edges.has('ArrowLeft')?-1:edges.has('KeyD')||edges.has('ArrowRight')?1:stick&&stick!==c.lastStickSide?stick:0;c.lastStickSide=stick;if(forward>.18&&edgeSide&&!applyClimbGrip(c,game.survival,edgeSide)&&game.survival.stamina<4)message('Your hands are slipping. Rest',1.3);}else c.advancing=forward>.18;
      const cancel=c===climbBeforeInput&&(c.type==='rock'?(btnEdge(p,1)||edges.has('Space')):(btnEdge(p,5)||edges.has('KeyE')));if(cancel){const start=c.from;game.x=start.x;game.z=start.z;game.y=start.y;game.vy=0;game.grounded=true;game.climb=null;consumedJump=true;suppressAttackUntilRelease=true;message('You climb back down',1.5);}}
     const blocked=!!game.grab||!!game.climb||game.survival.healing>0;game.scrambling=false;
-    game.moving=mag>.05&&!blocked;game.sprinting=game.moving&&!game.crouched&&(keys.has('ShiftLeft')||keys.has('ShiftRight')||!!b[10]?.pressed)&&canSprint(game.survival);
-    if(!blocked){let speed=(game.crouched?CROUCH_SPEED:game.sprinting?RUN_SPEED:WALK_SPEED)*healthSpeed(game.survival);
+    game.moving=mag>.05&&!blocked;game.sprinting=game.moving&&!game.crouched&&(keys.has('ShiftLeft')||keys.has('ShiftRight')||!!b[10]?.pressed);
+    if(!blocked){let speed=game.sprinting?RUN_SPEED*runFactor(game.survival):(game.crouched?CROUCH_SPEED:WALK_SPEED)*healthSpeed(game.survival);
      const fx=Math.sin(game.yaw)*forward+Math.cos(game.yaw)*side,fz=-Math.cos(game.yaw)*forward+Math.sin(game.yaw)*side;
      const gradX=(groundHeightAt(game.x+.4,game.z)-groundHeightAt(game.x-.4,game.z))/.8,gradZ=(groundHeightAt(game.x,game.z+.4)-groundHeightAt(game.x,game.z-.4))/.8;
      const slopeFactor=game.grounded&&isScrambleRoute(game.x,game.z)?steepTrailSpeedFactor(gradX,gradZ,fx,fz):1;
@@ -579,7 +579,7 @@ function actionPrompt(near,ledge){const s=game.survival;
  if(near)return ['E','RB',calmTitle(near.title)];if(ledge)return ['Ctrl + Space','LT + A','Climb'];return ['','',''];
 }
 function updateHud(){const s=game.survival,inv=s.inventory,pad=padShown();$('health-bar').style.width=s.health+'%';$('stamina-bar').style.width=s.stamina+'%';$('battery-bar').style.width=s.battery+'%';$('health-text').textContent=Math.round(s.health);$('stamina-text').textContent=Math.round(s.stamina);$('battery-text').textContent=Math.round(s.battery);
- const health={HEALTHY:'Healthy',INJURED:'Injured',CRITICAL:'Badly hurt'}[healthStatus(s)];$('health-state').textContent=s.armLost?health+', left arm lost':health;$('movement-status').textContent=s.exhausted?'EXHAUSTED':game.sprinting?'RUNNING':game.crouched?'SNEAKING':game.moving?'WALKING':'STANDING';$('light-state').textContent=['Light off','Flashlight','Night vision'][s.lightMode];
+ const health={HEALTHY:'Healthy',INJURED:'Injured',CRITICAL:'Badly hurt'}[healthStatus(s)];$('health-state').textContent=s.armLost?health+', left arm lost':health;$('movement-status').textContent=game.sprinting?'RUNNING':game.crouched?'SNEAKING':game.moving?'WALKING':'STANDING';$('light-state').textContent=['Light off','Flashlight','Night vision'][s.lightMode];
  $('inventory-line').textContent=[['First aid',inv.medkit],['Food',inv.energy],['Water',inv.water],['Stones',inv.stones],['Batteries',inv.battery]].filter(([,n])=>n>0).map(([name,n])=>name+' '+n).join('   ');$('clue-count').textContent=`${game.clues.length} / 3`;const next=MISSIONS.find(m=>missionKnown(m,game.missions)&&!game.missions.completed.includes(m.id));$('active-mission').textContent=next?next.title:'Nothing left to do up here';
  const near=nearestInteractable(availableObjects(),game.x,game.z),ledge=!near&&game.grounded&&!game.climb?findRockLedge({x:game.x,z:game.z,feetY:game.y-1.75,yaw:game.yaw,terrain:groundHeightAt,collision:rockCollision}):null;ui.action(...actionPrompt(near,ledge),pad);$('grab-prompt').classList.toggle('hidden',!game.grab);if(game.grab)$('grab-count').textContent='●'.repeat(Math.min(3,game.grab.presses))+'○'.repeat(Math.max(0,3-game.grab.presses));$('night-vision').classList.toggle('hidden',s.lightMode!==2);
  ui.update(game,{threat:nearestThreat,missionId:next?.id||'',zone:zoneName(game.x,game.z),lookingAt:!!near,pad});

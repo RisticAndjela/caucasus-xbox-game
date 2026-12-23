@@ -13,7 +13,7 @@ export const FIELD_LESSONS=[
 ];
 export const TIPS=[
  {id:'heal',key:'H',pad:'D-pad down',text:'Use first aid',when:g=>g.survival.health<60&&g.survival.inventory.medkit>0&&g.survival.healing<=0,seen:g=>g.survival.healing>0},
- {id:'eat',key:'Z',pad:'D-pad left',text:'Eat to get your breath back',when:g=>g.survival.exhausted&&g.survival.inventory.energy>0,seen:g=>!g.survival.exhausted},
+ {id:'eat',key:'Z',pad:'D-pad left',text:'Eat to get your strength back',when:g=>g.survival.stamina<16&&g.survival.inventory.energy>0,seen:g=>g.survival.stamina>=40},
  {id:'light',key:'R',pad:'RT',text:'Turn on the flashlight',when:g=>(g.weather.hour>=20||g.weather.hour<5)&&g.survival.lightMode===0,seen:g=>g.survival.lightMode>0},
 ];
 function store(){try{return globalThis.localStorage||null;}catch{return null;}}
