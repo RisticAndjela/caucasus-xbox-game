@@ -56,7 +56,7 @@ function crown(g,x,z,y,w,d,r,{out=.9,ring=2.2,tooth=2.6,gap=1.7,rise=2.6,thick=1
   const full=along+out*2,m=Math.max(2,Math.round((full+gap)/(tooth+gap))),step=(full-tooth)/(m-1);for(let i=0;i<m;i++){if(i&&i<m-1&&r()<lost)continue;const high=rise*(r()<.3?.45+r()*.4:.92+r()*.12);if(side%2&&(i===0||i===m-1))continue;put(-full/2+tooth/2+i*step,ring,out-thick/2,tooth,high,thick);put(-full/2+tooth/2+i*step,ring+high,out-thick/2,tooth+.2,.28,thick+.22,{light:.8});}}
 }
 /** The ruin on the ridge: four walls round an open floor, one arched door to the south. */
-export const TOWER_DOOR=3.2;
+export const TOWER_DOOR=3.6;
 export function buildTower(wall,wood,x,z){
  const y=groundHeightAt(x,z),r=dice(77),H=46;
  for(const [cx,cz,w,d] of [[x,z-13,30,4],[x-13,z,4,30],[x+13,z,4,30]])sides(wall,cx,cz,y-3,y+H,w,d,w,d,{steps:[[0,.5],[.06,.6],[.14,.9],[.93,.95],[1,.6]]});

@@ -6,7 +6,7 @@ import {insideLandmark} from './landmarks.js';
 // code in chase-physics.js still has the last word on every step.
 const LOOK_AHEAD=24;      // metres of straight line checked before going direct
 const PLAN_RANGE=45;      // farthest point one search aims for
-const MAX_EXPANSIONS=2500;// bounds the cost of a search that cannot reach its goal
+const MAX_EXPANSIONS=2800;// bounds the cost of a search that cannot reach its goal
 const REPLAN_SECONDS=.5;
 const STEP_UP=.55;        // rock step the movement code accepts
 const SLOPE=3;            // open ground, just under the movement limit of 3.4
