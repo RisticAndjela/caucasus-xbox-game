@@ -24,7 +24,13 @@ export function makeMapCache(createCanvas){
  return canvas;
 }
 
-export function drawPaperMap({canvas,cache,paper,game,cursor}){
+// Where Filip has walked, one point every 14 m. Nothing tells the player it is kept.
+export function recordTrail(trail,game){const last=trail[trail.length-1];if(last&&Math.hypot(last.x-game.x,last.z-game.z)<14)return;if(last&&Math.hypot(last.x-game.x,last.z-game.z)>60)trail.length=0;trail.push({x:game.x,z:game.z});if(trail.length>220)trail.shift();}
+// Somebody has pencilled steps along the same way. They stop short of Filip,
+// and stop closer the more attention he has drawn.
+export function followingSteps(trail,game){const watched=game.bonds?.watched||0;if(!watched)return [];const gap=Math.max(3,11-watched);return trail.slice(0,Math.max(0,trail.length-gap));}
+
+export function drawPaperMap({canvas,cache,paper,game,cursor,steps=[]}){
  const g=canvas.getContext('2d'),W=MAP_W,H=MAP_H,k=canvas.width/W,{side,left,top}=mapLayout(W,H);
  const pos=(x,z)=>{const p=worldToMap(x,z,W,H);return [p.x,p.y];};
  g.setTransform(k,0,0,k,0,0);g.globalCompositeOperation='source-over';g.setLineDash([]);
@@ -50,6 +56,7 @@ export function drawPaperMap({canvas,cache,paper,game,cursor}){
  for(const pin of game.pins){const [x,y]=pos(pin.x,pin.z);symbol(g,'pin',x,y);g.font='22px '+HAND;const w=g.measureText?.(pin.name)?.width||60;halo(g,pin.name,x+10+w>left+side?x-10-w:x+10,y-8,PENCIL);}
  // A hunting creature is a damp blot soaking through the sheet, not an icon.
  for(const m of game.monsters){if(!CHASING.includes(m.state))continue;const [x,y]=pos(m.x,m.z),r=g.createRadialGradient(x,y,1,x,y,17);r?.addColorStop('0','#060809f2');r?.addColorStop('.45','#0a0d0ec0');r?.addColorStop('1','#0a0d0e00');g.fillStyle=r||'#060809';g.beginPath();g.arc(x,y,17,0,Math.PI*2);g.fill();}
+ g.fillStyle='#1b2023b0';steps.forEach((p,i)=>{const [x,y]=pos(p.x,p.z),n=steps[i+1]||p,b=steps[i-1]||p,a=Math.atan2(n.z-b.z,n.x-b.x),side=i%2?1.7:-1.7;g.save();g.translate(x-Math.sin(a)*side,y+Math.cos(a)*side);g.rotate(a);g.fillRect(-1.5,-.7,3,1.4);g.restore();});
  const you=pos(game.x,game.z);symbol(g,'you',...you,game.yaw);
  // Torchlight follows the cursor; Filip's own position stays readable.
  const c=pos(cursor.x,cursor.z);g.globalCompositeOperation='multiply';const light=g.createRadialGradient(c[0],c[1],40,c[0],c[1],620);

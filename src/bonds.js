@@ -65,8 +65,8 @@ export const BONDS={
 function walkedText(g){return g.bonds.walk==='looked'?'“You looked,” says Vakho. He is not angry. He takes your chin and turns your face to the light, gently, like a doctor. “Well. Now it has seen yours, too.”':'“You did not turn around,” says Vakho. He counts something on his fingers and stops one short. “I asked so nicely, too.”';}
 export const BOND_IDS=Object.keys(BONDS);
 export const KNOCKS={
- three:{title:'THREE KNOCKS',voice:'“FILIP? IT IS ANA. PLEASE. IT IS SO COLD.”',text:'You say her name into the dark.\n\nNobody is standing outside. In the mud there is one line of footprints, and it leads away from the shelter. The boots are yours.\n\n“Thank you,” says Ana’s voice, from inside, behind you.',effects:{watched:2,follow:40,flag:'knock_three'},silence:'“GOOD,” IT SAYS. STILL IN ANA’S VOICE.'},
- two:{title:'TWO KNOCKS',voice:'“IS SOMEONE THERE? MY NAME IS GIO. I AM DATO’S BROTHER.”',text:'A man leans on the wall outside, grey with cold. He will not come in.\n\n“Is he still keeping my place by the fire?” He weeps when you tell him, and gives you everything in his pockets. “Three winters I have been knocking. You are the first one who answered.”\n\nHe walks off toward the village. He leaves no footprints at all.',effects:{give:{medkit:1,battery:1},flag:'knock_two'},silence:'THE FOOTSTEPS GO AWAY. SOMEONE IS CRYING.'},
+ three:{title:'THREE KNOCKS',voice:'“Filip? It is Ana. Please. It is so cold.”',text:'You say her name into the dark.\n\nNobody is standing outside. In the mud there is one line of footprints, and it leads away from the shelter. The boots are yours.\n\n“Thank you,” says Ana’s voice, from inside, behind you.',effects:{watched:2,follow:40,flag:'knock_three'},silence:'“Good,” it says. Still in Ana’s voice.'},
+ two:{title:'TWO KNOCKS',voice:'“Is someone there? My name is Gio. I am Dato’s brother.”',text:'A man leans on the wall outside, grey with cold. He will not come in.\n\n“Is he still keeping my place by the fire?” He weeps when you tell him, and gives you everything in his pockets. “Three winters I have been knocking. You are the first one who answered.”\n\nHe walks off toward the village. He leaves no footprints at all.',effects:{give:{medkit:1,battery:1},flag:'knock_two'},silence:'The footsteps go away. Someone is crying.'},
 };
 export function createBonds(){return {stage:{},bell:false,watched:0,walk:''};}
 export function validBonds(b){return !!b&&typeof b==='object'&&!Array.isArray(b)&&!!b.stage&&typeof b.stage==='object'&&!Array.isArray(b.stage)&&Object.entries(b.stage).every(([id,s])=>Object.hasOwn(BONDS,id)&&Object.hasOwn(BONDS[id],s))&&typeof b.bell==='boolean'&&Number.isInteger(b.watched)&&b.watched>=0&&b.watched<=MAX_WATCHED&&['','kept','looked'].includes(b.walk);}
@@ -86,6 +86,8 @@ export function bondPresent(game,id){
 export function objectPresent(game,o){if(o.bond)return bondPresent(game,o.id);if(o.requires)return has(game,o.requires);return true;}
 export function syncPresence(game){for(const o of game.objects)if(o.bond||o.requires)o.hidden=!objectPresent(game,o);}
 export function raiseWatched(bonds,n){bonds.watched=Math.min(MAX_WATCHED,bonds.watched+n);}
+// Lines in the journal that Filip did not write, in the order they appear.
+export const OTHER_HAND=['GEORGIA, FILIP?','he stops when i stop. he reads this when he sleeps','do not look up from the page yet'];
 export function bondJournal(game){
  const s=game.bonds.stage,notes=[];
  if(game.bonds.bell)notes.push('Vakho’s bell is on my pack. It rings when they are near. They have been near more often since he gave it to me.');
@@ -101,9 +103,7 @@ export function bondJournal(game){
  if(s.cow==='taken')notes.push('I should have died. It took the cow instead. I heard the bell again this morning.');
  if(s.other_elene)notes.push('There is a second Elene, on the trail near the grove.');
  // Lines that Filip did not write.
- if(game.bonds.watched>=2)notes.push('GEORGIA, FILIP?');
- if(game.bonds.watched>=4)notes.push('he stops when i stop. he reads this when he sleeps');
- if(game.bonds.watched>=6)notes.push('do not look up from the page yet');
+ OTHER_HAND.forEach((line,i)=>{if(game.bonds.watched>=2*(i+1))notes.push(line);});
  return notes.join('\n');
 }
 // Filip's one free death: the animal that trusted him goes in his place.
@@ -111,7 +111,7 @@ export function cowTakesPlace(game){if(game.bonds?.stage.cow!=='bonded'||(game.v
 
 // --- The lane -------------------------------------------------------------
 const LANE={half:6,end:GROVE.z-15,mouth:GROVE.z+22};
-export const WALK_LINES=[[.12,null],[.38,'“FILIP. YOU DROPPED SOMETHING.”'],[.66,'“WAIT. I CANNOT WALK SO FAST. IT IS VAKHO.”'],[.88,'“PLEASE. JUST LET ME SEE YOUR FACE.”']];
+export const WALK_LINES=[[.12,null],[.38,'“Filip. You dropped something.”'],[.66,'“Wait. I cannot walk so fast. It is Vakho.”'],[.88,'“Please. Just let me see your face.”']];
 export function createWalk(){return {phase:'idle',armed:false,line:0};}
 export function advanceWalk(w,game){
  const events=[];
