@@ -19,12 +19,11 @@ test('detailed fir still has all its branches when its bark is separated',()=>{
  assert.equal(complete.data.length,stem.data.length+crown.data.length);
 });
 test('all surface textures and their normal maps are bundled locally',()=>{
- for(const name of ['rock_wall_09','roof_slates_02','rough_wood','concrete_wall_008','pine_bark']){
+ for(const name of ['rock_wall_09','roof_slates_02','rough_wood','concrete_wall_008']){
   for(const suffix of ['diff_2k','nor_gl_1k']){
    const buffer=readFileSync(new URL(`../assets/polyhaven/${name}_${suffix}.jpg`,import.meta.url));
    assert.ok(buffer.length>50000,`${name} ${suffix} missing or empty`);
    assert.deepEqual([...buffer.subarray(0,2)],[255,216],'expected JPEG texture');
   }
  }
- assert.ok(readFileSync(new URL('../assets/polyhaven/fir_tree_01_twig_diff_1k.jpg',import.meta.url)).length>50000);
 });

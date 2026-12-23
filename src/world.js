@@ -139,9 +139,11 @@ export class Geometry {
     }
   }
 }
+/** How thick the forest stands here, 0 to 1. Trees, ferns and the forest floor all follow it. */
+export function woodland(x,z){return .5+.5*Math.sin(x*.021+Math.sin(z*.017)*2.4)*Math.cos(z*.019+Math.sin(x*.014)*1.9);}
 // The renderer reads the vertex color as data: how much trail, how much
-// undergrowth, and a slow change of tone. Normals are smooth across cells.
-function groundData(x,z,h){const track=Math.max(0,1-distanceToTrail(x,z)/17),low=Math.max(0,Math.min(1,(135-h)/80));return [track,low*(.55+.45*terrainNoise(x*.017,z*.017)),.35+.3*terrainNoise(x*.006+9,z*.006)];}
+// undergrowth, and how much forest floor. Normals are smooth across cells.
+function groundData(x,z,h){const track=Math.max(0,1-distanceToTrail(x,z)/17),low=Math.max(0,Math.min(1,(135-h)/80));return [track,low*(.55+.45*terrainNoise(x*.017,z*.017)),low*woodland(x,z)];}
 export function makeTerrain(){
   const g=new Geometry(), n=TERRAIN_CELLS, step=WORLD_SIZE/n, corners=[];
   const corner=(i,j)=>{const key=i*(n+1)+j;if(corners[key])return corners[key];const x=-HALF+i*step,z=-HALF+j*step,h=heightAt(x,z),nx=heightAt(x-step,z)-heightAt(x+step,z),nz=heightAt(x,z-step)-heightAt(x,z+step),m=Math.hypot(nx,2*step,nz);return corners[key]=[x,h,z,nx/m,2*step/m,nz/m,...groundData(x,z,h)];};

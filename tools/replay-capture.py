@@ -30,7 +30,7 @@ for bid in v['buffers']:
 # Reproduce the texture loaded asynchronously by the game, without a browser window.
 G.glGenTextures.argtypes=[I,c.POINTER(U)];G.glBindTexture.argtypes=[U,U];G.glTexParameteri.argtypes=[U,U,I];G.glTexImage2D.argtypes=[U,I,I,I,I,I,U,U,P];G.glActiveTexture.argtypes=[U];texture=U();G.glGenTextures(1,c.byref(texture));G.glActiveTexture(0x84C0);G.glBindTexture(0x0DE1,texture);G.glTexParameteri(0x0DE1,0x2802,0x2901);G.glTexParameteri(0x0DE1,0x2803,0x2901);G.glTexParameteri(0x0DE1,0x2801,0x2703);G.glTexParameteri(0x0DE1,0x2800,0x2601);im=Image.open('assets/polyhaven/rock_face_03_diff_1k.jpg').convert('RGBA');raw=im.tobytes();pixelbuf=c.create_string_buffer(raw);G.glTexImage2D(0x0DE1,0,0x1908,im.width,im.height,0,0x1908,0x1401,pixelbuf);G.glGenerateMipmap.argtypes=[U];G.glGenerateMipmap(0x0DE1)
 # Character images are texture maps on 3D meshes; the environment is procedural 3D.
-for unit,filename in [(2,'assets/hiker.png'),(3,'assets/creature.png'),(7,'assets/polyhaven/ground04_diff_1k.jpg')]:
+for unit,filename in [(2,'assets/hiker.png'),(3,'assets/creature.png'),(7,'assets/nature/trail.webp')]:
  t=U();G.glGenTextures(1,c.byref(t));G.glActiveTexture(0x84C0+unit);G.glBindTexture(0x0DE1,t);G.glTexParameteri(0x0DE1,0x2802,0x2901 if unit==7 else 0x812F);G.glTexParameteri(0x0DE1,0x2803,0x2901 if unit==7 else 0x812F);G.glTexParameteri(0x0DE1,0x2801,0x2703 if unit==7 else 0x2601);G.glTexParameteri(0x0DE1,0x2800,0x2601);img=Image.open(filename).convert('RGBA');pixelsrc=c.create_string_buffer(img.tobytes());G.glTexImage2D(0x0DE1,0,0x1908,img.width,img.height,0,0x1908,0x1401,pixelsrc);
  if unit==7:G.glGenerateMipmap(0x0DE1)
 G.glActiveTexture(0x84C0)

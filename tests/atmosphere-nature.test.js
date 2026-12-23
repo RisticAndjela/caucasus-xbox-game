@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {atmosphere,moonDirection,sunDirection} from '../src/atmosphere.js';
 import {createWeather} from '../src/weather.js';
-import {makeFirBranches,makeFirPicture,makeBareTree,makeGrass,makePebble,prepareTrees,treesNear,tileSprouts,TILE} from '../src/nature.js';
+import {CONIFERS,LITTER,unpackTrees,makeFern,makeBents,makeFirPicture,makeBareTree,makeGrass,makePebble,prepareTrees,treesNear,tileSprouts,TILE} from '../src/nature.js';
 import {treesInSight} from '../src/view.js';
 import {makeFoliage} from '../src/foliage.js';
 import {createGovernor,governQuality,startingLevel,QUALITY,sunMatrix,lampMatrix} from '../src/renderer.js';
@@ -17,8 +17,8 @@ test('light is finite at every hour, dark at night, and never jumps between sun 
  assert.ok(bright(atmosphere(weather(23)).sky)<bright(atmosphere(weather(13)).sky)*.2);assert.ok(sunDirection(12)[1]>0&&moonDirection(0)[1]>0);
 });
 test('the black fog zones close in far tighter than ordinary weather',()=>{const w=weather(23);assert.ok(atmosphere(w,1).density>atmosphere(w,0).density*3);assert.ok(bright(atmosphere(w,1).fog)<bright(atmosphere(w,0).fog));});
-test('trees, grass and stones are finite geometry',()=>{for(const [g,n] of [[makeFirBranches(),11],[makeGrass(),11],[makeBareTree(3),9],[makePebble(),9]]){assert.equal(g.data.length%(n*3),0);assert.ok(g.data.length>n*15);assert.ok(g.data.every(Number.isFinite));}});
-test('every tree that blocks the way is also drawn, exactly where it stands',()=>{const trees=makeFoliage(),ready=prepareTrees(trees);assert.equal(ready.length,trees.length);ready.forEach((t,i)=>assert.deepEqual(t.place.slice(0,3),[trees[i].x,trees[i].y,trees[i].z]));
+test('trees, grass and stones are finite geometry',()=>{for(const [g,n] of [[makeFern(),11],[makeGrass(),11],[makeBents(),11],[makeBareTree(3),9],[makePebble(),9]]){assert.equal(g.data.length%(n*3),0);assert.ok(g.data.length>n*15);assert.ok(g.data.every(Number.isFinite));}});
+test('every tree that blocks the way is also drawn, exactly where it stands',()=>{const trees=makeFoliage(),ready=prepareTrees(trees);assert.equal(ready.length,trees.length);ready.forEach((t,i)=>{assert.deepEqual([t.place[0],t.place[2]],[trees[i].x,trees[i].z]);assert.ok(Math.abs(t.place[1]-trees[i].y)<.2);});
  const near=treesNear(ready,-300,180,2600),drawn=Object.values(treesInSight(near,-300,180,95,()=>true)).reduce((n,a)=>n+a.length/8,0);assert.equal(drawn,near.length);assert.equal(near.filter(t=>Math.hypot(t.x+300,t.z-180)<170).length,trees.filter(t=>Math.hypot(t.x+300,t.z-180)<170).length,'no tree close by is left out');assert.ok(Math.max(...near.map(t=>Math.hypot(t.x+300,t.z-180)))>1500,'the forest goes on into the distance');for(let i=1;i<near.length;i++)assert.ok(Math.hypot(near[i].x+300,near[i].z-180)>=Math.hypot(near[i-1].x+300,near[i-1].z-180));});
 test('new woods leave the trails and the start open',()=>{for(const t of makeFoliage())if(!(Math.abs(t.x+500)<23&&Math.abs(t.z-250)<31))assert.ok(distanceToTrail(t.x,t.z)>=13||Math.hypot(t.x-START.x,t.z-START.z)>20);});
 test('undergrowth is the same on every visit and stays out of buildings',()=>{for(const kind of ['near','far']){const s=TILE[kind].size,i=Math.floor(-1000/s),j=Math.floor(260/s);let count=0;for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){const t=tileSprouts(kind,a,b);assert.deepEqual(t,tileSprouts(kind,a,b));for(const list of Object.values(t.lists))for(let k=0;k<list.length;k+=8){count++;assert.ok(!insideLandmark(list[k],list[k+2]));assert.ok(Math.abs(list[k+1]-t.y)<=t.rise);}}assert.ok(count>300,kind);}});
@@ -38,7 +38,13 @@ test('eyes appear only in torchlight, close when stared at, and are gone before 
 test('the cabin light burns far away and goes out as Filip approaches',()=>{const g=player(),u=createUnease();for(let i=0;i<600;i++)advanceUnease(u,g,.05,{trees:[],cabins});assert.equal(u.window.level,1);g.x=100;for(let i=0;i<20;i++)advanceUnease(u,g,.05,{trees:[],cabins});assert.equal(u.window,null);const day=player();day.weather.hour=12;const v=createUnease();for(let i=0;i<2000;i++)advanceUnease(v,day,.05,{trees,cabins});assert.equal(v.window,null);assert.equal(v.eyes,null);});
 test('crows leave and trees fall still while something stands near, then both return',()=>{const g=player(),u=createUnease(),run=n=>{for(let i=0;i<n;i++)advanceUnease(u,g,.05,{trees:[],cabins:[]});};g.weather.hour=12;run(1500);assert.ok(u.birds>.9&&u.stillness<.1);assert.ok(flockTriangles(g,3,u.birds).length%9===0);g.watcher.figure={x:30,z:0};run(600);assert.ok(u.birds<.05&&u.stillness>.95);assert.equal(flockTriangles(g,3,0).length,0);g.watcher.figure=null;run(1500);assert.ok(u.stillness<.05);});
 test('mist stays around the player, farthest first',()=>{const c=mistCards(500,-200,40,.5,20);assert.equal(c.length,20);c.forEach((m,i)=>{assert.ok(Math.abs(m.x-500)<=65.001&&Math.abs(m.z+200)<=65.001);if(i)assert.ok(m.d<=c[i-1].d);});assert.equal(mistCards(0,0,0,0,20).length,0);});
-test('the baked foliage atlas and relief maps are packaged',()=>{assert.equal(readFileSync(new URL('../assets/nature/foliage.webp',import.meta.url)).subarray(8,12).toString(),'WEBP');for(const n of ['ground_nor','rock_nor','meadow_nor'])assert.ok(readFileSync(new URL(`../assets/nature/${n}.jpg`,import.meta.url)).length>50000);});
+test('scanned trees and forest litter unpack into whole shapes, and every picture they need is there',()=>{
+ const file=n=>readFileSync(new URL('../assets/nature/'+n,import.meta.url)),open=n=>{const b=file(n);return unpackTrees(b.buffer.slice(b.byteOffset,b.byteOffset+b.length));},trees=open('trees.bin'),litter=open('litter.bin');
+ for(const k of CONIFERS)for(const part of ['','_trunk','_lite','_trunk_lite']){const d=trees[k+part].data;assert.ok(d.length>3000&&d.length%33===0&&d.every(Number.isFinite),k+part);for(let i=1;i<d.length;i+=11)assert.ok(d[i]>-.08&&d[i]<1.06,k+part);}
+ for(const k of CONIFERS)assert.ok(trees[k+'_lite'].data.length<trees[k].data.length*.3,'shadows use a light copy');
+ for(const k of [...LITTER,'stone0','stone1','stone2','stone3','boulderA'])assert.ok(litter[k].data.length%33===0&&litter[k].data.length>3000,k);
+ for(const n of ['limbs','limbs_n','under','under_n','far','far_n','trail','trail_nh','floor','floor_nh','meadow','meadow_nh','stones','stones_n',...CONIFERS.flatMap(k=>['bark_'+k,`bark_${k}_n`])])assert.equal(file(n+'.webp').subarray(8,12).toString(),'WEBP',n);
+});
 test('stones, the distant fir and the sabre are whole shapes',()=>{
  for(const data of [makePebble().data,makePebble(2,47).data,makeSabreGeometry().data])assert.ok(data.length>900&&data.length%9===0&&data.every(Number.isFinite));
  assert.ok(makeFirPicture().data.every(Number.isFinite));

@@ -2,7 +2,7 @@ import {GROVE,inGroveLayout,makeGroveTrees} from './dread-world.js';
 import {WORLD_OBJECTS} from './objects.js';
 import {NPCS} from './npcs.js';
 import {insideLandmark} from './landmarks.js';import {BUNKERS} from './bunkers.js';import {WINTER_SOLIDS} from './winter.js';
-import {rng,groundHeightAt,distanceToTrail,START,LANDMARKS} from './world.js';
+import {rng,groundHeightAt,distanceToTrail,woodland,START,LANDMARKS} from './world.js';
 const APART=5.0,KEEP_CLEAR=[[WORLD_OBJECTS,9],[NPCS,9],[BUNKERS,15],[LANDMARKS,62],[WINTER_SOLIDS,12]];
 // Lightweight close-range 3D fir placements. Broad paths and landmarks stay open.
 export function makeFoliage(){
@@ -23,7 +23,7 @@ export function makeFoliage(){
  // slopes, with small clearings. Gaps stay wide enough for people and creatures.
  const wild=rng(90417),spot=(x,z)=>Math.floor(x/APART)+','+Math.floor(z/APART),near=new Map();for(const t of result)near.set(spot(t.x,t.z),t);
  const crowded=(x,z)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const t=near.get(spot(x+i*APART,z+j*APART));if(t&&Math.hypot(t.x-x,t.z-z)<APART)return true;}return false;};
- for(let i=0;i<42000;i++){const x=(wild()-.5)*2860,z=(wild()-.5)*2860,pick=wild(),size=wild(),glade=.5+.5*Math.sin(x*.021+Math.sin(z*.017)*2.4)*Math.cos(z*.019+Math.sin(x*.014)*1.9);
+ for(let i=0;i<42000;i++){const x=(wild()-.5)*2860,z=(wild()-.5)*2860,pick=wild(),size=wild(),glade=woodland(x,z);
   if(pick>.16+.95*glade**.7||crowded(x,z)||Math.hypot(x-START.x,z-START.z)<46)continue;const d=distanceToTrail(x,z);if(d<8.5||d<14&&pick>.6)continue;
   if(inGroveLayout(x,z)||insideLandmark(x,z,8)||KEEP_CLEAR.some(([list,r])=>list.some(o=>Math.hypot(o.x-x,o.z-z)<r)))continue;const h=groundHeightAt(x,z);if(h>118||Math.abs(groundHeightAt(x+3,z)-groundHeightAt(x-3,z))+Math.abs(groundHeightAt(x,z+3)-groundHeightAt(x,z-3))>9)continue;
   const tree={x,z,height:13+size*size*20,y:h};near.set(spot(x,z),tree);result.push(tree);}

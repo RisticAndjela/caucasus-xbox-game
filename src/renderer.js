@@ -1,15 +1,15 @@
 import {IMPOSTOR} from './nature.js';
-import {PICTURE_VS,PORTRAIT_VS,PORTRAIT_FS,WORLD_VS,WORLD_FS,SHADOW_VS,SHADOW_FS,SKY_VS,SKY_FS,CLOUD_FS,MIST_VS,MIST_FS,POST_VS,POST_FS,BLUR_FS} from './shaders.js';
+import {PICTURE_VS,WORLD_VS,WORLD_FS,SHADOW_VS,SHADOW_FS,SKY_VS,SKY_FS,CLOUD_FS,MIST_VS,MIST_FS,POST_VS,POST_FS,BLUR_FS} from './shaders.js';
 // The passes of a frame: shadows of the sun or moon, shadows of the torch, sky,
 // world, drifting mist, then film-like finishing. The game draws its own meshes.
 const ATTRIBUTES=['position','normal','nextPosition','nextNormal','color','uv','place','turn'];
 const UNITS={rock:0,surface:1,hiker:2,creature:3,assetTexture:4,surfaceNormal:5,groundNormal:6,grass:7,rockNormal:8,assetNormal:9,sunShadow:10,lampShadow:11,foliage:12,meadowNormal:14,meadow:15};
 // Lower levels save on pixels and shadows. How far the world is drawn stays the same.
 export const QUALITY=[
- {scale:1,sun:2048,lamp:1024,grass:42,meadow:170,mist:22,every:2,near:95,firs:34,scan:60},
- {scale:.84,sun:1024,lamp:1024,grass:34,meadow:150,mist:13,every:2,near:65,firs:18,scan:40},
- {scale:.7,sun:1024,lamp:512,grass:26,meadow:120,mist:8,every:3,near:45,firs:11,scan:26},
- {scale:.54,sun:512,lamp:512,grass:20,meadow:100,mist:5,every:4,near:30,firs:7,scan:18}];
+ {scale:1,sun:2048,lamp:1024,grass:42,meadow:170,mist:22,every:2,near:95,firs:34,scan:60,shades:64,litter:100},
+ {scale:.84,sun:1024,lamp:1024,grass:34,meadow:150,mist:13,every:2,near:65,firs:18,scan:40,shades:44,litter:70},
+ {scale:.7,sun:1024,lamp:512,grass:22,meadow:110,mist:8,every:3,near:45,firs:8,scan:26,shades:22,litter:38,light:true},
+ {scale:.54,sun:512,lamp:512,grass:16,meadow:85,mist:5,every:4,near:30,firs:5,scan:18,shades:12,litter:24,light:true}];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m);};
 function multiply(a,b){const out=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)out[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return out;}
 /** Box of shadow around focus, moved in whole texels so edges do not crawl. */
@@ -45,8 +45,8 @@ export function createRenderer(gl,{level=0,locked=false}={}){
  // The ground and the leaves cover most of the picture, so each has a program with
  // everything it never uses compiled away.
  const only=(material,extra={})=>Object.entries({material,assetMode:0,assetNormalOn:0,actorMode:0,outfit:0,hairCut:0,wetSkin:0,silhouette:0,smoke:0,groundMist:0,opacity:1,...extra}).reduce((s,[n,v])=>s.replace(new RegExp(`uniform float u_${n};`),`const float u_${n}=${Number(v).toFixed(1)};`),WORLD_FS);
- const taps=n=>s=>s.replace('#define SUN_TAPS 7','#define SUN_TAPS '+n),soft=taps(level>1?5:7);
- const world=build(WORLD_VS,soft(WORLD_FS)),programs={world,ground:build(WORLD_VS,soft(only(1))),leaf:build(WORLD_VS,taps(4)(only(9))),picture:build(PICTURE_VS,taps(4)(only(11)))},portrait=build(PORTRAIT_VS,PORTRAIT_FS),shadow=build(SHADOW_VS,SHADOW_FS),sky=build(SKY_VS,SKY_FS),clouds=build(SKY_VS,CLOUD_FS),mist=build(MIST_VS,MIST_FS),post=build(POST_VS,POST_FS),blur=build(POST_VS,BLUR_FS);
+ const taps=n=>s=>s.replace('#define SUN_TAPS 7','#define SUN_TAPS '+n+(level>1?'\n#define PLAIN':'')),soft=taps(level>1?5:7);
+ const world=build(WORLD_VS,soft(WORLD_FS)),programs={world,ground:build(WORLD_VS,soft(only(1))),leaf:build(WORLD_VS,taps(4)(only(9))),picture:build(PICTURE_VS,taps(4)(only(11)))},shadow=build(SHADOW_VS,SHADOW_FS),sky=build(SKY_VS,SKY_FS),clouds=build(SKY_VS,CLOUD_FS),mist=build(MIST_VS,MIST_FS),post=build(POST_VS,POST_FS),blur=build(POST_VS,BLUR_FS);
  const bufferOf=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return b;};
  const screen=bufferOf(new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]));
  function target(width,height,filter,depth){const texture=gl.createTexture(),frame=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE0+13);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
@@ -54,7 +54,7 @@ export function createRenderer(gl,{level=0,locked=false}={}){
   gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);let buffer=null;if(depth){buffer=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_STENCIL,width,height);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,buffer);}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);return {texture,frame,width,height,buffer};}
  const drop=t=>{if(!t)return;gl.deleteTexture(t.texture);gl.deleteFramebuffer(t.frame);if(t.buffer)gl.deleteRenderbuffer(t.buffer);};
- const governor=createGovernor(level,locked);let firs=null,image,veil,glowA,glowB,sunMap,lampMap,pass=world,frames=0,air=null,view=null,sunM=null,lampM=null;
+ const governor=createGovernor(level,locked);let image,veil,glowA,glowB,sunMap,lampMap,pass=world,frames=0,air=null,view=null,sunM=null,lampM=null;
  function prepareTargets(width,height){const q=QUALITY[governor.level],w=Math.max(2,Math.floor(width*q.scale)),h=Math.max(2,Math.floor(height*q.scale));
   if(!image||image.width!==w||image.height!==h){drop(image);drop(veil);drop(glowA);drop(glowB);image=target(w,h,gl.LINEAR,true);veil=target(Math.ceil(w/3),Math.ceil(h/3),gl.LINEAR);glowA=target(w>>2||1,h>>2||1,gl.LINEAR);glowB=target(w>>2||1,h>>2||1,gl.LINEAR);}
   if(!sunMap||sunMap.width!==q.sun){drop(sunMap);sunMap=target(q.sun,q.sun,gl.NEAREST,true);sunM=null;}if(!lampMap||lampMap.width!==q.lamp){drop(lampMap);lampMap=target(q.lamp,q.lamp,gl.NEAREST,true);}}
@@ -72,22 +72,17 @@ export function createRenderer(gl,{level=0,locked=false}={}){
  const identity=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
  return {
   world,governor,instanced:!!instancing,units:UNITS,get loc(){return pass;},get quality(){return QUALITY[governor.level];},
-  leafMesh(g){return {buffer:bufferOf(new Float32Array(g.data)),count:g.data.length/11,leaf:true};},
+  leafMesh(g){return {buffer:bufferOf(g.data instanceof Float32Array?g.data:new Float32Array(g.data)),count:g.data.length/11,leaf:true};},
   instances(){return {buffer:gl.createBuffer(),count:0,data:[]};},
   /** A list that never changes, for things that stay where they grow. */
   planted(data){const buffer=bufferOf(new Float32Array(data));return {buffer,count:data.length/8,free(){gl.deleteBuffer(buffer);}};},
   /** Switches to the program made for one kind of surface: ground, leaf or world. */
-  enter(name){const l=use(programs[name]);if(name==='picture'){texture(UNITS.assetTexture,firs.color.texture);texture(UNITS.assetNormal,firs.normal.texture);}return l;},
-  get pictured(){return !!firs;},
-  /** Photographs the near fir from all sides. The leaves' picture must be loaded and bound. */
-  takePictures(leaves,trunk){const {views,columns,rows,half,low,high}=IMPOSTOR,w=2048,h=1024,shoot=normals=>{const t=target(w,h,gl.LINEAR,true);gl.bindFramebuffer(gl.FRAMEBUFFER,t.frame);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.viewport(0,0,w,h);if(normals)gl.clearColor(.5,.8,.5,.7);else gl.clearColor(.17,.21,.16,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    const l=use(portrait);gl.uniform1f(l.normals,normals?1:0);gl.uniform4f(l.frame,half,low,high,0);for(let k=0;k<views;k++){const a=k/views*2*Math.PI;gl.uniform2f(l.side,Math.sin(a),Math.cos(a));gl.viewport(k%columns*w/columns,Math.floor(k/columns)*h/rows,w/columns,h/rows);for(const [mesh,leafy] of [[leaves,1],[trunk,0]]){bindMesh(mesh);gl.uniform1f(l.leafy,leafy);gl.drawArrays(gl.TRIANGLES,0,mesh.count);}}
-    texture(13,t.texture);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return t;};
-   firs={color:shoot(false),normal:shoot(true)};use(world);},
+  enter(name){const l=use(programs[name]);return l;},
   each(fn){for(const l of [programs.ground,programs.leaf,programs.picture,world])fn(use(l));},
   fill(list,data){list.count=data.length/8;list.data=data;gl.bindBuffer(gl.ARRAY_BUFFER,list.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);},
-  drawInstances(mesh,list,{sway=0,fade=0}={}){if(!list.count||!instancing)return;bindMesh(mesh);gl.uniformMatrix4fv(pass.model,false,identity);gl.uniform1f(pass.sway,sway);gl.uniform1f(pass.swayTime,view.swayTime);gl.uniform1f(pass.fadeRadius,fade);gl.uniform3fv(pass.fadeCenter,view.focus);gl.bindBuffer(gl.ARRAY_BUFFER,list.buffer);
-   for(const i of [6,7]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-6)*16);instancing.vertexAttribDivisorANGLE(i,1);}instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,mesh.count,list.count);for(const i of [6,7])instancing.vertexAttribDivisorANGLE(i,0);resetInstance();gl.uniform1f(pass.sway,0);gl.uniform1f(pass.fadeRadius,0);},
+  /** skin: the mesh's own picture and relief, as on the trunks. */
+  drawInstances(mesh,list,{sway=0,fade=0,skin=null,share=1}={}){if(!list?.count||!instancing||!mesh)return;bindMesh(mesh);if(skin&&pass===world){texture(UNITS.assetTexture,skin.color.texture);texture(UNITS.assetNormal,skin.normal.texture);gl.uniform1f(pass.assetMode,1);gl.uniform1f(pass.assetNormalOn,skin.normal.ready?1:0);}gl.uniformMatrix4fv(pass.model,false,identity);gl.uniform1f(pass.sway,sway);gl.uniform1f(pass.swayTime,view.swayTime);gl.uniform1f(pass.fadeRadius,fade);gl.uniform3fv(pass.fadeCenter,view.focus);gl.bindBuffer(gl.ARRAY_BUFFER,list.buffer);
+   for(const i of [6,7]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-6)*16);instancing.vertexAttribDivisorANGLE(i,1);}instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,mesh.count,Math.ceil(list.count*share));for(const i of [6,7])instancing.vertexAttribDivisorANGLE(i,0);resetInstance();gl.uniform1f(pass.sway,0);gl.uniform1f(pass.fadeRadius,0);},
   /** state: eye, right, up, forward, lens, focus, viewproj, time, ground, lamp, dread, flash, vision, sheltered */
   begin(state,atmosphere,width,height,drawCasters){
    view={boost:1,swayTime:state.time,...state};air=atmosphere;frames++;prepareTargets(width,height);const q=QUALITY[governor.level];gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
@@ -97,7 +92,7 @@ export function createRenderer(gl,{level=0,locked=false}={}){
    if(!view.lamp)lampM=null;else if(!lampM||!governor.level||frames%2===1){lampM=lampMatrix(view.lamp.pos,view.lamp.dir);shadowPass(lampMap,lampM,true,drawCasters);}
    texture(UNITS.sunShadow,sunMap.texture);texture(UNITS.lampShadow,lampMap.texture);
    gl.bindFramebuffer(gl.FRAMEBUFFER,image.frame);gl.viewport(0,0,image.width,image.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-   for(const program of [programs.ground,programs.leaf,programs.picture,world]){const l=use(program);common(l);if(program===programs.picture)gl.uniform3f(l.views,IMPOSTOR.views,IMPOSTOR.columns,IMPOSTOR.rows);gl.uniformMatrix4fv(l.viewproj,false,view.viewproj);gl.uniform3fv(l.skyLight,air.sky);gl.uniform3fv(l.groundLight,air.ground);gl.uniform3fv(l.tint,[1,1,1]);gl.uniform1f(l.hairCut,0);gl.uniform1f(l.wet,air.wet);gl.uniform1f(l.snow,air.snow);gl.uniform1f(l.vision,view.vision);gl.uniformMatrix4fv(l.sunMatrix,false,sunM);gl.uniform1f(l.sunTexel,1/q.sun);gl.uniform1f(l.sunShadowOn,1);
+   for(const program of [programs.ground,programs.leaf,programs.picture,world]){const l=use(program);common(l);if(program===programs.picture)gl.uniform3f(l.views,IMPOSTOR.views,IMPOSTOR.views,IMPOSTOR.rows);gl.uniformMatrix4fv(l.viewproj,false,view.viewproj);gl.uniform3fv(l.skyLight,air.sky);gl.uniform3fv(l.groundLight,air.ground);gl.uniform3fv(l.tint,[1,1,1]);gl.uniform1f(l.hairCut,0);gl.uniform1f(l.wet,air.wet);gl.uniform1f(l.snow,air.snow);gl.uniform1f(l.vision,view.vision);gl.uniformMatrix4fv(l.sunMatrix,false,sunM);gl.uniform1f(l.sunTexel,1/q.sun);gl.uniform1f(l.sunShadowOn,1);
    for(const [n,v] of [['sway',0],['fadeRadius',0],['frameBlend',0],['silhouette',0],['opacity',1],['smoke',0],['groundMist',0],['wetSkin',0],['actorMode',0],['assetNormalOn',0]])gl.uniform1f(l[n],v);}
   },
   /** Drawn after the solid world, so only the open sky is painted. */

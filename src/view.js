@@ -1,5 +1,5 @@
 import {TERRAIN_CELLS} from './world.js';
-import {TILE,tileSprouts} from './nature.js';
+import {CONIFERS,TILE,isBare,tileSprouts} from './nature.js';
 // What the camera can see, and the parts of the world kept ready for it.
 /** Sphere test against the planes of a view-projection matrix. */
 export function frustum(m){
@@ -19,8 +19,8 @@ export function chunkTerrain(data){
 export function visibleRanges(chunks,sees){const out=[];for(const c of chunks){if(!sees(c.x,c.y,c.z,c.r))continue;const last=out[out.length-1];if(last&&last.first+last.count===c.first)last.count+=c.count;else out.push({first:c.first,count:c.count});}return out;}
 /** Trees in sight, nearest first, sorted by how finely they are drawn. */
 export function treesInSight(sorted,x,z,near,sees,most=Infinity){
- const out={fir:[],firFar:[],bareA:[],bareB:[],bareAFar:[],bareBFar:[]};
- for(const t of sorted){if(!sees(t.x,t.y+t.height*.5,t.z,t.height*.62))continue;const close=(t.x-x)**2+(t.z-z)**2<near*near&&(t.kind!=='fir'||most-->0);out[close?t.kind:t.kind==='fir'?'firFar':t.kind+'Far'].push(...t.place);}
+ const out=Object.fromEntries([...CONIFERS,'bareA','bareB'].flatMap(k=>[[k,[]],[k+'Far',[]]]));
+ for(const t of sorted){if(!sees(t.x,t.y+t.height*.5,t.z,t.height*.62))continue;const close=(t.x-x)**2+(t.z-z)**2<near*near&&(isBare(t.kind)||most-->0);out[close?t.kind:t.kind+'Far'].push(...t.place);}
  return out;
 }
 /** Grass and stones in square tiles that are grown once, a few per frame, before they are needed. */
