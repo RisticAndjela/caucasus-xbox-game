@@ -18,7 +18,9 @@ export function makeEnvironmentProps() {
     ['dead_tree_trunk_02',-17,477,9,1.0], ['mountainside',-35,454,26,.35],
     ['boulder_01',22,445,9,2.9], ['rock_09',-14,433,3.8,.7],
   ];
-  const props=fixed.map(([asset,x,z,scale,angle])=>({asset,x,z,scale,angle,y:groundHeightAt(x,z)-.2}));
+  // Boulders taper underneath, so they sit deeper in the soil.
+  const sunk=(asset,x,z,scale)=>groundHeightAt(x,z)-(asset==='boulder_01'?scale*.13:.2);
+  const props=fixed.map(([asset,x,z,scale,angle])=>({asset,x,z,scale,angle,y:sunk(asset,x,z,scale)}));
   const random=rng(73025), types=['rock_09','rock_09','boulder_01','dead_tree_trunk_02'];
   for(let i=0;i<210;i++){
     const x=(random()-.5)*2750,z=(random()-.5)*2750;
@@ -26,7 +28,7 @@ export function makeEnvironmentProps() {
        LANDMARKS.some(p=>Math.hypot(x-p.x,z-p.z)<45))continue;
     const asset=types[Math.floor(random()*types.length)];
     const scale=ENVIRONMENT_ASSETS[asset].size*(.72+random()*.8);
-    props.push({asset,x,z,scale,angle:random()*Math.PI*2,y:groundHeightAt(x,z)-.2});
+    props.push({asset,x,z,scale,angle:random()*Math.PI*2,y:sunk(asset,x,z,scale)});
   }
   return props;
 }
@@ -50,8 +52,8 @@ export async function loadEnvironmentMesh(gl, name) {
   if(!response.ok) throw new Error(`Unable to load ${name}`);
   const bytes=await response.arrayBuffer();
   if(!bytes.byteLength || bytes.byteLength%96!==0) throw new Error(`Invalid triangle mesh: ${name}`);
-  const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(bytes),gl.STATIC_DRAW);
+  const upload=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return b;};
+  const buffer=upload(bytes),far=await fetch(base+'game_mesh_far.bin').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
   const texture=gl.createTexture();gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([120,120,120,255]));
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
@@ -63,5 +65,11 @@ export async function loadEnvironmentMesh(gl, name) {
     img.onerror=()=>reject(new Error(`Unable to load texture for ${name}`));
     img.src=base+'textures/'+spec.texture;
   });
-  return {buffer,texture,count:bytes.byteLength/32,asset:true};
+  const mesh={buffer,texture,count:bytes.byteLength/32,asset:true,normal:loadRelief(gl,base+'textures/'+spec.texture.replace('_diff_','_nor_gl_'))};
+  mesh.far=far&&far.byteLength%96===0?{...mesh,buffer:upload(far),count:far.byteLength/32,normal:null}:mesh;
+  return mesh;
 }
+// The scan's own normal map; until it arrives the rock is simply lit without it.
+function loadRelief(gl,url){const relief={texture:gl.createTexture(),ready:false},img=new Image();
+  img.onload=()=>{gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,relief.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);relief.ready=true;};
+  img.onerror=()=>console.warn('Relief unavailable:',url);img.src=url;return relief;}

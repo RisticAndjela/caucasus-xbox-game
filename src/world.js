@@ -130,14 +130,13 @@ export class Geometry {
     }
   }
 }
+// The renderer reads the vertex color as data: how much trail, how much
+// undergrowth, and a slow change of tone. Normals are smooth across cells.
+function groundData(x,z,h){const track=Math.max(0,1-distanceToTrail(x,z)/17),low=Math.max(0,Math.min(1,(135-h)/80));return [track,low*(.55+.45*terrainNoise(x*.017,z*.017)),.35+.3*terrainNoise(x*.006+9,z*.006)];}
 export function makeTerrain(){
-  const g=new Geometry(), n=TERRAIN_CELLS, step=WORLD_SIZE/n;
-  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-    const x=-HALF+i*step,z=-HALF+j*step;
-    const a=[x,heightAt(x,z),z], b=[x,heightAt(x,z+step),z+step], c=[x+step,heightAt(x+step,z+step),z+step],d=[x+step,heightAt(x+step,z),z];
-    const col=terrainColor(x+step/2,z+step/2,(a[1]+b[1]+c[1]+d[1])/4);
-    g.quad(a,b,c,d,col);
-  }
+  const g=new Geometry(), n=TERRAIN_CELLS, step=WORLD_SIZE/n, corners=[];
+  const corner=(i,j)=>{const key=i*(n+1)+j;if(corners[key])return corners[key];const x=-HALF+i*step,z=-HALF+j*step,h=heightAt(x,z),nx=heightAt(x-step,z)-heightAt(x+step,z),nz=heightAt(x,z-step)-heightAt(x,z+step),m=Math.hypot(nx,2*step,nz);return corners[key]=[x,h,z,nx/m,2*step/m,nz/m,...groundData(x,z,h)];};
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){const a=corner(i,j),b=corner(i,j+1),c=corner(i+1,j+1),d=corner(i+1,j);g.data.push(...a,...b,...c,...a,...c,...d);}
   return g;
 }
 export function makeScenery(colliders={rocks:[],trees:[]}, rockGeometry=null, layers=null){
@@ -157,7 +156,7 @@ export function makeScenery(colliders={rocks:[],trees:[]}, rockGeometry=null, la
     if(inGroveLayout(x,z)||h>105||distanceToTrail(x,z)<28||Math.hypot(x-START.x,z-START.z)<65||LANDMARKS.some(p=>Math.hypot(p.x-x,p.z-z)<45))continue;
     let t=18+random()*18, r=4.2+random()*3.8;
     bark.box(x,h,z,1.3,t*.70,1.3,[.14,.13,.11]);
-    colliders.trees.push({x,z});
+    colliders.trees.push({x,z,y:h,height:t});
     const c=[.065+random()*.02,.105+random()*.03,.075+random()*.02];
     for(let tier=0;tier<5;tier++){const q=tier/5;needles.cone(x,h+t*(.25+q*.65),z,r*(1-q*.72),t*(.42-q*.10),c,11);}
   }

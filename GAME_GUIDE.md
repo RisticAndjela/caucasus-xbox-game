@@ -125,9 +125,9 @@ For weather previews, open one of these URLs and select **START WEATHER PREVIEW*
 
 The village includes simple stone towers inspired by Upper Svaneti and a small chapel inspired by Lamaria at Ushguli. These are original, simplified 3D interpretations on a fictional 3 km map, not accurate models or geographically accurate locations. Their solid footprints block movement; the chapel does not have an enterable interior. Information markers beside them describe the inspiration. References: [UNESCO: Upper Svaneti](https://whc.unesco.org/en/list/709/) and [Georgia Travel: Lamaria](https://georgia.travel/lamaria-ushguli-mother-of-god-church).
 
-The tower and stone houses use a 2K weathered wall texture. Roofs, wooden doors and signs, tree bark and bunkers have separate materials; 1K normal maps add lighting detail to these surfaces. Fir crowns remain simple geometry with a twig texture. Rock scans, ground textures and these materials are bundled locally; see `ASSET_SOURCES.md` for their free CC0 sources and details.
+The world is lit by a low sun or moon with real shadows, and by a torch that throws its own shadows and shows up in the mist. Fog, sky, wet ground, forest and undergrowth are drawn by `src/renderer.js`, `src/shaders.js`, `src/atmosphere.js` and `src/nature.js`. Small unannounced things at the edge of attention are in `src/unease.js`; none of them attack.
 
-Textures do not improve the basic geometry of mountains, buildings or trees. Some small objects retain simple colors, and the renderer is not full PBR. More detailed textures increase video-memory usage. These materials have not been performance-tested on Xbox Series S.
+The game lowers picture quality by itself if frames stay slow. To choose a level, add `?quality=high`, `?quality=medium` or `?quality=low` to the address. Speed has not been measured on a real graphics card or on Xbox. Filip and the villagers still use generic low-detail models.
 
 ## Xbox Series S and USB
 

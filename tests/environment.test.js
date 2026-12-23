@@ -11,7 +11,8 @@ test('scanned scenery has deterministic grounded positions and valid assets',()=
   assert.ok(new Set(props.map(p=>p.asset)).size===4);
   for(const p of props){
     assert.ok(ENVIRONMENT_ASSETS[p.asset]);
-    assert.ok(Math.abs(p.y-(groundHeightAt(p.x,p.z)-.2))<1e-8);
+    // Boulders taper underneath and are sunk with their size; the rest sit just below the surface.
+    assert.ok(Math.abs(p.y-(groundHeightAt(p.x,p.z)-(p.asset==='boulder_01'?p.scale*.13:.2)))<1e-8);
     assert.ok(Number.isFinite(p.scale)&&p.scale>0);
   }
 });
@@ -49,6 +50,7 @@ test('a complete model loads triangle data and its own texture into the renderer
     assert.equal(mesh.asset,true);
     assert.equal(mesh.count,fs.statSync('assets/polyhaven/rock_09/game_mesh.bin').size/32);
     assert.ok(calls.some(c=>c[0]==='buffer'));
-    assert.equal(calls.filter(c=>c[0]==='texture').length,2);
+    // A placeholder, the color texture and the relief map.
+    assert.equal(calls.filter(c=>c[0]==='texture').length,3);assert.ok(mesh.far.count<mesh.count);
   } finally{globalThis.fetch=originalFetch;globalThis.Image=originalImage;}
 });

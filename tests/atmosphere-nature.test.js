@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {atmosphere,moonDirection,sunDirection} from '../src/atmosphere.js';
+import {createWeather} from '../src/weather.js';
+import {makeFirBranches,makeBareTree,makeGrass,makePebble,prepareTrees,treesAround,undergrowthAround} from '../src/nature.js';
+import {makeFoliage} from '../src/foliage.js';
+import {createGovernor,governQuality,QUALITY,sunMatrix,lampMatrix} from '../src/renderer.js';
+import {createUnease,advanceUnease,findEyes,flockTriangles,mistCards} from '../src/unease.js';
+import {insideLandmark} from '../src/landmarks.js';
+import {distanceToTrail,START} from '../src/world.js';
+const weather=(hour,extra={})=>({...createWeather(1),hour,...extra}),bright=c=>c[0]+c[1]+c[2];
+test('light is finite at every hour, dark at night, and never jumps between sun and moon',()=>{
+ let last=null;for(let h=0;h<24;h+=.05){const a=atmosphere(weather(h));for(const v of [...a.dir,...a.color,...a.sky,...a.fog,...a.zenith,a.density,a.exposure])assert.ok(Number.isFinite(v)&&(v>=0||a.dir.includes(v)));assert.ok(a.dir[1]>0,'light must come from above');
+  if(last&&last.dir[2]*a.dir[2]<0)assert.ok(bright(a.color)<.08&&bright(last.color)<.08,'sun and moon swap only when both are dark');last=a;}
+ assert.ok(bright(atmosphere(weather(23)).sky)<bright(atmosphere(weather(13)).sky)*.2);assert.ok(sunDirection(12)[1]>0&&moonDirection(0)[1]>0);
+});
+test('the black fog zones close in far tighter than ordinary weather',()=>{const w=weather(23);assert.ok(atmosphere(w,1).density>atmosphere(w,0).density*3);assert.ok(bright(atmosphere(w,1).fog)<bright(atmosphere(w,0).fog));});
+test('trees, grass and stones are finite geometry',()=>{for(const [g,n] of [[makeFirBranches(),11],[makeGrass(),11],[makeBareTree(3),9],[makePebble(),9]]){assert.equal(g.data.length%(n*3),0);assert.ok(g.data.length>n*15);assert.ok(g.data.every(Number.isFinite));}});
+test('every tree that blocks the way is also drawn, exactly where it stands',()=>{const trees=makeFoliage(),ready=prepareTrees(trees);assert.equal(ready.length,trees.length);ready.forEach((t,i)=>assert.deepEqual(t.place.slice(0,3),[trees[i].x,trees[i].y,trees[i].z]));
+ const near=treesAround(ready,-300,180),drawn=Object.values(near).reduce((n,a)=>n+a.length/8,0);assert.equal(drawn,trees.filter(t=>Math.hypot(t.x+300,t.z-180)<=560).length);});
+test('new woods leave the trails and the start open',()=>{for(const t of makeFoliage())if(!(Math.abs(t.x+500)<23&&Math.abs(t.z-250)<31))assert.ok(distanceToTrail(t.x,t.z)>=13||Math.hypot(t.x-START.x,t.z-START.z)>20);});
+test('undergrowth is the same on every visit and stays out of buildings',()=>{const a=undergrowthAround(-1000,260);assert.deepEqual(a,undergrowthAround(-1000,260));for(const list of Object.values(a))for(let i=0;i<list.length;i+=8)assert.ok(!insideLandmark(list[i],list[i+2]));assert.ok(undergrowthAround(-300,180).grass.length>400);});
+test('picture quality drops after steady slowness, never for one hitch, and respects a chosen level',()=>{const g=createGovernor();for(let i=0;i<600;i++)governQuality(g,16);governQuality(g,400);for(let i=0;i<60;i++)governQuality(g,16);assert.equal(g.level,0);for(let i=0;i<2000;i++)governQuality(g,60);assert.equal(g.level,QUALITY.length-1);const fixed=createGovernor(0,true);for(let i=0;i<2000;i++)governQuality(fixed,60);assert.equal(fixed.level,0);});
+test('shadow projections put the focus in the middle and what is ahead inside',()=>{const at=(m,p)=>{const v=[0,1,2,3].map(r=>m[r]*p[0]+m[4+r]*p[1]+m[8+r]*p[2]+m[12+r]);return v.slice(0,3).map(x=>x/v[3]);};
+ const s=at(sunMatrix([.3,.5,-.8],[40,12,-7],52,2048),[40,12,-7]);assert.ok(s.every(v=>Math.abs(v)<.002));const higher=at(sunMatrix([.3,.5,-.8],[40,12,-7],52,2048),[40,20,-7]);assert.ok(higher[2]<s[2],'nearer the light means less depth');
+ const l=at(lampMatrix([1,2,3],[0,0,-1]),[1,2,-7]);assert.ok(Math.abs(l[0])<1e-5&&Math.abs(l[1])<1e-5&&l[2]>-1&&l[2]<1);});
+const player=()=>({x:0,z:0,y:1.75,yaw:0,inBunker:false,weather:{hour:23,rain:0},survival:{lightMode:1},monsters:[],watcher:{figure:null}});
+const trees=[{x:0,z:-32},{x:4,z:-35}],cabins=[{x:150,z:0}];
+test('eyes appear only in torchlight, close when stared at, and are gone before Filip arrives',()=>{const g=player(),u=createUnease();g.survival.lightMode=0;for(let i=0;i<4000;i++)advanceUnease(u,g,.05,{trees,cabins:[]});assert.equal(u.eyes,null);
+ g.survival.lightMode=1;for(let i=0;i<800&&!u.eyes;i++)advanceUnease(u,g,.05,{trees,cabins:[],random:()=>.4});assert.ok(u.eyes);let t=0;while(u.eyes&&t<20){advanceUnease(u,g,.05,{trees,cabins:[]});t+=.05;}assert.ok(t<8,'they do not hold a stare');
+ u.eyes=findEyes(g,trees,()=>.4);u.eyes.open=1;g.z=u.eyes.z+12;for(let i=0;i<5;i++)advanceUnease(u,g,.05,{trees,cabins:[]});assert.equal(u.eyes,null);assert.equal(findEyes(g,[]),null);});
+test('the cabin light burns far away and goes out as Filip approaches',()=>{const g=player(),u=createUnease();for(let i=0;i<600;i++)advanceUnease(u,g,.05,{trees:[],cabins});assert.equal(u.window.level,1);g.x=100;for(let i=0;i<20;i++)advanceUnease(u,g,.05,{trees:[],cabins});assert.equal(u.window,null);const day=player();day.weather.hour=12;const v=createUnease();for(let i=0;i<2000;i++)advanceUnease(v,day,.05,{trees,cabins});assert.equal(v.window,null);assert.equal(v.eyes,null);});
+test('crows leave and trees fall still while something stands near, then both return',()=>{const g=player(),u=createUnease(),run=n=>{for(let i=0;i<n;i++)advanceUnease(u,g,.05,{trees:[],cabins:[]});};g.weather.hour=12;run(1500);assert.ok(u.birds>.9&&u.stillness<.1);assert.ok(flockTriangles(g,3,u.birds).length%9===0);g.watcher.figure={x:30,z:0};run(600);assert.ok(u.birds<.05&&u.stillness>.95);assert.equal(flockTriangles(g,3,0).length,0);g.watcher.figure=null;run(1500);assert.ok(u.stillness<.05);});
+test('mist stays around the player, farthest first',()=>{const c=mistCards(500,-200,40,.5,20);assert.equal(c.length,20);c.forEach((m,i)=>{assert.ok(Math.abs(m.x-500)<=65.001&&Math.abs(m.z+200)<=65.001);if(i)assert.ok(m.d<=c[i-1].d);});assert.equal(mistCards(0,0,0,0,20).length,0);});
+test('the baked foliage atlas and relief maps are packaged',()=>{assert.deepEqual([...readFileSync(new URL('../assets/nature/foliage.png',import.meta.url)).subarray(1,4)],[80,78,71]);for(const n of ['ground_nor','rock_nor'])assert.ok(readFileSync(new URL(`../assets/nature/${n}.jpg`,import.meta.url)).length>50000);});
