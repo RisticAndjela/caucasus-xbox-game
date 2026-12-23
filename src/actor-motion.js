@@ -29,7 +29,7 @@ export function advanceCreature(m,dt){
  g.fall=m.state==='dead'?Math.min(1,g.fall+dt*1.8):0;
  return advanceMotion(g,{base:standing?0:CREATURE_CRAWL,walking:speed>.25&&m.state!=='dead'&&m.state!=='leap_air',cycles:rate*dt},dt);
 }
-const FILIP_STRIDE={walk:4.4,run:4.8,crouch:2.6};
+const FILIP_STRIDE={walk:5.2,run:6.0,crouch:3.1};
 export function advanceFilip(g,player,dt){
  const walked=Math.max(0,player.distanceWalked-(g.walked??player.distanceWalked));g.walked=player.distanceWalked;
  return advanceMotion(g,{walking:!!player.moving&&!!player.grounded,cycles:walked/FILIP_STRIDE[player.crouched?'crouch':player.sprinting?'run':'walk']},dt);

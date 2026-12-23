@@ -35,7 +35,7 @@ const quiet=()=>{const s=g();s.monsters.length=0;s.horrorDirector.active=null;s.
 const at=id=>{const o=g().objects.find(o=>o.id===id);put(o.x,o.z);return o;};
 const text=id=>nodes.get(id).textContent;
 test('Vakho, the lane and Tamar can be played through with real controls and are saved',()=>{
- tick();key('Enter');quiet();at('vakho');key('KeyE');assert.equal(g().mode,'inspect');assert.match(text('inspect-text'),/says your name/);key('Digit1');assert.equal(g().bonds.bell,true);key('KeyE');assert.equal(g().mode,'playing');
+ tick();key('Enter');fire('keydown',{code:'Enter'});tick(60);fire('keyup',{code:'Enter'});tick(60);quiet();at('vakho');key('KeyE');assert.equal(g().mode,'inspect');assert.match(text('inspect-text'),/says your name/);key('Digit1');assert.equal(g().bonds.bell,true);key('KeyE');assert.equal(g().mode,'playing');
  at('vakho');key('KeyE');assert.match(text('inspect-text'),/closed at the far end/);key('Digit2');key('KeyE');
  put(-500,232,0);tick(3);assert.equal(g().walk.phase,'back');g().yaw=Math.PI;fire('keydown',{code:'KeyW'});let n=0;while(!g().missions.flags.includes('walk_out')&&n++<1500)tick();fire('keyup',{code:'KeyW'});assert.equal(g().bonds.walk,'kept',`stopped at ${g().x},${g().z}`);assert.ok(g().missions.completed.includes('walk'));
  quiet();at('vakho');key('KeyE');key('Digit1');key('KeyE');at('tamar');g().survival.health=20;const hour=g().weather.hour;key('KeyE');key('Digit1');assert.equal(g().survival.health,100);assert.ok(Math.abs((g().weather.hour-hour+24)%24-5)<.1);key('KeyE');

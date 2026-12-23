@@ -152,5 +152,5 @@ export function horseLeadStep(game,horse,dt){
  const dx=HORSE_SHELTER.x-horse.x,dz=HORSE_SHELTER.z-horse.z,d=Math.hypot(dx,dz);
  if(d<4)return {arrived:true};
  if(Math.hypot(game.x-horse.x,game.z-horse.z)>15)return {waiting:true};
- const step=Math.min(d,3.4*dt);return {dx:dx/d*step,dz:dz/d*step};
+ const step=Math.min(d,5*dt);return {dx:dx/d*step,dz:dz/d*step};
 }

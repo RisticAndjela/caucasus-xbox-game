@@ -20,6 +20,10 @@ Kolizija stena je aproksimacija preko visinske mape, ne savršena fizička mrež
 
 Ako dvoklik na Windowsu ne uspe, proveri da li su Python 3 i njegov `py` launcher instalirani. Ako je port 8000 zauzet, ručno pokreni `python -m http.server 8001 --bind 127.0.0.1` i otvori `http://localhost:8001/`. Igra zahteva pregledač koji podržava WebGL i nije namenjena telefonu kao glavnoj platformi.
 
+## Uvod
+
+Nova ekspedicija počinje noću, u malom avionu. Pogledaj oko sebe, idi do pilotske kabine, upali lampu i uhvati se kod otvorenih vrata: svaki korak isprobava jednu komandu. Filip ispada i budi se ujutru na stazi, gde se ostale komande pokazuju jedna po jedna i nestaju čim ih upotrebiš. Drži Enter, ili pritisni i drži desni stick (R3), da preskočiš uvod ili komande; isti izbor postoji i u pauzi. Uvod ne menja sačuvan napredak, a možeš da ga ponoviš iz glavnog menija: **Intro and controls**.
+
 ## Komande
 
 | Radnja | Računar | Xbox kontroler, standardni raspored |

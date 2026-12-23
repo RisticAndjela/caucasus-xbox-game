@@ -44,11 +44,14 @@
   <div class="start-content">
     <h1>The Caucasus<br>Incident</h1>
     <p class="intro">Some paths are better left undiscovered.</p>
-    <nav class="menu" aria-label="Main menu"><button id="play" type="button">Enter the mountains</button><button id="new-game" type="button" class="hidden">New expedition</button></nav>
+    <nav class="menu" aria-label="Main menu"><button id="play" type="button">Enter the mountains</button><button id="new-game" type="button" class="hidden">New expedition</button><button id="replay-intro" type="button" class="hidden">Intro and controls</button></nav>
     <p id="save-status" class="save-status" aria-live="polite"></p>
   </div>
   <p class="start-footer">Best played in the dark, with headphones. <span id="input-status">Keyboard and mouse</span></p>
 </div>
+
+<div id="lesson" class="fade" aria-live="polite"><kbd id="lesson-key"></kbd><span id="lesson-text"></span></div>
+<div id="skip-hint" class="fade"><kbd class="key">Enter</kbd><kbd class="pad-key">R3</kbd> Hold to skip<i id="skip-bar"></i></div>
 
 <div id="veil" aria-live="polite"><p id="veil-text"></p></div>
 
@@ -62,7 +65,7 @@
 
 <div id="pause-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
   <div class="pause-menu"><h2 id="pause-title">Paused</h2>
-    <nav class="menu" aria-label="Pause menu"><button id="resume" type="button">Continue</button><button id="pause-journal" type="button">Journal</button><button id="pause-map" type="button">Map</button><button id="hud-toggle" type="button">On-screen information<small id="hud-setting">Only when needed</small></button><label class="flash-setting"><input id="reduce-flashes" type="checkbox"><span>Softer lightning<small class="when-on">On</small><small class="when-off">Off</small></span></label></nav>
+    <nav class="menu" aria-label="Pause menu"><button id="resume" type="button">Continue</button><button id="skip-intro" type="button" class="hidden">Skip the intro</button><button id="pause-journal" type="button">Journal</button><button id="pause-map" type="button">Map</button><button id="hud-toggle" type="button">On-screen information<small id="hud-setting">Only when needed</small></button><label class="flash-setting"><input id="reduce-flashes" type="checkbox"><span>Softer lightning<small class="when-on">On</small><small class="when-off">Off</small></span></label></nav>
   </div>
   <dl class="controls">
     <div><dt><kbd class="key">W A S D</kbd><kbd class="pad-key">Left stick</kbd></dt><dd>Walk</dd></div>
