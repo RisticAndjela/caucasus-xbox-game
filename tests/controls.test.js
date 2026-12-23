@@ -26,7 +26,7 @@ const loadedImages=[];globalThis.Image=class{set src(url){loadedImages.push(url)
 globalThis.fetch=async url=>{try{const b=readFileSync(new URL('../'+url.replace(/^\.\//,''),import.meta.url));return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}catch{return {ok:false};}};
 await import('../src/game.js');
 await new Promise(resolve=>setImmediate(resolve));
-test('renderer loads all four texture assets used by 3D models',()=>{for(const path of ['./assets/polyhaven/rock_face_03_diff_1k.jpg','./assets/hiker.png','./assets/creature.png','./assets/polyhaven/ground04_diff_1k.jpg']){assert.ok(loadedImages.includes(path));assert.ok(existsSync(new URL('../'+path.slice(2),import.meta.url)));}});
+test('renderer loads all four texture assets used by 3D models',()=>{for(const path of ['./assets/wet_rock.jpg','./assets/hiker.png','./assets/creature.png','./assets/polyhaven/ground04_diff_1k.jpg']){assert.ok(loadedImages.includes(path));assert.ok(existsSync(new URL('../'+path.slice(2),import.meta.url)));}});
 function tick(n=1){for(let i=0;i<n;i++){time+=16;const fn=scheduled;assert.ok(fn);fn(time);}}
 function key(code){fire('keydown',{code});tick();fire('keyup',{code});tick();}
 function button(index){pad.buttons[index].pressed=true;tick();pad.buttons[index].pressed=false;tick();}

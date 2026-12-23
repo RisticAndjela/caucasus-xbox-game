@@ -1,8 +1,8 @@
 """Paint the alpha-cut foliage atlas and derive normal maps for the ground and rock.
 
 Run with python3, numpy, pillow and scipy. Everything is generated here or taken
-from the bundled CC0 Poly Haven textures. Atlas cells (1024 px, v down):
-  0,0 fir branch   .5,0 fir branch, sparse
+from the bundled textures. Atlas cells (2048 px, v down):
+  0,0 fir bough   .5,0 fir bough, sparse
   0,.5 grass tuft  .5,.5 dead bracken
 """
 from pathlib import Path
@@ -10,12 +10,12 @@ import math
 import random
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter, distance_transform_edt
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 ROOT = Path(__file__).resolve().parents[1] / 'assets'
 OUT = ROOT / 'nature'
 OUT.mkdir(exist_ok=True)
-S = 2048  # painted at twice the final size
+S = 2048
 C = S // 2
 
 
@@ -24,59 +24,85 @@ def shade(color, amount):
 
 
 def fir_branch(seed, density):
-    """A flat spray seen from above: stem at the bottom centre, tip at the top."""
+    """A flat bough seen from above: stem at the bottom centre, tip at the top.
+
+    Every shoot carries fine needles in three layers, dark ones beneath and
+    greyer young ones on top.
+    """
     r = random.Random(seed)
-    img = Image.new('RGBA', (C, C), (0, 0, 0, 0))
+    K = 2
+    w0 = C * K
+    img = Image.new('RGBA', (w0, w0), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    greens = ((58, 74, 50), (50, 68, 48), (68, 80, 56), (62, 70, 48), (74, 84, 62))
+    shoots = []
 
-    def needles(x0, y0, x1, y1, length, green):
-        n = max(3, int(math.hypot(x1 - x0, y1 - y0) / 3.2 * density))
-        a = math.atan2(y1 - y0, x1 - x0)
-        for i in range(n):
-            t = i / n
-            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
-            for side in (-1, 1):
-                if r.random() < .12:
-                    continue
-                b = a + side * r.uniform(.5, 1.05)
-                l = length * r.uniform(.65, 1.1) * (1 - .35 * t)
-                d.line([x, y, x + math.cos(b) * l, y + math.sin(b) * l],
-                       fill=shade(green, r.uniform(.55, 1.35)), width=r.choice((3, 3, 4)))
-
-    def twig(x, y, a, length, depth):
-        steps = max(3, int(length / 26))
-        px, py = x, y
-        green = r.choice(((62, 78, 52), (54, 72, 52), (74, 84, 56), (70, 72, 48)))
+    def shoot(x, y, a, length, depth, bare=0):
+        steps = max(6, int(length / 34))
+        path = [(x, y, a)]
+        aim, bend = a, 0 if depth == 2 else r.uniform(-.02, .02)
         for i in range(steps):
-            a += r.uniform(-.07, .07)
-            nx, ny = px + math.cos(a) * length / steps, py + math.sin(a) * length / steps
-            f = i / steps
-            if depth and i > 0 and i % (2 if depth == 2 else 3) == 0:
+            a += bend + r.uniform(-.04, .04) + ((aim - a) * .25 if depth == 2 else 0)
+            x, y = x + math.cos(a) * length / steps, y + math.sin(a) * length / steps
+            path.append((x, y, a))
+        shoots.append((depth, path, length, bare))
+        if depth:
+            gap = 3 if depth == 2 else 4
+            for i in range(2 if depth == 2 else 1, steps, gap):
+                f = i / steps
                 for side in (-1, 1):
-                    if r.random() < .93:
-                        twig(nx, ny, a + side * r.uniform(.62, .95), length * ((.40 if depth == 2 else .34) - .24 * f) * r.uniform(.7, 1.1), depth - 1)
-            needles(px, py, nx, ny, 25 if depth else 23, green)
-            d.line([px, py, nx, ny], fill=shade((74, 60, 46), r.uniform(.7, 1.1)), width=max(3, int((9 if depth else 5) * (1 - f))))
-            px, py = nx, ny
+                    if r.random() > density:
+                        continue
+                    size = (.52 if depth == 2 else .42) * (1 - f) ** .8 * (.45 + .55 * min(1, f * 5)) + .07
+                    px, py, pa = path[i]
+                    shoot(px, py, pa + side * r.uniform(.60, .88), length * size * r.uniform(.7, 1.1), depth - 1)
 
-    twig(C / 2, C - 6, -math.pi / 2, C * .86, 2)
-    return img
+    shoot(w0 / 2, w0 - 12, -math.pi / 2, w0 * .90, 2, .10)
+    for depth, path, length, bare in shoots:
+        d.line([p[:2] for p in path], fill=shade((66, 53, 42), .85), width=(26, 15, 6)[2 - depth])
+    for layer, (tone, spread, long) in enumerate(((.52, 1.0, 1.0), (.86, .78, .95), (1.20, .42, .78))):
+        for depth, path, length, bare in sorted(shoots, key=lambda q: -q[0]):
+            green = r.choice(greens)
+            for i in range(len(path) - 1):
+                f = i / (len(path) - 1)
+                if f < bare:
+                    continue
+                (x0, y0, a), (x1, y1, _) = path[i], path[i + 1]
+                n = max(3, int(math.hypot(x1 - x0, y1 - y0) / (5.2, 5.6, 8.5)[layer]))
+                for k in range(n):
+                    t = (k + r.random()) / n
+                    for side in (-1, 1):
+                        b = a + side * r.uniform(.45, 1.15) * spread
+                        l = 40 * long * r.uniform(.65, 1.1) * (1 - .30 * f)
+                        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                        mx, my = x + math.cos(b) * l * .6, y + math.sin(b) * l * .6
+                        c = b - side * .22
+                        color = shade(green, tone * r.uniform(.72, 1.22) * (.80 + .25 * f))
+                        d.line([(x, y), (mx, my)], fill=color, width=5)
+                        d.line([(mx, my), (mx + math.cos(c) * l * .4, my + math.sin(c) * l * .4)], fill=color, width=3)
+    return img.resize((C, C), Image.LANCZOS)
 
 
 def grass(seed):
+    """Autumn mountain grass: many fine bent blades, straw among the green."""
     r = random.Random(seed)
-    img = Image.new('RGBA', (C, C), (0, 0, 0, 0))
+    K = 2
+    img = Image.new('RGBA', (C * K, C * K), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    for i in range(210):
-        x = C / 2 + r.gauss(0, C * .13)
-        lean = (x - C / 2) / C * 1.3 + r.gauss(0, .24)
-        h = C * r.uniform(.35, .94) * (1 - min(.5, abs(lean) * .45))
-        base = r.choice(((92, 92, 62), (112, 104, 72), (78, 86, 58), (126, 114, 84), (66, 76, 52)))
-        pts = [(x + lean * h * t * t * .85, C - h * t * (1 - .10 * t * abs(lean))) for t in np.linspace(0, 1, 9)]
-        w = r.uniform(5, 10)
-        for k in range(8):
-            d.line([pts[k], pts[k + 1]], fill=shade(base, (.42 + .75 * k / 8) * r.uniform(.92, 1.05)), width=max(2, int(w * (1 - k / 8.5))))
-    return img
+    w0 = C * K
+    for i in range(520):
+        x = w0 / 2 + r.gauss(0, w0 * .15)
+        lean = (x - w0 / 2) / w0 * 1.5 + r.gauss(0, .30)
+        far = i / 520
+        h = w0 * r.uniform(.22, .93) * (1 - min(.55, abs(lean) * .5)) * (1.05 - .35 * far)
+        base = r.choice(((82, 86, 52), (118, 108, 74), (70, 80, 48), (138, 124, 90), (58, 70, 42), (96, 92, 58)))
+        kink, n = r.uniform(.2, 1.4), 14
+        pts = [(x + lean * h * t * t * (.7 + kink * t * .5), w0 - h * (t - .22 * kink * t ** 3 * abs(lean) * 1.6)) for t in np.linspace(0, 1, n + 1)]
+        w = r.uniform(5, 13)
+        for k in range(n):
+            tone = (.44 + .72 * (k / n) ** .8) * (.70 + .34 * far) * r.uniform(.96, 1.04)
+            d.line([pts[k], pts[k + 1]], fill=shade(base, tone), width=max(2, int(w * (1 - k / (n + .6)))))
+    return img.resize((C, C), Image.LANCZOS)
 
 
 def bracken(seed):
@@ -111,15 +137,14 @@ def bracken(seed):
 
 
 atlas = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-for cell, image in (((0, 0), fir_branch(4, 1)), ((C, 0), fir_branch(11, .72)), ((0, C), grass(3)), ((C, C), bracken(8))):
+for cell, image in (((0, 0), fir_branch(4, .94)), ((C, 0), fir_branch(11, .8)), ((0, C), grass(3)), ((C, C), bracken(8))):
     atlas.paste(image, cell)
-atlas = atlas.resize((1024, 1024), Image.LANCZOS)
 pixels = np.asarray(atlas).copy()
 # Bleed color under the transparent area so mipmaps do not get dark fringes.
 empty = pixels[..., 3] < 100
 nearest = distance_transform_edt(empty, return_distances=False, return_indices=True)
 pixels[..., :3] = pixels[..., :3][tuple(nearest)]
-Image.fromarray(pixels).quantize(256, method=Image.Quantize.FASTOCTREE).save(OUT / 'foliage.png')
+Image.fromarray(pixels).save(OUT / 'foliage.webp', quality=88, alpha_quality=90, exact=True)
 
 
 def normal_map(source, target, strength, fine):
@@ -135,4 +160,5 @@ def normal_map(source, target, strength, fine):
 
 
 normal_map(ROOT / 'polyhaven/ground04_diff_1k.jpg', OUT / 'ground_nor.jpg', 9, .8)
-normal_map(ROOT / 'polyhaven/rock_face_03_diff_1k.jpg', OUT / 'rock_nor.jpg', 11, .7)
+normal_map(ROOT / 'wet_rock.jpg', OUT / 'rock_nor.jpg', 12, .5)
+normal_map(ROOT / 'alpine_ground.jpg', OUT / 'meadow_nor.jpg', 9, .6)

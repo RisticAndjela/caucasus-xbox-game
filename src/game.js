@@ -40,7 +40,7 @@ import {makeSegment} from './models3d.js';
 import {createRenderer,governQuality,startingLevel} from './renderer.js';
 import {loadPicture,limitPictures} from './textures.js';
 import {atmosphere} from './atmosphere.js';
-import {makeFirBranches,makeFirTrunk,makeBareTree,makeGrass,makeBracken,makeClump,makePebble,prepareTrees,treesNear} from './nature.js';
+import {makeFirBranches,makeFirTrunk,makeBareTree,makeGrass,makeBracken,makeClump,makeFirPicture,makePebble,prepareTrees,treesNear} from './nature.js';
 import {frustum,chunkTerrain,visibleRanges,treesInSight,createMeadow} from './view.js';
 import {createUnease,advanceUnease,flockTriangles,mistCards} from './unease.js';
 import {buildPrecipitation,buildLightning} from './weather-geometry.js';
@@ -66,10 +66,10 @@ function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,sou
 let loc=scene.world;const program=scene.world.program;gl.useProgram(program);
 // Local CC0 rock texture. Power-of-two texture with mipmaps; no network fetch is needed.
 const rockTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,rockTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);let rockReady=false;
-if(typeof Image!=='undefined')loadPicture('./assets/polyhaven/rock_face_03_diff_1k.jpg').then(rockImage=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rockTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,rockImage);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);rockReady=true;}).catch(e=>console.warn(e.message));
+if(typeof Image!=='undefined')loadPicture('./assets/wet_rock.jpg').then(rockImage=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rockTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,rockImage);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);rockReady=true;}).catch(e=>console.warn(e.message));
 // Local power-of-two image textures: offline, WebGL1-compatible.
 function loadEnvironmentTexture(url,unit){const texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,unit===7?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);const result={texture,ready:false};if(typeof Image!=='undefined')loadPicture(url).then(img=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);result.ready=true;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rockTexture);}).catch(e=>console.warn(e.message));gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rockTexture);return result;}
-const grassTexture=loadEnvironmentTexture('./assets/polyhaven/ground04_diff_1k.jpg',7),foliageAtlas=loadEnvironmentTexture('./assets/nature/foliage.png',12);
+const grassTexture=loadEnvironmentTexture('./assets/polyhaven/ground04_diff_1k.jpg',7),foliageAtlas=loadEnvironmentTexture('./assets/nature/foliage.webp',12),meadowTexture=loadSurfaceImage('./assets/alpine_ground.jpg',15),meadowRelief=loadSurfaceImage('./assets/nature/meadow_nor.jpg',14,true);
 function loadSurfaceImage(url,unit,isNormal=false){const texture=gl.createTexture(),out={texture,ready:false};gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(isNormal?[128,128,255,255]:[110,110,110,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);if(url&&typeof Image!=='undefined')loadPicture(url).then(img=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);out.ready=true;}).catch(e=>console.warn(e.message));return out;}
 loadSurfaceImage('./assets/nature/ground_nor.jpg',6,true);loadSurfaceImage('./assets/nature/rock_nor.jpg',8,true);
 const surfaceSpecs={wall:['rock_wall_09',3],roof:['roof_slates_02',4],wood:['rough_wood',5],concrete:['concrete_wall_008',6],bark:['pine_bark',7]};
@@ -99,7 +99,7 @@ if(typeof Image!=='undefined' && typeof fetch==='function') {
 }
 const foliage=makeFoliage();
 const collisionTrees=[...foliage,...sceneryColliders.trees];
-const forest=prepareTrees(collisionTrees),forestMeshes={fir:scene.leafMesh(makeFirBranches()),firFar:scene.leafMesh(makeFirBranches(19,6,1)),trunk:upload(makeFirTrunk()),trunkFar:upload(makeFirTrunk(5)),bareA:upload(makeBareTree(3)),bareB:upload(makeBareTree(12)),grass:scene.leafMesh(makeGrass()),bracken:scene.leafMesh(makeBracken()),clump:scene.leafMesh(makeClump()),bareAFar:upload(makeBareTree(3,3,true)),bareBFar:upload(makeBareTree(12,3,true)),pebble:upload(makePebble())};
+const forest=prepareTrees(collisionTrees),forestMeshes={fir:scene.leafMesh(makeFirBranches()),firFar:scene.leafMesh(makeFirBranches(19,6,1)),trunk:upload(makeFirTrunk()),trunkFar:upload(makeFirTrunk(5)),bareA:upload(makeBareTree(3)),bareB:upload(makeBareTree(12)),grass:scene.leafMesh(makeGrass()),bracken:scene.leafMesh(makeBracken()),clump:scene.leafMesh(makeClump()),firPicture:scene.leafMesh(makeFirPicture()),stone:upload(makePebble(2,47)),bareAFar:upload(makeBareTree(3,3,true)),bareBFar:upload(makeBareTree(12,3,true)),pebble:upload(makePebble())};
 const planted=Object.fromEntries(['fir','firFar','bareA','bareB','bareAFar','bareBFar','shade','shadeBare'].map(k=>[k,scene.instances()])),meadows={near:createMeadow('near',scene.planted),far:createMeadow('far',scene.planted)};let forestAt=null,undergrowth={near:[],far:[]},sees=()=>true;
 function plantAround(x,z,vp){sees=frustum(vp);if(!scene.instanced)return;const q=scene.quality;
  if(!forestAt||Math.hypot(x-forestAt.x,z-forestAt.z)>8){forestAt={x,z,trees:treesNear(forest,x,z,2600)};const close=forestAt.trees.filter(t=>Math.hypot(t.x-x,t.z-z)<95),places=bare=>close.filter(t=>(t.kind!=='fir')===bare).flatMap(t=>t.place);scene.fill(planted.shade,places(false));scene.fill(planted.shadeBare,places(true));}
@@ -152,7 +152,7 @@ function drawPacked(mesh,mat){gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);const n
  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.uvBuffer);gl.enableVertexAttribArray(loc.a_uv);gl.vertexAttribPointer(loc.a_uv,2,gl.FLOAT,false,8,0);gl.disableVertexAttribArray(loc.a_color);gl.vertexAttrib3f(loc.a_color,1,1,1);
  gl.uniform1f(loc.frameBlend,mesh.blend);gl.uniform1f(loc.assetMode,1);gl.uniform1f(loc.assetNormalOn,mesh.normal?1:0);if(mesh.normal){gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,mesh.normal.texture);}gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,mesh.texture);
  gl.uniform1f(loc.hairCut,mesh.hair?1:0);gl.uniformMatrix4fv(loc.model,false,mat);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indexBuffer);gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,mesh.first*2);gl.uniform1f(loc.hairCut,0);}
-const IDENTITY=identity(),NO_TINT=[1,1,1],STEEL=[.20,.215,.23];gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+const IDENTITY=identity(),NO_TINT=[1,1,1];gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
 
 const game={victims:[],mode:'start',camera:'third',x:START.x,z:START.z,y:groundHeightAt(START.x,START.z)+1.75,vy:0,yaw:0,pitch:-.08,grounded:true,playerHeading:0,moving:false,crouched:false,hidden:false,sprinting:false,monsters:MONSTER_SPAWNS.map(createEnemy),combat:createCombat(),survival:createSurvival(),objects:makeObjects(),clues:[],story:{},missions:createMissionState(),pins:[],fog:{strength:0,target:0,notified:false},weather:createWeather(),apparition:null,missionApparition:null,lightning:null,weatherRender:{rain:0,snow:0,bolt:0,flash:0},checkpoint:{...START},grab:null,climb:null,noise:null,distanceWalked:0,connected:false,frame:0};
 const sounds=createAudio();let worldTime=0,noiseId=0,attackHeld=false,charge=0,chargePending=false,suppressAttackUntilRelease=false,towerSoundPlayed=false,lastStepDistance=0,lastAutosave=0;
@@ -515,10 +515,11 @@ function drawWildlife(range,inView){gl.uniform1f(loc.material,0);actorMaterial(0
 function drawPlayer(){const body=actorAssets.filip;if(!body){drawPlayerFallback();return;}
  const y=game.y-1.75,q=modelHeadingForMovement(game.playerHeading),pose=motionPose(filipMotion),stance=multiply(model(game.x,y,game.z,q+Math.PI,1,game.crouched?.80:1,1),rotateX(game.crouched?.22:game.sprinting?.10:.03));
  gl.uniform1f(loc.material,0);actorMaterial(0);gl.uniform1f(loc.outfit,1);draw({...actorPart(body,game.survival.armLost?'armLost':'whole'),...pose},stance);gl.uniform1f(loc.outfit,0);
- const motion=sabreMotion(game.combat);gl.uniform3fv(loc.tint,STEEL);draw(sabreMesh,multiply(multiply(stance,gripMatrix(body.grip,pose)),multiply(rotateX(-motion.pitch),multiply(rotateZ(motion.roll),model(0,0,0,0,.72,.72,.72)))));gl.uniform3fv(loc.tint,NO_TINT);
+ const motion=sabreMotion(game.combat);gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(multiply(stance,gripMatrix(body.grip,pose)),multiply(rotateX(-motion.pitch),multiply(rotateZ(motion.roll),model(0,0,0,0,.72,.72,.72)))));gl.uniform1f(loc.material,0);
 }
 // The blade leaves the fist along the grip, its edge away from the palm.
 function gripMatrix(grip,{frame,nextFrame,blend}){const at=k=>grip[frame][k].map((v,i)=>v+(grip[nextFrame][k][i]-v)*blend),unit=v=>{const n=Math.hypot(...v)||1;return v.map(c=>c/n);},[p,b,f]=[at(0),unit(at(1)),unit(at(2))],e=[b[1]*f[2]-b[2]*f[1],b[2]*f[0]-b[0]*f[2],b[0]*f[1]-b[1]*f[0]];return new Float32Array([...e,0,...b,0,...f,0,...p,1]);}
+function rigidInverse(m){const t=[m[12],m[13],m[14]],row=k=>-(m[k*4]*t[0]+m[k*4+1]*t[1]+m[k*4+2]*t[2]);return new Float32Array([m[0],m[4],m[8],0,m[1],m[5],m[9],0,m[2],m[6],m[10],0,row(0),row(1),row(2),1]);}
 function drawPlayerFallback(){const y=game.y-1.75,q=modelHeadingForMovement(game.playerHeading),pose=playerPose(game,worldTime),step=Math.sin(pose.phase)*pose.motion*(game.sprinting?.62:.43),crouch=game.crouched?.22:0;
  actorMaterial(1,.27,.10,.46,.40);part(jacketSegment,game.x,y,game.z,q,0,.91-crouch,0,.66,.75,.38);part(jacketSegment,game.x,y,game.z,q,0,.83-crouch,0,.48,.18,.36);
  // Backpack, straps and collar are geometry and can be viewed from any direction.
@@ -534,7 +535,11 @@ function drawPlayerFallback(){const y=game.y-1.75,q=modelHeadingForMovement(game
 function drawFirstPersonSabre(projection){
  const motion=sabreMotion(game.combat);scene.beginHands(projection);actorMaterial(0);gl.uniform1f(loc.material,0);
  if(game.climb?.type==='rock'){const c=game.climb,p=c.duration?c.elapsed/c.duration:0,move=Math.sin(p*Math.PI*10)*.15;for(const side of [-1,1]){if(side===-1&&game.survival.armLost)continue;draw(jacketSegment,model(side*.46,-.85+side*move,-1.12,0,.19,.48,.22));draw(skinSegment,model(side*.46,-.43+side*move,-1.13,0,.16,.20,.16));}return;}
- gl.uniform3fv(loc.tint,[.28,.29,.30]);draw(jacketSegment,model(.74+motion.x*.35,-1.13+motion.y,-1.05+motion.z,0,.23,.55,.24));gl.uniform3fv(loc.tint,[.55,.5,.47]);draw(skinSegment,model(.67+motion.x,-.78+motion.y,-1.12+motion.z,0,.15,.18,.15));gl.uniform3fv(loc.tint,NO_TINT);gl.uniform3fv(loc.tint,STEEL);draw(sabreMesh,multiply(multiply(model(.60+motion.x,-.86+motion.y,-1.35+motion.z,0,.82,.82,.82),rotateZ(-.12+motion.roll)),rotateX(.35+motion.pitch)));gl.uniform3fv(loc.tint,NO_TINT);
+ const arm=actorAssets.filip?.arm;if(arm){
+  // The same hand, sleeve and sabre as seen from outside, held in front of the eyes.
+  const hold=multiply(multiply(model(.34+motion.x*.6,-.45+motion.y*.6,-.74+motion.z*.6,.52,1,1,1),rotateZ(-.16+motion.roll)),rotateX(-.30+motion.pitch)),still={frame:0,nextFrame:0,blend:0};
+  gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(hold,model(0,0,0,0,.72,.72,.72)));gl.uniform1f(loc.material,0);gl.uniform1f(loc.outfit,1);draw({...actorAssets.filip,...arm,...still},multiply(hold,rigidInverse(gripMatrix(actorAssets.filip.grip,still))));gl.uniform1f(loc.outfit,0);return;}
+ gl.uniform3fv(loc.tint,[.28,.29,.30]);draw(jacketSegment,model(.74+motion.x*.35,-1.13+motion.y,-1.05+motion.z,0,.23,.55,.24));gl.uniform3fv(loc.tint,[.55,.5,.47]);draw(skinSegment,model(.67+motion.x,-.78+motion.y,-1.12+motion.z,0,.15,.18,.15));gl.uniform3fv(loc.tint,NO_TINT);gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(multiply(model(.60+motion.x,-.86+motion.y,-1.35+motion.z,0,.82,.82,.82),rotateZ(-.12+motion.roll)),rotateX(.35+motion.pitch)));gl.uniform3fv(loc.tint,NO_TINT);
 }
 const mapCache=makeMapCache(()=>document.createElement('canvas')),mapPaper=new Image();mapPaper.onload=()=>{if(game.mode==='map')drawMap();};mapPaper.src='./assets/ui/paper.jpg';
 let nearestThreat=Infinity,deaths=0;const trail=[];game.trail=trail;
@@ -580,7 +585,7 @@ function updateHud(){const s=game.survival,inv=s.inventory,pad=padShown();$('hea
  ui.update(game,{threat:nearestThreat,missionId:next?.id||'',zone:zoneName(game.x,game.z),lookingAt:!!near,pad});
 }
 // The title looks out over the valley by moonlight, whatever the saved hour.
-const TITLE_WEATHER={hour:23.4,type:'cloudy',cloud:.42,rain:0,snow:0,wind:.25,flash:0};let swayClock=0;
+const TITLE_WEATHER={hour:23.4,type:'cloudy',cloud:.42,rain:0,snow:0,wind:.25,flash:0};let swayClock=0,picturesDue=false;
 /** Everything solid in the world. Shadow passes draw only what stands near. */
 function drawScene({shadow='',showPlayer,x,z,title,now,inView=sees}){
  const near=(o,d)=>Math.hypot(o.x-x,o.z-z)<d,main=!shadow,plain=()=>{gl.uniform1f(loc.material,0);};actorMaterial(0);plain();
@@ -591,11 +596,12 @@ function drawScene({shadow='',showPlayer,x,z,title,now,inView=sees}){
  for(const p of environmentProps){const mesh=environmentMeshes[p.asset];if(!mesh||!near(p,main?1700:75+p.scale)||!inView(p.x,p.y+p.scale*.4,p.z,p.scale))continue;const close=near(p,p.asset==='boulder_01'?scene.quality.scan:p.asset==='mountainside'?220:scene.quality.scan*1.6);gl.uniform1f(loc.material,p.asset==='dead_tree_trunk_02'?0:2);draw(main&&close?mesh:mesh.far,model(p.x,p.y,p.z,p.angle,p.scale,p.scale,p.scale));}
  useSurface('concrete');draw(bunkerMesh);useSurface('bark');
  if(main){
-  scene.drawInstances(forestMeshes.trunk,planted.fir,{sway:1});scene.drawInstances(forestMeshes.trunkFar,planted.firFar);for(const kind of ['bareA','bareB']){scene.drawInstances(forestMeshes[kind],planted[kind],{sway:.5});scene.drawInstances(forestMeshes[kind+'Far'],planted[kind+'Far']);}
+  scene.drawInstances(forestMeshes.trunk,planted.fir,{sway:1});if(!scene.pictured)scene.drawInstances(forestMeshes.trunkFar,planted.firFar);for(const kind of ['bareA','bareB']){scene.drawInstances(forestMeshes[kind],planted[kind],{sway:.5});scene.drawInstances(forestMeshes[kind+'Far'],planted[kind+'Far']);}
   const {grass,meadow}=scene.quality,sprouts=(layer,name,options)=>{for(const t of undergrowth[layer])if(t.lists[name]&&sees(t.x,t.y,t.z,t.r))scene.drawInstances(forestMeshes[name],t.lists[name],options);};
-  gl.uniform1f(loc.material,2);sprouts('near','pebble',{fade:grass});
+  gl.uniform1f(loc.material,2);sprouts('near','pebble',{fade:grass});sprouts('far','stone',{fade:meadow});
   // Nearest first and the ground after what stands on it, so little is painted twice.
-  loc=scene.enter('leaf');scene.drawInstances(forestMeshes.fir,planted.fir,{sway:1});sprouts('near','grass',{sway:3,fade:grass});sprouts('near','bracken',{sway:2,fade:grass});scene.drawInstances(forestMeshes.firFar,planted.firFar);sprouts('far','clump',{sway:2,fade:meadow});
+  loc=scene.enter('leaf');scene.drawInstances(forestMeshes.fir,planted.fir,{sway:1});sprouts('near','grass',{sway:3,fade:grass});sprouts('near','bracken',{sway:2,fade:grass});if(!scene.pictured)scene.drawInstances(forestMeshes.firFar,planted.firFar);sprouts('far','clump',{sway:2,fade:meadow});
+  if(scene.pictured){loc=scene.enter('picture');scene.drawInstances(forestMeshes.firPicture,planted.firFar);}
   loc=scene.enter('ground');for(const range of visibleRanges(ground.chunks,sees))draw({...staticMeshes[0],...range});
   loc=scene.enter('world');scene.drawSky();
  }else{scene.drawInstances(forestMeshes.bareAFar,planted.shadeBare);scene.drawInstances(forestMeshes.trunkFar,planted.shade);gl.uniform1f(loc.material,9);scene.drawInstances(forestMeshes.firFar,planted.shade);}
@@ -626,10 +632,12 @@ function frame(now){const rawDelta=now-last,elapsed=Math.min(rawDelta/1000||0,.2
  const weather=title&&!previewMode?TITLE_WEATHER:game.weather,air=intro?introAir():atmosphere(weather,title?0:game.fog.strength),lampOn=game.survival.lightMode===1&&!title,spent=game.survival.battery<14?(Math.sin(now*.031)*Math.sin(now*.0131)>.35?.35:1):1;
  const lamp=lampOn?{power:(game.survival.lightUpgraded?1.5:1)*spent*(1-.05*Math.max(0,Math.sin(now*.017)*Math.sin(now*.0071))),dir:[0,1,2].map(i=>dir[i]-right[i]*.02+up[i]*(.012*Math.sin(now*.0011)-.02)+right[i]*.012*Math.sin(now*.0008)),pos:third?[x+right[0]*.34+Math.sin(yaw)*.62,y-.38,z+right[2]*.34-Math.cos(yaw)*.62]:[0,1,2].map(i=>eye[i]+right[i]*.30-up[i]*.27+dir[i]*.12)}:null;
  if(lamp){const m=Math.hypot(...lamp.dir);lamp.dir=lamp.dir.map(v=>v/m);}
+ if(picturesDue){picturesDue=false;gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,foliageAtlas.texture);scene.takePictures(forestMeshes.fir,forestMeshes.trunk);loc=scene.world;}
  swayClock+=elapsed*(1-.96*unease.stillness)*(.7+weather.wind*1.6);plantAround(eye[0],eye[2],vp);
  const drawn={showPlayer,x:eye[0],z:eye[2],title,now},casters=(radial,matrix)=>{loc=scene.loc;drawScene({...drawn,shadow:radial?'lamp':'sun',inView:frustum(matrix)});loc=scene.world;};
  scene.begin({eye,right,up,forward:dir,lens:[lens*canvas.width/canvas.height,lens],focus:[x,intro?y:groundHeightAt(x,z)+2,z],viewproj:vp,time:now*.001,swayTime:swayClock,ground:Math.min(groundHeightAt(eye[0],eye[2]),eye[1]),lamp,dread:intro?(falling?cloudAt(ALTITUDE-prologue.fallen)*.55:0):title?0:game.fog.strength,flash:visibleFlash(),vision:title?0:game.survival.lightMode,boost:game.survival.lightMode===2?(air.night>.5?2.3:1.05):1},air,canvas.width,canvas.height,casters);
- scene.each(l=>{gl.uniform1f(l.textureReady,rockReady?1:0);gl.uniform1f(l.grassReady,grassTexture.ready?1:0);gl.uniform1f(l.outfit,0);});loc=scene.world;gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,foliageAtlas.texture);drawScene(drawn);
+ scene.each(l=>{gl.uniform1f(l.textureReady,rockReady?1:0);gl.uniform1f(l.grassReady,grassTexture.ready?1:0);gl.uniform1f(l.outfit,0);});loc=scene.world;for(const [unit,t] of [[12,foliageAtlas],[14,meadowRelief],[15,meadowTexture]]){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t.texture);}
+ if(foliageAtlas.ready&&!scene.pictured&&scene.instanced)picturesDue=true;drawScene(drawn);
  const crow=air.fog.map(v=>Math.sqrt(v)*.42);if(!title&&!intro&&!game.inBunker)drawPlain(gl.TRIANGLES,flockTriangles(game,now*.001,unease.birds*(1-game.fog.strength)),vp,[...crow,1]);
  if(unease.eyes&&unease.eyes.open>0&&!title&&!intro){const e=unease.eyes,a=Math.atan2(game.x-e.x,game.z-e.z),shown=e.blink<0?0:e.open,pts=[-1,1].flatMap(k=>[e.x+Math.cos(a)*e.gap*k,e.y,e.z-Math.sin(a)*e.gap*k]);if(shown>0)drawPlain(gl.POINTS,pts,vp,[.86,.93,.72,shown*.85],canvas.height*.12*shown);}
  if(falling){const m=planeMatrix(),blink=now%1300<140;for(const n of NAV_LIGHTS)if(n.color[0]<1||n.color[1]<1||blink)drawPlain(gl.POINTS,[0,1,2].map(i=>m[i]*n.at[0]+m[4+i]*n.at[1]+m[8+i]*n.at[2]+m[12+i]),vp,n.color,canvas.height*.45);scene.drawMist(cloudCards(eye,.15+.75*cloudAt(ALTITUDE-prologue.fallen)));drawPlain(gl.LINES,airStreaks(eye,prologue.speed),vp,[.62,.72,.78,.20*Math.min(1,prologue.speed/45)]);}

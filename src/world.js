@@ -66,7 +66,16 @@ export function heightAt(x,z){
   // Broken ridgelines replace the rounded hills while retaining a continuous height field.
   const alpine=Math.max(0,h-20);const ridges=Math.abs(Math.sin(x*.018+z*.007))*Math.abs(Math.cos(z*.019-x*.006));
   const crag=1-Math.abs(terrainNoise(x*.011,z*.011)*2-1);h+=alpine*(.48*ridges+.38*crag*crag)+1.15*Math.sin(x*.075)*Math.sin(z*.067);
-  return h;
+  // High ground away from the trails breaks up into sharp rock, as in the trailer.
+  return h+cragAt(x,z,h);
+}
+/** How much sharp rock is added to a height; none near trails and landmarks. */
+export function cragAt(x,z,h){
+  if(h<=62)return 0;
+  const open=Math.min(1,Math.max(0,(distanceToTrail(x,z)-38)/60),Math.max(0,(Math.min(...LANDMARKS.map(p=>Math.hypot(p.x-x,p.z-z)))-80)/70)),high=Math.min(1,(h-62)/70)*open;
+  if(high<=0)return 0;
+  const edge=(f,k)=>{const n=1-Math.abs(terrainNoise(x*f+k,z*f-k)*2-1);return n*n;},broad=edge(.0125,3),mid=edge(.027,17);
+  return high*(44*(broad-.35)+22*(mid-.4)*(.4+broad)+9*(edge(.058,31)-.4));
 }
 // Match the two triangles used by makeTerrain rather than the underlying
 // continuous function, so characters stay on the visible ground mesh.
@@ -123,9 +132,9 @@ export class Geometry {
     for(let i=0;i<n;i++){const a=i*2*Math.PI/n,stretch=.75+random()*.5;lower.push([x+Math.cos(a)*r*stretch,y,z+Math.sin(a)*r*stretch]);upper.push([x+Math.cos(a+.15)*r*.62*stretch,y+h*(.5+random()*.35),z+Math.sin(a+.15)*r*.62*stretch]);}
     for(let i=0;i<n;i++){let j=(i+1)%n;this.quad(lower[i],lower[j],upper[j],upper[i],col);this.triangle(upper[i],upper[j],[x,y+h,z],col);}
   }
-  cone(x,y,z,r,h,col,n=7){
+  cone(x,y,z,r,h,col,n=7,turn=0){
     const top=[x,y+h,z];
-    for(let i=0;i<n;i++){let a=i*Math.PI*2/n,b=(i+1)*Math.PI*2/n;
+    for(let i=0;i<n;i++){let a=turn+i*Math.PI*2/n,b=turn+(i+1)*Math.PI*2/n;
       this.triangle([x+r*Math.cos(b),y,z+r*Math.sin(b)],[x+r*Math.cos(a),y,z+r*Math.sin(a)],top,col);
     }
   }
@@ -190,13 +199,24 @@ function buildTower(g,x,z,windowGeometry=g){
   for(const dx of [-12,-4,4,12]) {g.box(x+dx,y+48,z-13,5,4,4,stone);g.box(x+dx,y+48,z+13,5,4,4,stone);}
   for(const dz of [-6,2,10]){g.box(x-13,y+48,z+dz,4,4,5,stone);g.box(x+13,y+48,z+dz,4,4,5,stone);}
 }
+// Two sagging slopes with deep eaves over stone gables; the ridge runs along x.
+function gableRoof(roof,wall,x,y,z,w,d,h,color,stone){
+  const eave=1.25,over=.95,n=8,thick=.32,half=d/2+eave,drop=h*eave/(d/2),L=w+over*2,sag=t=>-.42*Math.sin(Math.PI*t)+.07*Math.sin(t*23);
+  for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n,xa=x-L/2+L*a,xb=x-L/2+L*b,ya=y+h+sag(a),yb=y+h+sag(b),low=y-drop;
+    for(const s of [1,-1]){const top=[[xa,ya,z],[xb,yb,z],[xb,low+sag(b)*.4,z+s*half],[xa,low+sag(a)*.4,z+s*half]],under=top.map(p=>[p[0],p[1]-thick,p[2]]);
+      if(s>0){roof.quad(top[3],top[2],top[1],top[0],color);roof.quad(under[0],under[1],under[2],under[3],color);roof.quad(under[3],under[2],top[2],top[3],color);}
+      else{roof.quad(top[0],top[1],top[2],top[3],color);roof.quad(under[3],under[2],under[1],under[0],color);roof.quad(top[3],top[2],under[2],under[3],color);}
+      if(i===0)roof.quad(...(s>0?[top[0],under[0],under[3],top[3]]:[top[3],under[3],under[0],top[0]]),color);
+      if(i===n-1)roof.quad(...(s>0?[top[2],under[2],under[1],top[1]]:[top[1],under[1],under[2],top[2]]),color);}}
+  for(const s of [1,-1]){const gx=x+s*w/2,a=[gx,y,z+d/2],b=[gx,y,z-d/2],c=[gx,y+h-.25,z];if(s>0)wall.triangle(a,b,c,stone);else wall.triangle(b,a,c,stone);}
+}
 function buildCabins(g,x,z,count,roof=g,wood=g){
   for(let i=0;i<count;i++){
     const px=x+i*30-(count-1)*15,pz=z+((i%2)*24),y=groundHeightAt(px,pz);
-    g.box(px,y,pz,18,10,13,[.29,.28,.25]);roof.cone(px,y+10,pz,14,7,[.21,.19,.17],4);
+    g.box(px,y,pz,18,10,13,[.29,.28,.25]);gableRoof(roof,g,px,y+10,pz,18,13,6.2,[.21,.19,.17],[.29,.28,.25]);g.box(px+5.2,y+10,pz-2.4,1.7,7.4,1.7,[.29,.28,.25]);
     wood.box(px,y+1,pz+6.6,3.2,5,.3,[.08,.09,.08]);
   }
 }
 
 function buildSvanTower(wall,x,z){const y=groundHeightAt(x,z),stone=[.33,.35,.33];wall.box(x,y,z,12,27,12,stone);wall.box(x,y+27,z,13,2,13,stone);}
-function buildChapel(wall,roof,wood,x,z){const y=groundHeightAt(x,z);wall.box(x,y,z,18,10,12,[.37,.38,.36]);roof.cone(x,y+10,z,13,5,[.23,.22,.20],4);wall.box(x,y+9,z-3,5,7,5,[.37,.38,.36]);roof.cone(x,y+16,z-3,4,3,[.23,.22,.20],4);wood.box(x,y+.4,z+6.1,3,4,.3,[.10,.08,.06]);}
+function buildChapel(wall,roof,wood,x,z){const y=groundHeightAt(x,z);wall.box(x,y,z,18,10,12,[.37,.38,.36]);gableRoof(roof,wall,x,y+10,z,18,12,5.6,[.23,.22,.20],[.37,.38,.36]);wall.box(x,y+9,z-3,5,9.5,5,[.37,.38,.36]);roof.cone(x,y+18.5,z-3,4.1,4.6,[.23,.22,.20],4,Math.PI/4);wood.box(x,y+.4,z+6.1,3,4,.3,[.10,.08,.06]);}

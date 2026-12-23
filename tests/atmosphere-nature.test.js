@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {atmosphere,moonDirection,sunDirection} from '../src/atmosphere.js';
 import {createWeather} from '../src/weather.js';
-import {makeFirBranches,makeBareTree,makeGrass,makePebble,prepareTrees,treesNear,tileSprouts,TILE} from '../src/nature.js';
+import {makeFirBranches,makeFirPicture,makeBareTree,makeGrass,makePebble,prepareTrees,treesNear,tileSprouts,TILE} from '../src/nature.js';
 import {treesInSight} from '../src/view.js';
 import {makeFoliage} from '../src/foliage.js';
 import {createGovernor,governQuality,startingLevel,QUALITY,sunMatrix,lampMatrix} from '../src/renderer.js';
 import {createUnease,advanceUnease,findEyes,flockTriangles,mistCards} from '../src/unease.js';
 import {insideLandmark} from '../src/landmarks.js';
-import {distanceToTrail,START} from '../src/world.js';
+import {cragAt,distanceToTrail,LANDMARKS,START} from '../src/world.js';import {makeSabreGeometry} from '../src/sabre.js';
 const weather=(hour,extra={})=>({...createWeather(1),hour,...extra}),bright=c=>c[0]+c[1]+c[2];
 test('light is finite at every hour, dark at night, and never jumps between sun and moon',()=>{
  let last=null;for(let h=0;h<24;h+=.05){const a=atmosphere(weather(h));for(const v of [...a.dir,...a.color,...a.sky,...a.fog,...a.zenith,a.density,a.exposure])assert.ok(Number.isFinite(v)&&(v>=0||a.dir.includes(v)));assert.ok(a.dir[1]>0,'light must come from above');
@@ -38,4 +38,13 @@ test('eyes appear only in torchlight, close when stared at, and are gone before 
 test('the cabin light burns far away and goes out as Filip approaches',()=>{const g=player(),u=createUnease();for(let i=0;i<600;i++)advanceUnease(u,g,.05,{trees:[],cabins});assert.equal(u.window.level,1);g.x=100;for(let i=0;i<20;i++)advanceUnease(u,g,.05,{trees:[],cabins});assert.equal(u.window,null);const day=player();day.weather.hour=12;const v=createUnease();for(let i=0;i<2000;i++)advanceUnease(v,day,.05,{trees,cabins});assert.equal(v.window,null);assert.equal(v.eyes,null);});
 test('crows leave and trees fall still while something stands near, then both return',()=>{const g=player(),u=createUnease(),run=n=>{for(let i=0;i<n;i++)advanceUnease(u,g,.05,{trees:[],cabins:[]});};g.weather.hour=12;run(1500);assert.ok(u.birds>.9&&u.stillness<.1);assert.ok(flockTriangles(g,3,u.birds).length%9===0);g.watcher.figure={x:30,z:0};run(600);assert.ok(u.birds<.05&&u.stillness>.95);assert.equal(flockTriangles(g,3,0).length,0);g.watcher.figure=null;run(1500);assert.ok(u.stillness<.05);});
 test('mist stays around the player, farthest first',()=>{const c=mistCards(500,-200,40,.5,20);assert.equal(c.length,20);c.forEach((m,i)=>{assert.ok(Math.abs(m.x-500)<=65.001&&Math.abs(m.z+200)<=65.001);if(i)assert.ok(m.d<=c[i-1].d);});assert.equal(mistCards(0,0,0,0,20).length,0);});
-test('the baked foliage atlas and relief maps are packaged',()=>{assert.deepEqual([...readFileSync(new URL('../assets/nature/foliage.png',import.meta.url)).subarray(1,4)],[80,78,71]);for(const n of ['ground_nor','rock_nor'])assert.ok(readFileSync(new URL(`../assets/nature/${n}.jpg`,import.meta.url)).length>50000);});
+test('the baked foliage atlas and relief maps are packaged',()=>{assert.equal(readFileSync(new URL('../assets/nature/foliage.webp',import.meta.url)).subarray(8,12).toString(),'WEBP');for(const n of ['ground_nor','rock_nor','meadow_nor'])assert.ok(readFileSync(new URL(`../assets/nature/${n}.jpg`,import.meta.url)).length>50000);});
+test('stones, the distant fir and the sabre are whole shapes',()=>{
+ for(const data of [makePebble().data,makePebble(2,47).data,makeSabreGeometry().data])assert.ok(data.length>900&&data.length%9===0&&data.every(Number.isFinite));
+ assert.ok(makeFirPicture().data.every(Number.isFinite));
+});
+test('trails and landmarks stay clear of the sharp crags',()=>{
+ let sharp=0;for(let x=-1400;x<1400;x+=23)for(let z=-1400;z<1400;z+=23){
+  const crag=Math.abs(cragAt(x,z,150));if(distanceToTrail(x,z)<=38||LANDMARKS.some(l=>Math.hypot(l.x-x,l.z-z)<=80))assert.equal(crag,0);else sharp=Math.max(sharp,crag);}
+ assert.ok(sharp>20);
+});

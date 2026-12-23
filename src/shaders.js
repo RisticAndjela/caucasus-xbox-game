@@ -15,7 +15,11 @@ float fogAmount(vec3 p){
  vec3 ray=p-u_eye;float dist=length(ray),fall=mix(.042,.012,u_dread),dy=ray.y*fall;
  float slab=abs(dy)<.001?1.0:(1.0-exp(-dy))/dy;
  float banks=.55+.9*noise(p.xz*.021+vec2(u_time*.035,-u_time*.02))*noise(p.xz*.0071-vec2(u_time*.011,0.0))*1.7;
- return 1.0-exp(-u_fogDensity*banks*dist*exp(-clamp((u_eye.y-u_fogBase)*fall,-1.0,3.0))*min(slab,6.0));
+ float fog=1.0-exp(-u_fogDensity*banks*dist*exp(-clamp((u_eye.y-u_fogBase)*fall,-1.0,3.0))*min(slab,6.0));
+ // Cloud caught on the mountainsides, torn open by the wind.
+ if(dist>150.0&&p.y>26.0&&p.y<250.0){float band=smoothstep(26.0,75.0,p.y)*(1.0-smoothstep(135.0,250.0,p.y));vec2 q=p.xz*.0052+vec2(p.y*.0045+u_time*.004,-u_time*.002);float torn=noise(q)*.60+noise(q*3.1+p.y*.012)*.28+noise(q*8.3)*.12;
+  fog=1.0-(1.0-fog)*(1.0-.90*band*smoothstep(.40,.70,torn)*smoothstep(150.0,430.0,dist)*clamp(u_fogDensity*300.0,.25,1.0));}
+ return fog;
 }
 vec3 fogTint(vec3 rayDir){return u_fogColor+u_fogGlow*pow(max(dot(rayDir,u_lightDir),0.0),7.0)+vec3(.30,.36,.42)*u_flash*.5;}
 // A hand torch: hot centre, soft rim, faint ring from the reflector.
@@ -49,12 +53,23 @@ vec4 placeVertex(){
 }
 `;
 export const WORLD_VS=VERTEX_CORE+`void main(){vec4 w=placeVertex();v_normal=normalize(v_normal);gl_Position=u_viewproj*w;}`;
+// Distant firs: a card that faces the viewer and shows the nearest of the pictures.
+// v_local carries the tree's heading, to turn the pictured normals into the world.
+export const PICTURE_VS=VERTEX_CORE+`uniform vec3 u_eye;uniform vec3 u_views;void main(){vec4 w=placeVertex();vec2 to=normalize(u_eye.xz-a_place.xz),c=a_turn.xy,own=vec2(to.x*c.x-to.y*c.y,to.x*c.y+to.y*c.x);
+ vec3 p=vec3(to.y*a_position.x,a_position.y,-to.x*a_position.x)*a_place.w;p.xz+=(w.xz-a_place.xz)*.0;v_world=a_place.xyz+p;v_normal=vec3(to.x,0.0,to.y);v_local=vec3(c,0.0);v_color=vec3(a_turn.z);
+ float k=floor(mod(atan(own.x,own.y)/6.283185*u_views.x+.5,u_views.x));v_uv=(vec2(mod(k,u_views.y),floor(k/u_views.y))+vec2(a_uv.x,1.0-a_uv.y))/u_views.yz;gl_Position=u_viewproj*vec4(v_world,1.0);}`;
+// Takes those pictures: color with coverage, then normals with depth of shade.
+export const PORTRAIT_VS=`attribute vec3 a_position;attribute vec3 a_normal;attribute vec3 a_color;attribute vec2 a_uv;uniform vec2 u_side;uniform vec4 u_frame;varying vec3 v_normal;varying vec3 v_color;varying vec2 v_uv;
+void main(){v_normal=a_normal;v_color=a_color;v_uv=a_uv;float x=a_position.x*u_side.y-a_position.z*u_side.x,deep=a_position.x*u_side.x+a_position.z*u_side.y;gl_Position=vec4(x/u_frame.x,(a_position.y-u_frame.y)/(u_frame.z-u_frame.y)*2.0-1.0,-deep,1.0);}`;
+export const PORTRAIT_FS=PRECISION+`varying vec3 v_normal;varying vec3 v_color;varying vec2 v_uv;uniform sampler2D u_foliage;uniform float u_leafy;uniform float u_normals;
+void main(){vec3 c=vec3(.050,.043,.036);float shade=.5;if(u_leafy>.5){vec4 leaf=texture2D(u_foliage,v_uv);if(leaf.a<.42)discard;c=pow(leaf.rgb,vec3(2.2))*v_color;shade=min(1.0,v_color.g*1.15);}
+ gl_FragColor=u_normals>.5?vec4(normalize(v_normal)*.5+.5,shade):vec4(pow(c,vec3(1.0/2.2)),1.0);}`;
 export const SHADOW_VS=VERTEX_CORE+`uniform vec3 u_lampPos;uniform float u_radial;varying float v_depth;void main(){vec4 w=placeVertex();gl_Position=u_viewproj*w;v_depth=u_radial>.5?distance(w.xyz,u_lampPos)/70.0:gl_Position.z*.5+.5;}`;
 export const SHADOW_FS=PRECISION+`varying float v_depth;varying vec2 v_uv;varying mediump vec3 v_local;uniform sampler2D u_foliage;uniform sampler2D u_assetTexture;uniform float u_material;uniform float u_hairCut;
 void main(){if(u_hairCut>.5&&texture2D(u_assetTexture,v_uv).a<.4)discard;if(u_material>8.5&&u_material<9.5&&texture2D(u_foliage,v_uv).a<.35)discard;vec4 e=fract(clamp(v_depth,0.0,.99999)*vec4(1.0,255.0,65025.0,16581375.0));e-=e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0);gl_FragColor=e;}`;
 
 // u_material: 0 vertex color or model texture, 1 terrain, 2 rock, 3 wall, 4 roof,
-// 5 wood, 6 concrete, 7 bark, 9 alpha-cut foliage, 10 glowing.
+// 5 wood, 6 concrete, 7 bark, 9 alpha-cut foliage, 10 glowing, 11 pictured fir, 12 steel.
 export const WORLD_FS=`#ifdef GL_OES_standard_derivatives
 #extension GL_OES_standard_derivatives : enable
 #endif
@@ -62,7 +77,7 @@ export const WORLD_FS=`#ifdef GL_OES_standard_derivatives
 `+COMMON+`
 uniform sampler2D u_assetTexture;uniform float u_assetMode;uniform sampler2D u_assetNormal;uniform float u_assetNormalOn;
 uniform float u_opacity;uniform float u_smoke;uniform float u_wetSkin;uniform float u_groundMist;uniform float u_vision;
-uniform sampler2D u_surface;uniform sampler2D u_surfaceNormal;uniform float u_surfaceReady;uniform float u_normalReady;uniform sampler2D u_rock;uniform sampler2D u_rockNormal;uniform sampler2D u_grass;uniform sampler2D u_groundNormal;uniform sampler2D u_foliage;
+uniform sampler2D u_surface;uniform sampler2D u_surfaceNormal;uniform float u_surfaceReady;uniform float u_normalReady;uniform sampler2D u_rock;uniform sampler2D u_rockNormal;uniform sampler2D u_grass;uniform sampler2D u_groundNormal;uniform sampler2D u_foliage;uniform sampler2D u_meadow;uniform sampler2D u_meadowNormal;
 uniform sampler2D u_hiker;uniform sampler2D u_creature;uniform float u_actorMode;uniform float u_silhouette;uniform vec3 u_uvA;uniform vec3 u_uvB;uniform float u_material;uniform float u_textureReady;uniform float u_grassReady;uniform float u_snow;uniform float u_wet;
 uniform vec3 u_skyLight;uniform vec3 u_groundLight;uniform vec3 u_tint;uniform float u_hairCut;uniform float u_outfit;
 uniform sampler2D u_sunShadow;uniform mat4 u_sunMatrix;uniform float u_sunShadowOn;uniform float u_sunTexel;
@@ -72,7 +87,8 @@ uniform sampler2D u_sunShadow;uniform mat4 u_sunMatrix;uniform float u_sunShadow
 vec3 blendWeights(vec3 n){vec3 w=pow(abs(n),vec3(5.0));return w/max(w.x+w.y+w.z,.001);}
 vec3 triplanar(sampler2D map,vec3 p,vec3 w){return texture2D(map,p.zy).rgb*w.x+texture2D(map,p.xz).rgb*w.y+texture2D(map,p.xy).rgb*w.z;}
 vec3 triplanarNormal(sampler2D map,vec3 p,vec3 w,vec3 n,float k){vec3 a=texture2D(map,p.zy).rgb*2.0-1.0,b=texture2D(map,p.xz).rgb*2.0-1.0,c=texture2D(map,p.xy).rgb*2.0-1.0;return normalize(n+k*(w.x*vec3(0.0,-a.y,a.x)+w.y*vec3(b.x,0.0,-b.y)+w.z*vec3(c.x,-c.y,0.0)));}
-vec3 stoneColor(vec3 c){float g=dot(c,vec3(.30,.55,.15));return mix(vec3(g),c,.22)*vec3(.92,1.0,1.03);}
+vec3 stoneColor(vec3 c){float g=dot(c,vec3(.30,.55,.15));return mix(vec3(g),c,.45)*vec3(.95,1.0,1.02);}
+vec3 rockColor(vec3 c){return mix(vec3(dot(c,vec3(.30,.55,.15))),c,.75)*vec3(1.95,1.88,1.80);}
 float sunLit(vec3 p,vec3 n){
  if(u_sunShadowOn<.5)return 1.0;vec3 s=(u_sunMatrix*vec4(p+n*.09,1.0)).xyz*.5+.5;vec2 edge=abs(s.xy-.5)*2.0;float outside=smoothstep(.82,1.0,max(edge.x,edge.y));if(outside>=1.0||s.z>1.0)return 1.0;
  float turn=hash(gl_FragCoord.xy)*6.2832,lit=0.0;
@@ -90,7 +106,7 @@ void main(){
  // 1 is Filip: worn cloth that takes the rain. 2 mutes the clothes of everyone
  // else to weathered wool, told from skin and hair by color. 3 is fur.
  if(u_outfit>.5){vec3 worn=texture2D(u_assetTexture,v_uv).rgb;float l=dot(color,vec3(.3,.55,.15)),skin=smoothstep(.08,.15,worn.r-worn.b);
-  if(u_outfit<1.5){color*=mix(1.7-.6*u_wet,.85,skin);rough=mix(.62-.2*u_wet,.55,skin);shine=.3+.8*u_wet;}
+  if(u_outfit<1.5){float hair=skin*(1.0-smoothstep(.05,.13,l))*step(1.5,v_local.y);color*=mix(1.7-.6*u_wet,.85,skin);color=mix(color,vec3(l)*vec3(.80,.62,.48),hair*.8);rough=mix(.62-.2*u_wet,.55,skin);shine=.3+.8*u_wet;}
   else if(u_outfit>2.5)color=mix(vec3(l),color,.55)*.42;
   else color=mix(mix(vec3(l),color,.30)*.34*(.75+.5*noise(v_local.xy*27.0)),color*.68,skin);}
  if(u_actorMode>.5){vec2 uv=u_uvA.xy+vec2(clamp(v_local.x+.5,0.0,1.0),1.0-clamp(v_local.y,0.0,1.0))*u_uvB.xy;vec4 texel=u_actorMode<1.5?texture2D(u_hiker,uv):texture2D(u_creature,uv);color=mix(color,toLinear(texel.rgb),texel.a*.72);}
@@ -100,33 +116,38 @@ void main(){
  if(u_material>.5&&u_material<1.5){
   // Terrain: v_color holds the trail, the undergrowth and a slow tint.
   vec3 w=blendWeights(n);vec2 p=v_world.xz;float far=smoothstep(20.0,140.0,dist);
-  vec3 earth=toLinear(mix(texture2D(u_grass,p*.19).rgb,texture2D(u_grass,vec2(p.y,-p.x)*.043).rgb,.35+.4*far));
   // Bare rock takes most of the work here, so level ground skips it.
-  float cliff=smoothstep(.90,.76,n.y+(fine-.5)*.10),trail=smoothstep(.45,.95,v_color.r+(fine-.5)*.55);vec3 rock=vec3(0.0);
-  if(cliff>0.0){rock=stoneColor(toLinear(mix(triplanar(u_rock,v_world*.11,w),triplanar(u_rock,v_world*.019,w),.3+.45*far)));
-  float relief=dot(triplanar(u_rock,v_world*.0061,w),vec3(.33))+dot(triplanar(u_rock,v_world*vec3(.021,.010,.021),w),vec3(.33));rock*=clamp(pow(relief*1.35,3.2),.18,2.2);}
+  float cliff=smoothstep(.90,.76,n.y+(fine-.5)*.10),trail=smoothstep(.45,.95,v_color.r+(fine-.5)*.55);vec3 rock=vec3(0.0),earth=vec3(0.0),sod=vec3(0.0),bump=vec3(.5,.5,1.0),grit=bump;
+  // Most ground is either path or meadow, and looks up only its own pictures.
+  if(trail>0.0){earth=toLinear(mix(texture2D(u_grass,p*.19).rgb,texture2D(u_grass,vec2(p.y,-p.x)*.043).rgb,.35+.4*far));grit=texture2D(u_groundNormal,p*.19).xyz;}
+  if(cliff>0.0){rock=rockColor(toLinear(mix(triplanar(u_rock,v_world*.11,w),triplanar(u_rock,v_world*.019,w),.3+.45*far)));
+  float relief=dot(triplanar(u_rock,v_world*.0061,w),vec3(.33))+dot(triplanar(u_rock,v_world*vec3(.021,.010,.021),w),vec3(.33));rock*=clamp(pow(relief*1.9,2.2),.22,2.2);}
   float moss=v_color.g*(1.0-trail)*(.45+.75*broad)*(.6+.6*fine);
-  vec3 litter=mix(vec3(dot(earth,vec3(.33))),earth,.55)*mix(vec3(.62,.58,.50),vec3(.34,.42,.24),clamp(moss*1.3,0.0,1.0))*(.7+.6*broad);
-  vec3 path=mix(earth,vec3(dot(earth,vec3(.33))),.55)*vec3(.94,.98,1.02);
+  // Two turned copies at different sizes, so the pattern never shows.
+  vec2 turned=vec2(p.x*.83-p.y*.56,p.x*.56+p.y*.83);if(trail<1.0){sod=toLinear(mix(texture2D(u_meadow,p*.21).rgb,texture2D(u_meadow,turned*.057).rgb,.38+.32*far));bump=texture2D(u_meadowNormal,p*.21).xyz;}float grey=dot(sod,vec3(.33));
+  vec3 litter=mix(vec3(grey),sod,.72)*mix(vec3(1.75,1.50,1.12),vec3(1.35,1.42,1.12),clamp(moss*1.5,0.0,1.0))*(.75+.6*broad);
+  // The path's edge follows the stones and roots rather than a smooth line.
+  trail=smoothstep(.30,.70,trail+(dot(earth,vec3(.33))*5.0-grey*9.0)*.55*(1.0-abs(trail*2.0-1.0)));
+  vec3 path=mix(earth,vec3(dot(earth,vec3(.33))),.62)*vec3(.80,.84,.87);
   color=mix(mix(litter,path,trail),rock*(.42+.35*broad),cliff)*(.8+.4*v_color.b);
-  vec3 bumpy=normalize(n+vec3(1.0,0.0,-1.0)*(texture2D(u_groundNormal,p*.19).xyz*2.0-1.0).xzy*vec3(.85,0.0,.85)*(1.0-far*.7));
+  bump=mix(bump,grit,trail)*2.0-1.0;vec3 bumpy=normalize(n+vec3(1.0,0.0,-1.0)*bump.xzy*mix(1.15,.60,trail)*(1.0-.8*smoothstep(5.0,50.0,dist)));
   if(cliff<=0.0)n=bumpy;else n=normalize(mix(bumpy,normalize(triplanarNormal(u_rockNormal,v_world*.11,w,n,.8)+triplanarNormal(u_rockNormal,v_world*.017,w,n,1.5)+triplanarNormal(u_rockNormal,v_world*.0043,w,n,1.3)*.8),cliff));
-  float wetness=clamp(u_wet+trail*.25,0.0,1.0);color*=1.0-.42*wetness;rough=mix(.88,.42,wetness*(.55+.45*fine));shine=.25+.9*wetness;
+  float wetness=clamp(u_wet+trail*.25,0.0,1.0);color*=1.0-.42*wetness;rough=mix(.90,.52,wetness*(.55+.45*fine));shine=(.20+.55*wetness)*(1.0-.6*far);
   // Standing water settles in the hollows of the trail.
   float pool=trail<=0.0?0.0:trail*(1.0-cliff)*smoothstep(.60,.70,noise(p*.16+7.0)*.65+noise(p*.55)*.35+u_wet*.10-.04);
   if(pool>0.0){n=normalize(mix(n,normalize(v_normal)+vec3(noise(p*3.0+u_time*.6)-.5,0.0,noise(p*3.0-u_time*.5)-.5)*(.02+.10*u_wet),pool));color*=1.0-.80*pool;rough=mix(rough,.12,pool);shine=mix(shine,1.7,pool);}
   float white=max(smoothstep(135.0,240.0,v_world.y+(broad-.5)*90.0)*smoothstep(.62,.80,n.y)*smoothstep(.35,.6,fine*.5+broad*.5+.12),u_snow*smoothstep(.45,.85,n.y)*(.35+.65*fine)*1.1);color=mix(color,vec3(.36,.40,.45),clamp(white,0.0,.90));rough=mix(rough,.8,white);
  }else if(u_material>1.5&&u_material<2.5){
-  vec3 w=blendWeights(normalize(v_normal));vec3 rock=stoneColor(toLinear(triplanar(u_rock,v_world*.24,w)));
-  color=u_assetMode>.5?mix(stoneColor(color)*1.05,rock,.35):mix(color,rock*v_color.g*1.35,u_textureReady*.95);
+  vec3 w=blendWeights(normalize(v_normal));vec3 rock=rockColor(toLinear(triplanar(u_rock,v_world*.24,w)));
+  color=u_assetMode>.5?mix(stoneColor(color)*.80,rock,.50):mix(color,rock*v_color.g*1.35,u_textureReady*.95);
   if(u_assetNormalOn<.5)n=triplanarNormal(u_rockNormal,v_world*.24,w,n,.8);
   float lichen=smoothstep(.62,.78,noise(v_world.xz*2.3+v_world.y*1.9)*.6+noise(v_world.zy*7.0)*.4);color=mix(color,vec3(.19,.215,.19),lichen*.45);
   float moss=smoothstep(.35,.85,n.y)*smoothstep(.42,.70,noise(v_world.xz*.9+v_world.y)*.7+fine*.3);color=mix(color,vec3(.030,.043,.016)*(.6+.9*noise(v_world.xz*9.0)),moss*.85);
-  float wetness=clamp(.35+u_wet,0.0,1.0)*(1.0-moss*.7);color*=1.0-.38*wetness;rough=mix(.8,.36,wetness);shine=.4+1.1*wetness;
+  float wetness=clamp(.35+u_wet,0.0,1.0)*(1.0-moss*.7);color*=1.55-.35*wetness;rough=mix(.88,.60,wetness);shine=.18+.26*wetness;
   color=mix(color,vec3(.50,.55,.60),u_snow*smoothstep(.45,.85,n.y)*.8);
  }else if(u_material>2.5&&u_material<7.5){
   vec3 w=blendWeights(n);float scale=u_material<3.5?.16:u_material<4.5?.14:u_material<5.5?.22:u_material<6.5?.25:.42;vec3 p=v_world*scale;
-  if(u_surfaceReady>.5){vec3 s=toLinear(triplanar(u_surface,p,w));color=u_material<4.5||u_material>5.5&&u_material<6.5?stoneColor(s):mix(vec3(dot(s,vec3(.33))),s,.45);if(u_material<3.5)color*=1.25;if(u_material>6.5)color*=.55;}
+  if(u_surfaceReady>.5){vec3 s=toLinear(triplanar(u_surface,p,w));color=u_material<4.5||u_material>5.5&&u_material<6.5?stoneColor(s):mix(vec3(dot(s,vec3(.33))),s,.45);if(u_material<3.5){color=mix(color,stoneColor(toLinear(triplanar(u_surface,p.yzx*.37+.31,w.yzx))),.45)*1.35;float damp=smoothstep(.42,.72,noise(v_world.xz*.21+v_world.y*.13)*.65+fine*.35);color=mix(color,vec3(.052,.062,.036),damp*.42);}if(u_material>6.5)color*=.55;}
   if(u_normalReady>.5)n=triplanarNormal(u_surfaceNormal,p,w,n,1.0);
   // Damp climbing from the ground, dark streaks running down.
   float streak=noise(vec2((v_world.x+v_world.z)*1.6,v_world.y*.11));if(u_material<6.5)color*=.55+.6*smoothstep(.15,.75,streak)*(.75+.35*noise(v_world.xy*.4+v_world.z*.4));
@@ -134,10 +155,12 @@ void main(){
   if(u_material>6.5){float green=smoothstep(.55,.8,noise(v_world.xy*1.3+v_world.z)+.25*n.x);color=mix(color,vec3(.028,.036,.016),green*.6);}
   color=mix(color,vec3(.50,.55,.60),u_snow*smoothstep(.5,.85,n.y)*.85);
  }else if(u_material>8.5&&u_material<9.5){
-  vec4 leaf=texture2D(u_foliage,v_uv);if(leaf.a*(1.0+min(dist,v_uv.y>.5?55.0:400.0)*.012)<.42)discard;
-  color=toLinear(leaf.rgb)*v_color*mix(1.0,.72,step(.5,v_uv.y));occlusion=min(1.0,v_color.g*1.15);through=.55;rough=.6;shine=.35+.5*u_wet;
+  vec4 leaf=texture2D(u_foliage,v_uv,-.7);if(leaf.a*(1.0+min(dist,60.0)*(v_uv.y>.5?.012:.006))<.42)discard;
+  color=toLinear(leaf.rgb)*v_color;if(v_uv.y>.5)color*=v_uv.x<.5?vec3(1.05,1.02,.80):vec3(.62,.58,.55);occlusion=min(1.0,v_color.g*1.15);through=.55;rough=.6;shine=.35+.5*u_wet;
   color=mix(color,vec3(.42,.47,.52),u_snow*smoothstep(.3,.9,n.y)*.42);
  }
+ if(u_material>10.5&&u_material<11.5){vec4 leaf=texture2D(u_assetTexture,v_uv,-.6),lie=texture2D(u_assetNormal,v_uv);if(leaf.a*(1.0+min(dist,500.0)*.0022)<.45)discard;vec3 q=lie.xyz*2.0-1.0;
+  n=normalize(vec3(q.x*v_local.x+q.z*v_local.y,q.y,-q.x*v_local.y+q.z*v_local.x));color=toLinear(leaf.rgb)*v_color;occlusion=lie.a;through=.45;rough=.7;shine=.3+.4*u_wet;color=mix(color,vec3(.42,.47,.52),u_snow*smoothstep(.2,.8,n.y)*.5);}
  // The creature's skin is black and running wet.
  if(u_wetSkin>.5){float slick=smoothstep(.35,.75,noise(vec2(v_uv.x*46.0,v_uv.y*17.0))*.6+noise(v_uv*130.0)*.4);color=color*.6+vec3(.0006);rough=mix(.58,.34,slick);shine=.10+.38*slick;}
  // Lights: sun or moon with its shadow, the sky, bounce, lightning, the torch.
@@ -151,7 +174,11 @@ void main(){
  if(u_lampOn>.01){vec3 l=v_world-u_lampPos;float d=length(l),cone=lampCone(l);if(d<70.0&&cone>.001){vec3 toLamp=-l/max(d,.01);float facing=max(dot(n,toLamp),0.0);facing=mix(facing,.35+.65*facing,through);
   float seen=0.0;for(int i=0;i<4;i++){float a=hash(gl_FragCoord.xy+float(i))*6.2832;seen+=lampLit(v_world+normalize(v_normal)*.05+vec3(cos(a),sin(a*1.7),sin(a))*.018*(1.0+d*.12),.0014);}
   float power=cone*u_lampOn*seen*.25/(1.0+.05*d+.0034*d*d);result+=vec3(1.0,.96,.88)*power*(color*facing*2.7+facing*specular(n,toEye,toLamp,max(rough,.25))*shine*.30);}}
- if(u_material>9.5)result=color;
+ if(u_material>11.5){
+  // Steel shows its surroundings: pale mist at the horizon, dark ground below. Leather does not.
+  float metal=smoothstep(.45,.55,v_color.r),worn=noise(vec2(v_local.x*90.0,v_local.y*14.0))*.6+noise(vec2(v_local.x*31.0+v_local.y*70.0,v_local.y*5.0))*.4;vec3 to=reflect(rayDir,n),around=mix(u_groundLight*.8+.0006,mix(u_fogColor*1.5,u_skyLight*1.3,smoothstep(.1,.8,to.y)),smoothstep(-.25,.20,to.y+(worn-.5)*.25));
+  result=mix(result*1.2,v_color*around*(.45+.75*worn)+v_color*u_lightColor*specular(n,toEye,u_lightDir,.22+.25*worn)*max(ndl,0.0)*.5+result*.25*(1.2-worn),metal);}
+ if(u_material>9.5&&u_material<10.5)result=color;
  float fog=fogAmount(v_world);result=mix(result,fogTint(rayDir),fog);result=mix(result,fogTint(rayDir)*.05,u_silhouette*(1.0-fog*.75));
  result+=lampMist(rayDir,dist);
  float smokeEdge=pow(clamp(abs(dot(normalize(v_normal),toEye)),0.0,1.0),1.8),smokeNoise=noise(v_world.xz*2.6+v_world.y*.45+u_time*.7)*.65+noise(v_world.zy*3.5-u_time*.4)*.35;
@@ -196,7 +223,7 @@ uniform vec3 u_right;uniform vec3 u_up;uniform vec3 u_forward;uniform vec2 u_len
 float fbm(vec2 p){float s=0.0,a=.5;for(int i=0;i<5;i++){s+=a*noise(p);p=mat2(1.62,1.18,-1.18,1.62)*p;a*=.5;}return s;}
 void main(){
  vec3 d=normalize(u_forward+u_right*v_ndc.x*u_lens.x+u_up*v_ndc.y*u_lens.y);float h=max(d.y,0.0);if(d.y<-.05){gl_FragColor=vec4(0.0,0.0,0.0,1.0);return;}
- vec2 q=d.xz/(h+.16)*.95+vec2(u_time*.0065,u_time*.0025);vec2 warp=vec2(fbm(q*.8+3.0),fbm(q*.8-5.0));float c=fbm(q+warp*1.5),detail=fbm(q*2.7+warp*2.0-u_time*.006);
+ vec2 q=d.xz/(h+.27)*1.25+vec2(u_time*.0065,u_time*.0025);vec2 warp=vec2(fbm(q*.8+3.0),fbm(q*.8-5.0));float c=fbm(q+warp*1.5),detail=fbm(q*2.7+warp*2.0-u_time*.006);
  float cover=smoothstep(.62-u_cloud*.38,.86-u_cloud*.22,c*.86+detail*.24),thick=smoothstep(.40,.80,c*.7+detail*.35);
  gl_FragColor=vec4(vec2(cover,thick)+(hash(gl_FragCoord.xy)-.5)/255.0,0.0,1.0);
 }`;
