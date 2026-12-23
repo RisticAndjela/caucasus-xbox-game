@@ -1,5 +1,6 @@
 import {clampWorld} from './world.js';
 import {ENEMY_CHASE_SPEED} from './movement.js';
+import {beginSearch,advanceSearch} from './hiding.js';
 const DETOUR_PATIENCE=6;
 const ATTACKS=['swipe','lunge','grab'];
 export function createEnemy(spawn){return {id:spawn.id,health:100,groundFog:0,pursuitTime:0,preyCooldown:0,x:spawn.x,z:spawn.z,spawnX:spawn.x,spawnZ:spawn.z,heading:0,state:'roam',phase:0,stunRemaining:0,timer:0,attackIndex:0,attackType:'',lungeHit:false,noiseId:null,seenByPlayer:false,vanishCooldown:0,lastX:spawn.x,lastZ:spawn.z,lostSight:0,chaseTime:0,leapCooldown:0,leapHeight:0};}
@@ -13,6 +14,13 @@ export function updateEnemy(m,player,env,dt){
  const events=[];m.phase+=dt;m.preyCooldown=Math.max(0,(m.preyCooldown||0)-dt);m.vanishCooldown=Math.max(0,(m.vanishCooldown||0)-dt);m.leapCooldown=Math.max(0,(m.leapCooldown||0)-dt);const d=distance(m,player);
  if(m.state==='dead'){m.deathRemaining=Math.max(0,(m.deathRemaining||0)-dt);return events;}
  if(m.state==='emerging'){if(player.inBunker){m.state='retreat';m.timer=12;m.targetX=m.x+30;m.targetZ=m.z+30;return events;}m.timer-=dt;if(m.timer<=0){m.state=m.emergeAs||'watch';m.timer=.8;m.emergeAs=null;events.push({type:'emerged'});}return events;}
+ m.searchCooldown=Math.max(0,(m.searchCooldown||0)-dt);
+ if(m.state==='search')return advanceSearch(m,player,dt,(x,z,speed)=>travel(m,x,z,speed,dt,env));
+ if(player.hiding?.spot&&!player.inBunker){
+  // It saw the door close, and it opens the door.
+  if(m.sawEnter&&['chase','windup','lunge','leap_prepare','recovery','watch'].includes(m.state)){m.state='chase';m.leapHeight=0;if(d<2.9){m.sawEnter=false;m.state='recovery';m.timer=1.2;events.push({type:'dragged_out'});}else travel(m,player.x,player.z,ENEMY_CHASE_SPEED*.7,dt,env);return events;}
+  if(['chase','windup','leap_prepare','recovery','watch'].includes(m.state)||(['roam','investigate'].includes(m.state)&&d<55&&!m.searchCooldown)){beginSearch(m,player);return events;}
+ }
  if(m.state==='retreat'){m.timer-=dt;travel(m,m.targetX,m.targetZ,5,dt,env);if(m.timer<=0){m.state='roam';m.pursuitTime=0;m.preyCooldown=Math.max(m.preyCooldown,8);}return events;}
  if(['chase','windup','lunge','leap_prepare','leap_air','recovery'].includes(m.state)){m.pursuitTime=(m.pursuitTime||0)+dt;if(m.pursuitTime>=45){m.state='retreat';m.timer=25;const dx=m.x-player.x||1,dz=m.z-player.z||1,n=Math.hypot(dx,dz);m.targetX=clampWorld(m.x+dx/n*100);m.targetZ=clampWorld(m.z+dz/n*100);m.leapHeight=0;events.push({type:'gave_up'});return events;}}
  if(m.state==='prey_hunt'||m.state==='prey_feed'){const prey=env.getPrey?.(m.preyId);if(!prey){m.state='roam';m.preyId=null;m.preyCooldown=30;return events;}m.timer-=dt;if(m.state==='prey_hunt'){if(distance(m,prey)<2.6){m.state='prey_feed';m.timer=6;events.push({type:'prey_attacked',id:prey.id});}else if(m.timer<=0){m.state='roam';m.preyId=null;m.preyCooldown=30;}else travel(m,prey.x,prey.z,ENEMY_CHASE_SPEED,dt,env);}else if(m.timer<=0){events.push({type:'prey_eaten',id:prey.id});m.preyId=null;m.preyCooldown=90;m.state='retreat';m.timer=14;const dx=m.x-player.x||1,dz=m.z-player.z||1,n=Math.hypot(dx,dz);m.targetX=clampWorld(m.x+dx/n*70);m.targetZ=clampWorld(m.z+dz/n*70);}return events;}

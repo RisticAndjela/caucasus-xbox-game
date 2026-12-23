@@ -31,6 +31,8 @@ export function createAudio(){
  function unseen(type,pan,volume){
   if(type==='bare_step'){placed(58,.16,.034*volume,pan,34,260);placed(0,.14,.016*volume,pan,0,520,true);}
   if(type==='breath_near'){placed(0,1.1,.030*volume,pan,0,700,true);setTimeout(()=>placed(0,1.5,.022*volume,pan,0,430,true),1300);}
+  if(type==='heart'){placed(52,.15,.050*volume,0,38,160);setTimeout(()=>placed(47,.17,.036*volume,0,34,150),210);}
+  if(type==='door_soft'){placed(0,.22,.030*volume,pan,0,600,true);placed(150,.30,.012*volume,pan,96,500);}
   if(type==='chew')for(const at of [0,210,430])setTimeout(()=>{placed(0,.11,.030*volume,pan,0,900,true);placed(120,.07,.014*volume,pan,70,500);},at+Math.random()*60);
   if(type==='clap'){placed(0,.05,.11*volume,pan,0,2600,true);placed(0,.16,.022*volume,-pan*.6,0,900,true);}
   if(type==='hum'){let at=0;for(const [hz,long] of SONG){setTimeout(()=>placed(hz*(1+(Math.random()-.5)*.012),long*1.15,.020*volume,pan,hz*.995,900),at*1000);at+=long;}}

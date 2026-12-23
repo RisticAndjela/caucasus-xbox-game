@@ -16,6 +16,10 @@ Conversations are in `src/talk.js` (questions, hints, journal notes), decisions 
 
 Clues that need no conversation, and the low doors that join the shelters, are in `src/winter.js` (props in `src/winter-geometry.js`). They tell of a hungry winter in the village and a man from the plane called Filip. Say it only by what was left behind and tidied up; never show the act, never say outright that he is this Filip. What happens inside the black fog is in `src/blackness.js`: whatever is in there is heard and never drawn, and no visit repeats before all the others have come.
 
+## Hiding
+
+Wardrobes, breath and the search are in `src/hiding.js`; the creature's `search` state runs from `src/enemy.js`. The model is Outlast: Filip cannot win a fight. `SABRE_KILLS` in `src/combat.js` decides whether the sabre kills (false: it only puts a creature down for a while).
+
 ## Rules that are easy to break
 
 - A new building or wall-sized object must also go in `LANDMARK_SOLIDS` (`src/landmarks.js`) with a height. Movement, creature routes, sight lines, camera and spawn checks use it.
