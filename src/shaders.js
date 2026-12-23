@@ -50,8 +50,8 @@ vec4 placeVertex(){
 `;
 export const WORLD_VS=VERTEX_CORE+`void main(){vec4 w=placeVertex();v_normal=normalize(v_normal);gl_Position=u_viewproj*w;}`;
 export const SHADOW_VS=VERTEX_CORE+`uniform vec3 u_lampPos;uniform float u_radial;varying float v_depth;void main(){vec4 w=placeVertex();gl_Position=u_viewproj*w;v_depth=u_radial>.5?distance(w.xyz,u_lampPos)/70.0:gl_Position.z*.5+.5;}`;
-export const SHADOW_FS=PRECISION+`varying float v_depth;varying vec2 v_uv;varying mediump vec3 v_local;uniform sampler2D u_foliage;uniform float u_material;uniform float u_cutArm;
-void main(){if(u_cutArm>.5&&v_local.x>.165&&v_local.y>.70&&v_local.y<1.36)discard;if(u_material>8.5&&u_material<9.5&&texture2D(u_foliage,v_uv).a<.35)discard;vec4 e=fract(clamp(v_depth,0.0,.99999)*vec4(1.0,255.0,65025.0,16581375.0));e-=e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0);gl_FragColor=e;}`;
+export const SHADOW_FS=PRECISION+`varying float v_depth;varying vec2 v_uv;varying mediump vec3 v_local;uniform sampler2D u_foliage;uniform sampler2D u_assetTexture;uniform float u_material;uniform float u_hairCut;
+void main(){if(u_hairCut>.5&&texture2D(u_assetTexture,v_uv).a<.4)discard;if(u_material>8.5&&u_material<9.5&&texture2D(u_foliage,v_uv).a<.35)discard;vec4 e=fract(clamp(v_depth,0.0,.99999)*vec4(1.0,255.0,65025.0,16581375.0));e-=e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0);gl_FragColor=e;}`;
 
 // u_material: 0 vertex color or model texture, 1 terrain, 2 rock, 3 wall, 4 roof,
 // 5 wood, 6 concrete, 7 bark, 9 alpha-cut foliage, 10 glowing.
@@ -61,10 +61,10 @@ export const WORLD_FS=`#ifdef GL_OES_standard_derivatives
 `+PRECISION+`varying vec3 v_color;varying vec3 v_normal;varying vec3 v_world;varying mediump vec3 v_local;varying vec2 v_uv;
 `+COMMON+`
 uniform sampler2D u_assetTexture;uniform float u_assetMode;uniform sampler2D u_assetNormal;uniform float u_assetNormalOn;
-uniform float u_opacity;uniform float u_smoke;uniform float u_monsterTint;uniform float u_groundMist;uniform float u_vision;
+uniform float u_opacity;uniform float u_smoke;uniform float u_wetSkin;uniform float u_groundMist;uniform float u_vision;
 uniform sampler2D u_surface;uniform sampler2D u_surfaceNormal;uniform float u_surfaceReady;uniform float u_normalReady;uniform sampler2D u_rock;uniform sampler2D u_rockNormal;uniform sampler2D u_grass;uniform sampler2D u_groundNormal;uniform sampler2D u_foliage;
 uniform sampler2D u_hiker;uniform sampler2D u_creature;uniform float u_actorMode;uniform float u_silhouette;uniform vec3 u_uvA;uniform vec3 u_uvB;uniform float u_material;uniform float u_textureReady;uniform float u_grassReady;uniform float u_snow;uniform float u_wet;
-uniform vec3 u_skyLight;uniform vec3 u_groundLight;uniform vec3 u_tint;uniform float u_cutArm;uniform float u_outfit;
+uniform vec3 u_skyLight;uniform vec3 u_groundLight;uniform vec3 u_tint;uniform float u_hairCut;uniform float u_outfit;
 uniform sampler2D u_sunShadow;uniform mat4 u_sunMatrix;uniform float u_sunShadowOn;uniform float u_sunTexel;
 vec3 blendWeights(vec3 n){vec3 w=pow(abs(n),vec3(5.0));return w/max(w.x+w.y+w.z,.001);}
 vec3 triplanar(sampler2D map,vec3 p,vec3 w){return texture2D(map,p.zy).rgb*w.x+texture2D(map,p.xz).rgb*w.y+texture2D(map,p.xy).rgb*w.z;}
@@ -79,15 +79,15 @@ float sunLit(vec3 p,vec3 n){
 float specular(vec3 n,vec3 v,vec3 l,float rough){vec3 h=normalize(v+l);float a=rough*rough,d=max(dot(n,h),0.0);float k=d*d*(a*a-1.0)+1.0;return a*a/(3.1416*k*k)*.25/max(.15,dot(l,h));}
 void main(){
  vec3 n=normalize(v_normal),ray=v_world-u_eye;float dist=length(ray);vec3 rayDir=ray/max(dist,.001),toEye=-rayDir;
- if(u_cutArm>.5&&v_local.x>.165&&v_local.y>.70&&v_local.y<1.36)discard;
+ if(u_hairCut>.5&&texture2D(u_assetTexture,v_uv).a*(1.0+dist*.02)<.4)discard;
  if(u_material<8.5||u_material>9.5)if(u_assetMode>.5&&dot(n,toEye)<-.25)n=-n;
  vec3 color=toLinear(v_color)*u_tint;float rough=.85,shine=.25,occlusion=1.0,through=0.0;
  float broad=noise(v_world.xz*.043),fine=noise(v_world.xz*.29);
  if(u_assetMode>.5)color=toLinear(texture2D(u_assetTexture,v_uv).rgb)*u_tint;
- // Clothes, told from skin and hair by color: 1 is Filip's worn black, 2 mutes
- // everyone else's to weathered wool.
+ // 1 is Filip: worn cloth that takes the rain. 2 mutes the clothes of everyone
+ // else to weathered wool, told from skin and hair by color.
  if(u_outfit>.5){vec3 worn=texture2D(u_assetTexture,v_uv).rgb;float l=dot(color,vec3(.3,.55,.15)),skin=smoothstep(.08,.15,worn.r-worn.b);
-  if(u_outfit<1.5){color=mix(vec3(l)*vec3(.075,.082,.088)+vec3(.004,.0045,.005),color*.75,skin);rough=.55;shine=.35+.9*u_wet;}
+  if(u_outfit<1.5){color*=mix(1.0-.35*u_wet,.8,skin);rough=mix(.62-.2*u_wet,.55,skin);shine=.3+.8*u_wet;}
   else color=mix(mix(vec3(l),color,.30)*.34*(.75+.5*noise(v_local.xy*27.0)),color*.68,skin);}
  if(u_actorMode>.5){vec2 uv=u_uvA.xy+vec2(clamp(v_local.x+.5,0.0,1.0),1.0-clamp(v_local.y,0.0,1.0))*u_uvB.xy;vec4 texel=u_actorMode<1.5?texture2D(u_hiker,uv):texture2D(u_creature,uv);color=mix(color,toLinear(texel.rgb),texel.a*.72);}
 #ifdef GL_OES_standard_derivatives
@@ -133,7 +133,8 @@ void main(){
   color=toLinear(leaf.rgb)*v_color*mix(1.0,.72,step(.5,v_uv.y));occlusion=min(1.0,v_color.g*1.15);through=.55;rough=.6;shine=.35+.5*u_wet;
   color=mix(color,vec3(.42,.47,.52),u_snow*smoothstep(.3,.9,n.y)*.42);
  }
- if(u_monsterTint>.5){color=color*vec3(.020,.023,.026)+vec3(.0008);rough=.36;shine=.32;}
+ // The creature's skin is black and running wet.
+ if(u_wetSkin>.5){float slick=smoothstep(.35,.75,noise(vec2(v_uv.x*46.0,v_uv.y*17.0))*.6+noise(v_uv*130.0)*.4);color=color*.6+vec3(.0006);rough=mix(.58,.34,slick);shine=.10+.38*slick;}
  // Lights: sun or moon with its shadow, the sky, bounce, lightning, the torch.
  float ndl=dot(n,u_lightDir),lit=sunLit(v_world,normalize(v_normal));
  float direct=mix(max(ndl,0.0),max(ndl*.6+.4,0.0),through)+through*.6*pow(max(dot(rayDir,u_lightDir),0.0),5.0);

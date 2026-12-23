@@ -35,9 +35,15 @@ The protagonist and fallback creature use previously generated textures and proc
 
 The runtime bundles derived positions, normals, UVs and base-color textures; it loads them locally and interpolates animation frames. Source models were decoded from glTF where needed and poses were baked in Blender. `tools/bake-actor-frames.py` documents the conversion; it requires Blender and the source models. Faces and outfits are generic and shared between characters. These models do not represent specific people. No new paid assets or services are required to play.
 
-## Creature model and sound effects
+## Filip and the creature (CC0)
 
-- [Scary Monster Creature](https://mint.gg/free-3d-models/scary-monster-creature), Mint, CC0 1.0: a static textured GLB. The game uses a darkened derivative with a simple procedurally baked stride; it is not a fully rigged animation.
+- `assets/actors/filip`: body, face, skin, hair, teeth, eyebrows and clothes from [MakeHuman](https://github.com/makehumancommunity/makehuman) and [MPFB](https://github.com/makehumancommunity/mpfb2) assets and the MakeHuman packs [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), hair01 (culturalibre_hair_02), eyebrows01 (mindfront_eyebrows_07) and suits02 (donitz_monk_robe_hood_off), all CC0 1.0. Backpack: [Hiking Backpack](https://tevy.dev/models/hiking-backpack), Tevy, CC0 1.0. Motion retargeted from [Casual Walker](https://tevy.dev/models/casual-walker), Tevy, CC0 1.0. The braces and pack straps were made for this game.
+- `assets/actors/creature`: reshaped from the MakeHuman base mesh (CC0 1.0); skin textures and motion were made for this game.
+
+`tools/pack_actor.py` turns the baked poses into the smaller indexed files the game loads, closes the sleeve of the lost arm and curls Filip's right hand round the sabre.
+
+## Sound effects
+
 - [Monster roar](https://freesound.org/people/colorsCrimsonTears/sounds/537883/) by colorsCrimsonTears, CC0 1.0; the bundled MP3 is Freesound's public preview.
 - [Loud Female Scream](https://freesound.org/people/Yin_Yang_Jake007/sounds/406088/) by Yin_Yang_Jake007, CC0 1.0; the bundled MP3 is Freesound's public preview.
 - [Scared Male Heavy Breathing](https://freesound.org/people/casiba842/sounds/554307/) by casiba842, CC0 1.0; the bundled MP3 is Freesound's public preview, played in short excerpts.
