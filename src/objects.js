@@ -6,6 +6,7 @@ export const WORLD_OBJECTS=[
  {id:'svan_info',kind:'trace',x:-1070,z:218,title:'SVAN TOWERS',text:'These fictional towers are inspired by Upper Svaneti, Georgia, where medieval stone tower houses still stand among the mountains.',visual:'note'},
  {id:'chapel_info',kind:'trace',x:-1068,z:365,title:'MOUNTAIN CHAPEL',text:'This fictional stone chapel is inspired by Lamaria, the historic church above Ushguli in Svaneti. The village, chapel, and distances here are imagined.',visual:'note'},
  {id:'memory',kind:'trace',x:22,z:500,title:'GRAN PARADISO',text:'A photograph from the Gran Paradiso summit. 4,061 meters. A dark shape stands behind Filip, where no one stood that day.\n\nYou carried this in your wallet. You have not opened your wallet since the plane.',visual:'photo'},
+ {id:'plane_door',kind:'trace',x:5,z:506,title:'THE DOOR OF THE PLANE',text:'Last night you held on to this with both hands.\n\nThere is moss on the handle. A young birch has grown up through the window, and it is taller than you are.\n\nBoot prints go from here toward the south-east, where a lamp is burning. They are fresh. They are your size.',visual:'door'},
  {id:'bandages',kind:'item',x:70,z:445,item:'medkit',title:'FIRST-AID KIT',visual:'medical'},
  {id:'trail_water',kind:'item',x:-110,z:700,item:'water',title:'WATER BOTTLE',visual:'water'},
  {id:'energy',kind:'item',x:480,z:745,item:'energy',title:'ENERGY BAR',visual:'supply'},

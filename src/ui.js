@@ -10,7 +10,7 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
  let store=storage;if(store===undefined){try{store=globalThis.localStorage;}catch{store=null;}}
  let full=false;try{full=store?.getItem(HUD_KEY)==='full';}catch{}
  const seen={},until={location:0,objective:0,health:0,battery:0,stock:0,hints:0};
- let veil=null,flinchUntil=0;let menu=null,menuIndex=0,lastTouch=now(),armedUntil=0,stage=0,page=0;
+ let sayUntil=0,veil=null,flinchUntil=0;let menu=null,menuIndex=0,lastTouch=now(),armedUntil=0,stage=0,page=0;
  const show=(id,on)=>$(id).classList.toggle('on',!!on);
  function changed(key,value,secs){const first=!(key in seen);if(first||seen[key]!==value){seen[key]=value;until[key]=now()+secs*1000;return !first;}return false;}
  function applyHud(){$('ui').classList.toggle('full-hud',full);$('hud-setting').textContent=full?'Always visible':'Only when needed';}
@@ -35,6 +35,8 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
   cards(lines,{hold=3,delay=.7}={}){const start=now();veil={lines,hold,delay,start,shown:-1,end:start+(delay+lines.length*hold)*1000};$('veil-text').textContent='';show('veil-text',false);show('veil',true);},
   // The control being learned; the words stay in place while they fade.
   lesson(l,pad){if(l){$('lesson-key').textContent=pad?l.pad:l.key;$('lesson-text').textContent=l.text;}show('lesson',!!l);},
+  // A voice, or something read, under the picture for a few seconds.
+  say(text,hold=3){sayUntil=text?now()+hold*1000:0;if(text)$('caption').textContent=text;show('caption',!!text);},
   notice(text){if(text)$('pad-notice').textContent=text;show('pad-notice',!!text);},
   skipHint(on,held=0){show('skip-hint',on);$('skip-bar').style.transform=`scaleX(${held})`;},
   // Lessons already say what the corner list of keys would repeat.
@@ -50,7 +52,7 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
   // Left and right pages of the notebook are CSS columns; turning moves by one spread.
   turnPage(step,reset=false){const el=$('journal-pages'),width=el.clientWidth||1,gap=el.children?parseFloat(globalThis.getComputedStyle?.(el).columnGap)||0:0,last=Math.max(0,Math.ceil((el.scrollWidth-width)/(width+gap)-.02)||0);page=reset?0:Math.max(0,Math.min(last,page+step));el.scrollLeft=page*(width+gap);$('journal-page').textContent=last?`${page+1} / ${last+1}`:'';show('journal-turn',last>0);},
   update(game,{threat=Infinity,missionId='',zone='',lookingAt=false,pad=false}={}){
-   const t=now(),s=game.survival;advanceVeil(t);$('ui').classList.toggle('pad',pad);
+   const t=now(),s=game.survival;advanceVeil(t);if(sayUntil&&t>sayUntil)this.say('');$('ui').classList.toggle('pad',pad);
    if(game.mode==='start'){
     // Leave the title alone long enough and the tower is not empty any more.
     const idle=(t-lastTouch)/1000,next=idle>75?2:idle>38?1:0;if(next!==stage){stage=next;show('doorway-a',stage===1);show('doorway-b',stage===2);}
