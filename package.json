@@ -1,1 +1,1 @@
-{"name":"caucasus-incident-prototype","version":"0.1.0","private":true,"type":"module","description":"A controller-first, dependency-free 3D horror game prototype","scripts":{"test":"node --test tests/*.test.js","start":"python3 -m http.server 8000"},"engines":{"node":">=18"}}
+{"name":"caucasus-incident-prototype","version":"0.1.0","private":true,"type":"module","description":"A controller-first, dependency-free 3D horror game prototype","scripts":{"test":"node --test tests/*.test.js","start":"python3 tools/serve.py"},"engines":{"node":">=18"}}

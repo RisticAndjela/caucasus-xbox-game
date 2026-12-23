@@ -23,6 +23,7 @@ The protagonist and fallback creature use previously generated textures and proc
 ## Interface
 
 - Title picture and tower doorway (`assets/ui/title.jpg`, `doorway-a.webp`, `doorway-b.webp`): stills from the game's own trailer.
+- Browser tab icon (`assets/ui/icon.svg`): drawn for this project.
 - Paper textures (`paper.jpg`, `page.jpg`): generated for this game.
 - Fonts: DejaVu Sans Bold ([license](https://dejavu-fonts.github.io/License.html)), a Latin subset; [Archivo](https://github.com/Omnibus-Type/Archivo), [Nanum Pen Script](https://fonts.google.com/specimen/Nanum+Pen+Script) and [Caveat](https://github.com/googlefonts/caveat), SIL Open Font License 1.1.
 
