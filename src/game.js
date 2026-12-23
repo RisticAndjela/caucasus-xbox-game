@@ -45,7 +45,7 @@ import {atmosphere} from './atmosphere.js';
 import {FIND_IDS,PROPS,WAYS,waysFrom,passageLine,wayOut} from './winter.js';
 import {WINTER_VISUALS} from './winter-geometry.js';
 import {createBlackness,beginVisit,advanceVisit,createClaps,advanceClaps,answerClaps} from './blackness.js';
-import {createBlackFog,callBlackFog,releaseBlackFog,advanceBlackFog} from './black-fog.js';
+import {createBlackFog,callBlackFog,releaseBlackFog,advanceBlackFog,blackFogAt} from './black-fog.js';
 import {makeFirBranches,makeFirTrunk,makeBareTree,makeGrass,makeBracken,makeClump,makeFirPicture,makePebble,prepareTrees,treesNear} from './nature.js';
 import {frustum,chunkTerrain,visibleRanges,treesInSight,createMeadow} from './view.js';
 import {createUnease,advanceUnease,flockTriangles,mistCards} from './unease.js';
@@ -306,7 +306,7 @@ function showQuestions(asked=false){
 const PASSAGE={id:'passage'},WAYS_SHOWN=5;
 function openPassage(o){
  if(nearestThreat<60){message('Not while it can see where you go',2.5);return;}
- currentStoryNpc=PASSAGE;ui.voice(false);recordMissionFlag(game,o.id);$('inspect-title').textContent=o.title;
+ currentStoryNpc=PASSAGE;ui.voice(true);recordMissionFlag(game,o.id);$('inspect-title').textContent=o.title;
  $('inspect-text').textContent=o.inside?'There is a door in the back wall, no higher than your chest. The handle has been polished by a great many hands.\n\nBehind it, steps go down. The air smells of salt.':'A cellar door. It is very clean. On the inside, at the height of a man sitting on the floor, somebody has scratched nineteen short lines, and under them: THEY ARE BEING SO KIND.\n\nBehind it, steps go down. The air smells of salt.';
  setMode('inspect');showWays(o,0);saveProgress(game,previewMode);}
 function showWays(o,from){
@@ -649,7 +649,7 @@ let nearestThreat=Infinity,deaths=0;const trail=[];game.trail=trail;
 function drawMap(){drawPaperMap({steps:followingSteps(trail,game),canvas:$('full-map'),cache:mapCache,paper:mapPaper,game,cursor:mapCursor});}
 function drawMiniMap(){drawSmallMap($('mini-map'),mapCache,game,game.monsters.filter(m=>chasingBehind(m,game)));}
 function updateFog(dt){
- const fog=game.fog;fog.target=game.inBunker?0:Math.max(fogStrengthAt(game.x,game.z),encounterDirector.fogRemaining>0?.72:0);
+ const fog=game.fog;fog.target=game.inBunker?0:Math.max(fogStrengthAt(game.x,game.z),encounterDirector.fogRemaining>0?.72:0,game.blackFog.level);
  fog.strength+=(fog.target-fog.strength)*(1-Math.exp(-1.8*dt));
  if(fog.strength>.3&&!fog.notified){if(ui.full)message('The fog is closing in',3);fog.notified=true;}
  if(fog.strength<.08)fog.notified=false;
@@ -722,7 +722,7 @@ function drawScene({shadow='',showPlayer,x,z,title,now,inView=sees}){
  if(main&&game.apparition&&game.weather.flash>.08){const a=game.apparition;drawMonster({...a,heading:Math.atan2(game.x-a.x,-(game.z-a.z)),phase:0,state:'watch'},true);}
  if(main&&game.missionApparition){const a=game.missionApparition,fade=Math.sin(Math.PI*(1-a.remaining/(a.duration||5)));gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(loc.opacity,Math.max(0,fade)*.65);drawMonster({...a,heading:Math.atan2(game.x-a.x,-(game.z-a.z)),phase:0,state:'watch'},true);gl.uniform1f(loc.opacity,1);gl.depthMask(true);gl.disable(gl.BLEND);}
  if(game.watcher.figure&&(main||game.watcher.figure.fade>.9)){const f=game.watcher.figure;if(main){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1f(loc.opacity,Math.max(0,f.fade));}drawNpc({id:'watcher',role:f.role,shade:.55,x:f.x,z:f.z,motion:{heading:f.heading,phase:0,walking:false}});if(main){gl.uniform1f(loc.opacity,1);gl.disable(gl.BLEND);}}
- for(const monster of game.monsters){if(main)drawGroundMist(monster);if((main||(near(monster,70)&&monster.state!=='transforming')))drawMonster(monster);}
+ for(const monster of game.monsters){if(blackFogAt(game.blackFog,monster.x,monster.z)>.55&&Math.hypot(monster.x-game.x,monster.z-game.z)>7)continue;if(main)drawGroundMist(monster);if((main||(near(monster,70)&&monster.state!=='transforming')))drawMonster(monster);}
  drawWildlife(main?320:45,inView);
  if(showPlayer&&shadow!=='lamp')drawPlayer();
 }
