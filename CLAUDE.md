@@ -10,6 +10,10 @@ Dependency-free WebGL game in plain JavaScript modules. No build step; the repos
 
 The aim is dread, not jumpscares. The watcher and the effects in `src/unease.js` never attack and are never announced by text or sound. Two-faced characters both help and harm sincerely; never tell the player which side is real.
 
+## Story
+
+Conversations are in `src/talk.js` (questions, hints, journal notes), decisions in `src/npcs.js` and `src/bonds.js`. Filip remembers falling last night; everyone remembers him from last autumn. No line may settle what he is. A new mission needs a hint in some person's `next` list.
+
 ## Rules that are easy to break
 
 - A new building or wall-sized object must also go in `LANDMARK_SOLIDS` (`src/landmarks.js`) with a height. Movement, creature routes, sight lines, camera and spawn checks use it.
@@ -19,6 +23,7 @@ The aim is dread, not jumpscares. The watcher and the effects in `src/unease.js`
 - Light and fog colors belong in `src/atmosphere.js`, rendering passes in `src/renderer.js`, trees and grass in `src/nature.js`. What is in sight, ground chunks and grass tiles are in `src/view.js`; new things drawn far away need an `inView` check.
 - Distant firs are pictures of the near fir, taken once in `takePictures` (`src/renderer.js`) after the foliage atlas loads; change the near fir in `src/nature.js` and they follow. Peaks get sharp crags in `cragAt` (`src/world.js`), kept away from trails and landmarks.
 - Through Filip's own eyes the hand and sleeve are cut from his model (`forearm` in `src/actor-assets.js`) and hold the same sabre as outside.
+- A creature's heavy blow marks Filip for the rest of the game (`takeWound`, `woundLook` in `src/injury.js`, painted by `wound` in `src/shaders.js`). First aid only ties a rag over it. The order of `WOUND_PLACES` is the order of `u_wounds`.
 - Baked characters are in `assets/actors/<name>/` and are loaded by the list in `src/game.js`. Filip and the creature are packed with `tools/pack_actor.py`; which pose shows is decided in `src/actor-motion.js`. Animals are in `src/wildlife.js`: Vakho's flock with its dog and goat stays, the others visit and leave when something is near, without any text or sound.
 - The intro is `src/prologue.js` (story steps), `src/plane.js` (the plane) and `src/lessons.js` (controls taught on the ground). It runs in its own mode, `intro`, and must not touch saves. What falls beside Filip is never mentioned.
 - The phone beside the trail to the stage: what is on it and how its pages change is `src/phone.js`; `src/game.js` only opens it, draws it and takes the picture from behind Filip (from the second opening on). Its video is filmed inside the game by `tools/film_last_set.mjs` (shots in `tools/last_set_shots.js`) and finished with sound by `tools/score_last_set.py`.

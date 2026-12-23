@@ -27,7 +27,7 @@ A new expedition begins at night, in a small plane. Look around, walk to the coc
 | Sneak | Hold Ctrl | Hold LT |
 | Interact / begin marked rope route | E | RB |
 | Start a rock climb | Hold Ctrl and press Space near a ledge | Hold LT and press A near a ledge |
-| Dialogue choice 1 / 2 | 1 / 2, or click | A / X |
+| Conversation | 1 to 6, arrows and Enter, or click | D-pad and A (X for the second choice) |
 | Rock handholds | Hold W and tap A / D alternately | Hold stick forward and alternate it left / right |
 | Cancel a rock climb | Space | B |
 | Marked rope: advance / cancel | Hold W / E | Hold stick forward / RB |
@@ -46,9 +46,13 @@ Face a climbable rock and hold Ctrl while pressing Space, or hold LT and press A
 
 ## People, animals and choices
 
-Filip can meet villagers in the village, wrestlers at the camp, a child near the village and hikers on the trails. A horse and a cow also stand near the routes. Approach and press E / RB; select one of the two responses with 1 / 2, mouse, or A / X. B / E closes the conversation. Dialogue pauses the game. Some choices give supplies, others change what happens next, and some figures may not be what they seem. A dangerous reveal closes the conversation and the game resumes immediately. A choice is normally final; you can reconsider leaving the child hidden. The journal records encounters and the family story.
+Filip can meet villagers in the village, wrestlers at the camp, a child near the village and hikers on the trails. A horse and a cow also stand near the routes. Approach and press E / RB; pick what to say with the number keys, the mouse, or D-pad and A. B / E closes the conversation. Dialogue pauses the game. Some choices give supplies, others change what happens next, and some figures may not be what they seem. A dangerous reveal closes the conversation and the game resumes immediately. A choice is normally final; you can reconsider leaving the child hidden. The journal records encounters and the family story.
 
 People and animals make short patrols near their original locations; they pause during conversations. Humans and the cow use locally bundled animated 3D models. The horse uses a detailed static model with a simple procedural walking motion. Human models are reused and the child uses a scaled adult model. They have no voice acting, escort animations or realistic facial animation. Some encounters trigger a short transformation with body distortion, darkness and sampled creature sounds before the creature begins the chase; this is a stylized prototype effect, not a cinematic character morph. The mother-and-child reunion happens as a saved story event, not an animated escort. Creatures can pursue, attack and consume nearby villagers and animals while leaving Filip alone. Their prey is briefly knocked down during an attack; interrupt the creature to save them. Consumed characters disappear and stay gone after reload. Nino, Elene, Vakho, Tamar and the story impostors are protected, as is the camp horse until its story ends, so their story can still be played. The encounter uses a simple posed animation rather than a realistic eating animation. Story choices and mission progress remain saved.
+
+## Asking questions
+
+Every person can be asked several things. The first two lines are a decision and may be final; the questions below them are not, and asking never uses up the decision. Answers reveal the story, open new questions for other people, and are written into the journal under that person's name. Some places are marked on your map. “Ask what to do next” gives a hint that follows your missions, and each person knows different things: Nino and Dato the village, Luka and Ana the camp, Maia the weather station and the old tower, Vakho the grove, Tamar the shelters by the lake.
 
 ## Two-faced characters and being watched
 
@@ -73,6 +77,7 @@ Press J, or open the map and press Y, to see objectives, progress and rewards. M
 - **The Last Frame:** opens after the broken camera. Find the three places where its other photographs were taken. Reward: one first-aid kit.
 - **The Other Elene:** opens after Elene is home. Reward: one water bottle.
 - **A Name for the Mountain:** opens through Vakho. Meet Tamar, return to him and decide. Reward: one spare battery.
+- **The Man Who Came Back:** opens once someone has told you about the plane. Keep asking people about it, about your name and about the song. Reward: one first-aid kit.
 - **A Mountain Remembered:** inspect the Gran Paradiso memento near the beginning. Reward: one energy bar.
 
 Each mission also has story-related horror beats. For example, the camera may reveal a brief shadow, the memento or tower log may start something following you, a bunker has a knocking sound, the weather station can vanish into fog, and some discoveries can trigger a nearby creature. A creature or silhouette only appears when there is a suitable visible location and the encounter will not override an active threat; otherwise the sound and fog still play. These are simple in-engine events, using the existing placeholder models and synthesized sounds.

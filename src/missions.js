@@ -1,5 +1,5 @@
 // Independent objectives; discoveries may happen in any order.
-export const MISSION_FLAGS=['bag','camera','camp','bunker','map','gear','tower_log','radio','signal_shelter','ridge','memory','elene_found','nino_reunited','rave','walk_open','walk_out','frame_1','frame_2','frame_3','knock_three','knock_two','debt_open','debt','horse_open','horse_led','horse_known','other_seen','other_elene'];
+export const MISSION_FLAGS=['bag','camera','camp','bunker','map','gear','tower_log','radio','signal_shelter','ridge','memory','elene_found','nino_reunited','rave','walk_open','walk_out','frame_1','frame_2','frame_3','knock_three','knock_two','debt_open','debt','horse_open','horse_led','horse_known','other_seen','other_elene','heard_plane','heard_book','heard_sent'];
 export const MISSIONS=[
  {id:'family',title:'A VOICE IN THE FOG',description:'Find Elene near the village and let Nino know where she is. The voices in the fog are not all human.',needs:['elene_found','nino_reunited'],reward:{medkit:1}},
  {id:'missing',title:'THE MISSING HIKER',description:'Follow a torn backpack strap toward the abandoned village. Inspect the camera before whatever follows finds you.',needs:['bag','camera'],reward:{medkit:1}},
@@ -15,6 +15,7 @@ export const MISSIONS=[
  {id:'frames',title:'THE LAST FRAME',opens:'camera',description:'There were three more photographs on the broken camera. Find where each was taken: among the village houses, on the trail past the silent grove, and beside the place where you began.',needs:['frame_1','frame_2','frame_3'],reward:{medkit:1}},
  {id:'other',title:'THE OTHER ELENE',opens:'nino_reunited',description:'Elene is safe with her mother in the village. Someone has seen Elene standing on the trail beyond the silent grove.',needs:['other_seen','other_elene'],reward:{water:1}},
  {id:'debt',title:'A NAME FOR THE MOUNTAIN',opens:'debt_open',description:'Vakho keeps the village safe, and he told you how. Meet Tamar by the alpine lake, then go back to him and decide.',needs:['debt'],reward:{battery:1}},
+ {id:'remember',title:'THE MAN WHO CAME BACK',opens:'heard_plane',description:'I fell last night, but they say the plane came down in the autumn. Keep asking. Nino knows why everybody here has heard my name, and there is a line in her song that she would not sing to me.',needs:['heard_plane','heard_book','heard_sent'],reward:{medkit:1}},
 ];
 // Later stories stay out of the journal until something has led to them.
 export function missionKnown(m,state){return !m.opens||state.flags.includes(m.opens)||state.completed.includes(m.id);}

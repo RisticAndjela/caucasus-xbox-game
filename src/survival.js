@@ -1,6 +1,7 @@
+import {createWounds,dressWounds} from './injury.js';
 // Tunable, deterministic player resources. Time is measured in seconds.
 export const MAX_STAT=100;
-export function createSurvival(){return {health:100,stamina:100,armLost:false,healing:0,hydration:0,battery:100,lightMode:0,lightUpgraded:false,climbingGear:false,mapFragment:false,inventory:{medkit:1,energy:1,water:1,stones:5,battery:1}};}
+export function createSurvival(){return {health:100,stamina:100,armLost:false,wounds:createWounds(),healing:0,hydration:0,battery:100,lightMode:0,lightUpgraded:false,climbingGear:false,mapFragment:false,inventory:{medkit:1,energy:1,water:1,stones:5,battery:1}};}
 export function healthStatus(s){return s.health>65?'HEALTHY':s.health>30?'INJURED':'CRITICAL';}
 export function healthSpeed(s){return s.health>65?1:s.health>30?.84:.67;}
 // Filip can always run. Wounds slow him instead, from full speed down to half.
@@ -26,7 +27,7 @@ export function addItem(s,id){
 export function cycleLight(s){if(s.battery<=0&&s.inventory.battery<=0){s.lightMode=0;return false;}s.lightMode=(s.lightMode+1)%3;return true;}
 export function advanceSurvival(s,dt,activity={}){
  const step=Math.max(0,Math.min(.1,dt));
- if(s.healing>0){s.healing=Math.max(0,s.healing-step);if(s.healing===0){s.inventory.medkit=Math.max(0,s.inventory.medkit-1);s.health=Math.min(MAX_STAT,s.health+50);}}
+ if(s.healing>0){s.healing=Math.max(0,s.healing-step);if(s.healing===0){s.inventory.medkit=Math.max(0,s.inventory.medkit-1);s.health=Math.min(MAX_STAT,s.health+50);dressWounds(s);}}
  // Stamina is spent on climbing and the sabre; it returns slowest while running.
  s.stamina=Math.min(MAX_STAT,s.stamina+(!activity.moving?11:activity.sprinting?3:6)*(s.hydration>0?1.5:1)*step);
  s.hydration=Math.max(0,s.hydration-step);
