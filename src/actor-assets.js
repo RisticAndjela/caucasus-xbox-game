@@ -1,3 +1,4 @@
+import {loadPicture} from './textures.js';
 // CC0 pre-baked poses. Two vertex streams interpolate between frames on the GPU.
 const specs={cow:{count:21000,texture:'color.png'},hiker:{count:26997,texture:'color.png'},man:{count:26997,texture:'color.png'},horse:{count:57048,texture:'color.jpg'}};
 export async function loadActorAsset(gl,name){
@@ -25,6 +26,6 @@ export function packedLayout(meta){const frame=meta.vertices*16,uv=frame*meta.fr
 export function actorPart(mesh,name){const [first,count]=mesh.parts[name];return {...mesh,first,count};}
 function loadTexture(gl,url){
  const texture=gl.createTexture(),bind=()=>{gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,texture);};
- return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{bind();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);
-  for(const [k,v] of [[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_WRAP_S,gl.REPEAT],[gl.TEXTURE_WRAP_T,gl.REPEAT]])gl.texParameteri(gl.TEXTURE_2D,k,v);resolve(texture);};img.onerror=()=>reject(Error('Actor texture unavailable: '+url));img.src=url;});
+ return loadPicture(url).then(img=>{bind();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);
+  for(const [k,v] of [[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_WRAP_S,gl.REPEAT],[gl.TEXTURE_WRAP_T,gl.REPEAT]])gl.texParameteri(gl.TEXTURE_2D,k,v);img.close?.();return texture;});
 }

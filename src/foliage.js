@@ -21,7 +21,7 @@ export function makeFoliage(){
  return result.concat(makeGroveTrees(groundHeightAt));
 }
 export function resolveTreeMotion(x,z,dx,dz,trees,radius=1.5){
- const hit=(nx,nz)=>trees.find(tree=>{const after=Math.hypot(nx-tree.x,nz-tree.z);return after<radius&&after<Math.hypot(x-tree.x,z-tree.z)-1e-9;});
+ const hit=(nx,nz)=>trees.find(tree=>{if(Math.abs(nx-tree.x)>=radius||Math.abs(nz-tree.z)>=radius)return false;const after=Math.hypot(nx-tree.x,nz-tree.z);return after<radius&&after<Math.hypot(x-tree.x,z-tree.z)-1e-9;});
  const tree=hit(x+dx,z+dz);if(!tree)return {x:x+dx,z:z+dz,blocked:false};
  // Slide around the trunk instead of sticking to it.
  const rx=x-tree.x,rz=z-tree.z,r=Math.hypot(rx,rz)||1,along=(dz*rx-dx*rz)/r,sx=-rz/r*along,sz=rx/r*along;

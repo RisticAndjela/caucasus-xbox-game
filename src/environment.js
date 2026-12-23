@@ -1,4 +1,5 @@
 import {inGroveLayout} from './dread-world.js';
+import {loadPicture} from './textures.js';
 import {rng, groundHeightAt, distanceToTrail, START, LANDMARKS} from './world.js';
 
 // 3D photogrammetry props, with deterministic placements and a strict draw budget.
@@ -60,16 +61,11 @@ export async function loadEnvironmentMesh(gl, name) {
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
-  await new Promise((resolve,reject)=>{
-    const img=new Image();img.onload=()=>{gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);resolve();};
-    img.onerror=()=>reject(new Error(`Unable to load texture for ${name}`));
-    img.src=base+'textures/'+spec.texture;
-  });
+  const img=await loadPicture(base+'textures/'+spec.texture);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);img.close?.();
   const mesh={buffer,texture,count:bytes.byteLength/32,asset:true,normal:loadRelief(gl,base+'textures/'+spec.texture.replace('_diff_','_nor_gl_'))};
   mesh.far=far&&far.byteLength%96===0?{...mesh,buffer:upload(far),count:far.byteLength/32,normal:null}:mesh;
   return mesh;
 }
 // The scan's own normal map; until it arrives the rock is simply lit without it.
-function loadRelief(gl,url){const relief={texture:gl.createTexture(),ready:false},img=new Image();
-  img.onload=()=>{gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,relief.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);relief.ready=true;};
-  img.onerror=()=>console.warn('Relief unavailable:',url);img.src=url;return relief;}
+function loadRelief(gl,url){const relief={texture:gl.createTexture(),ready:false};
+  loadPicture(url).then(img=>{gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,relief.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);img.close?.();relief.ready=true;}).catch(e=>console.warn(e.message));return relief;}

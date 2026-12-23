@@ -66,6 +66,9 @@ uniform sampler2D u_surface;uniform sampler2D u_surfaceNormal;uniform float u_su
 uniform sampler2D u_hiker;uniform sampler2D u_creature;uniform float u_actorMode;uniform float u_silhouette;uniform vec3 u_uvA;uniform vec3 u_uvB;uniform float u_material;uniform float u_textureReady;uniform float u_grassReady;uniform float u_snow;uniform float u_wet;
 uniform vec3 u_skyLight;uniform vec3 u_groundLight;uniform vec3 u_tint;uniform float u_hairCut;uniform float u_outfit;
 uniform sampler2D u_sunShadow;uniform mat4 u_sunMatrix;uniform float u_sunShadowOn;uniform float u_sunTexel;
+#ifndef SUN_TAPS
+#define SUN_TAPS 7
+#endif
 vec3 blendWeights(vec3 n){vec3 w=pow(abs(n),vec3(5.0));return w/max(w.x+w.y+w.z,.001);}
 vec3 triplanar(sampler2D map,vec3 p,vec3 w){return texture2D(map,p.zy).rgb*w.x+texture2D(map,p.xz).rgb*w.y+texture2D(map,p.xy).rgb*w.z;}
 vec3 triplanarNormal(sampler2D map,vec3 p,vec3 w,vec3 n,float k){vec3 a=texture2D(map,p.zy).rgb*2.0-1.0,b=texture2D(map,p.xz).rgb*2.0-1.0,c=texture2D(map,p.xy).rgb*2.0-1.0;return normalize(n+k*(w.x*vec3(0.0,-a.y,a.x)+w.y*vec3(b.x,0.0,-b.y)+w.z*vec3(c.x,-c.y,0.0)));}
@@ -73,8 +76,8 @@ vec3 stoneColor(vec3 c){float g=dot(c,vec3(.30,.55,.15));return mix(vec3(g),c,.2
 float sunLit(vec3 p,vec3 n){
  if(u_sunShadowOn<.5)return 1.0;vec3 s=(u_sunMatrix*vec4(p+n*.09,1.0)).xyz*.5+.5;vec2 edge=abs(s.xy-.5)*2.0;float outside=smoothstep(.82,1.0,max(edge.x,edge.y));if(outside>=1.0||s.z>1.0)return 1.0;
  float turn=hash(gl_FragCoord.xy)*6.2832,lit=0.0;
- for(int i=0;i<7;i++){float r=sqrt((float(i)+.5)/7.0)*2.6*u_sunTexel,a=turn+float(i)*2.39996;lit+=step(s.z-.0011,unpackDepth(texture2D(u_sunShadow,s.xy+vec2(cos(a),sin(a))*r)));}
- return mix(lit/7.0,1.0,outside);
+ for(int i=0;i<SUN_TAPS;i++){float r=sqrt((float(i)+.5)/float(SUN_TAPS))*2.6*u_sunTexel,a=turn+float(i)*2.39996;lit+=step(s.z-.0011,unpackDepth(texture2D(u_sunShadow,s.xy+vec2(cos(a),sin(a))*r)));}
+ return mix(lit/float(SUN_TAPS),1.0,outside);
 }
 float specular(vec3 n,vec3 v,vec3 l,float rough){vec3 h=normalize(v+l);float a=rough*rough,d=max(dot(n,h),0.0);float k=d*d*(a*a-1.0)+1.0;return a*a/(3.1416*k*k)*.25/max(.15,dot(l,h));}
 void main(){
@@ -98,18 +101,19 @@ void main(){
   // Terrain: v_color holds the trail, the undergrowth and a slow tint.
   vec3 w=blendWeights(n);vec2 p=v_world.xz;float far=smoothstep(20.0,140.0,dist);
   vec3 earth=toLinear(mix(texture2D(u_grass,p*.19).rgb,texture2D(u_grass,vec2(p.y,-p.x)*.043).rgb,.35+.4*far));
-  vec3 rock=stoneColor(toLinear(mix(triplanar(u_rock,v_world*.11,w),triplanar(u_rock,v_world*.019,w),.3+.45*far)));
-  float relief=dot(triplanar(u_rock,v_world*.0061,w),vec3(.33))+dot(triplanar(u_rock,v_world*vec3(.021,.010,.021),w),vec3(.33));rock*=clamp(pow(relief*1.35,3.2),.18,2.2);
-  float cliff=smoothstep(.90,.76,n.y+(fine-.5)*.10),trail=smoothstep(.45,.95,v_color.r+(fine-.5)*.55);
+  // Bare rock takes most of the work here, so level ground skips it.
+  float cliff=smoothstep(.90,.76,n.y+(fine-.5)*.10),trail=smoothstep(.45,.95,v_color.r+(fine-.5)*.55);vec3 rock=vec3(0.0);
+  if(cliff>0.0){rock=stoneColor(toLinear(mix(triplanar(u_rock,v_world*.11,w),triplanar(u_rock,v_world*.019,w),.3+.45*far)));
+  float relief=dot(triplanar(u_rock,v_world*.0061,w),vec3(.33))+dot(triplanar(u_rock,v_world*vec3(.021,.010,.021),w),vec3(.33));rock*=clamp(pow(relief*1.35,3.2),.18,2.2);}
   float moss=v_color.g*(1.0-trail)*(.45+.75*broad)*(.6+.6*fine);
   vec3 litter=mix(vec3(dot(earth,vec3(.33))),earth,.55)*mix(vec3(.62,.58,.50),vec3(.34,.42,.24),clamp(moss*1.3,0.0,1.0))*(.7+.6*broad);
   vec3 path=mix(earth,vec3(dot(earth,vec3(.33))),.55)*vec3(.94,.98,1.02);
   color=mix(mix(litter,path,trail),rock*(.42+.35*broad),cliff)*(.8+.4*v_color.b);
   vec3 bumpy=normalize(n+vec3(1.0,0.0,-1.0)*(texture2D(u_groundNormal,p*.19).xyz*2.0-1.0).xzy*vec3(.85,0.0,.85)*(1.0-far*.7));
-  n=normalize(mix(bumpy,normalize(triplanarNormal(u_rockNormal,v_world*.11,w,n,.8)+triplanarNormal(u_rockNormal,v_world*.017,w,n,1.5)+triplanarNormal(u_rockNormal,v_world*.0043,w,n,1.3)*.8),cliff));
+  if(cliff<=0.0)n=bumpy;else n=normalize(mix(bumpy,normalize(triplanarNormal(u_rockNormal,v_world*.11,w,n,.8)+triplanarNormal(u_rockNormal,v_world*.017,w,n,1.5)+triplanarNormal(u_rockNormal,v_world*.0043,w,n,1.3)*.8),cliff));
   float wetness=clamp(u_wet+trail*.25,0.0,1.0);color*=1.0-.42*wetness;rough=mix(.88,.42,wetness*(.55+.45*fine));shine=.25+.9*wetness;
   // Standing water settles in the hollows of the trail.
-  float pool=trail*(1.0-cliff)*smoothstep(.60,.70,noise(p*.16+7.0)*.65+noise(p*.55)*.35+u_wet*.10-.04);
+  float pool=trail<=0.0?0.0:trail*(1.0-cliff)*smoothstep(.60,.70,noise(p*.16+7.0)*.65+noise(p*.55)*.35+u_wet*.10-.04);
   if(pool>0.0){n=normalize(mix(n,normalize(v_normal)+vec3(noise(p*3.0+u_time*.6)-.5,0.0,noise(p*3.0-u_time*.5)-.5)*(.02+.10*u_wet),pool));color*=1.0-.80*pool;rough=mix(rough,.12,pool);shine=mix(shine,1.7,pool);}
   float white=max(smoothstep(135.0,240.0,v_world.y+(broad-.5)*90.0)*smoothstep(.62,.80,n.y)*smoothstep(.35,.6,fine*.5+broad*.5+.12),u_snow*smoothstep(.45,.85,n.y)*(.35+.65*fine)*1.1);color=mix(color,vec3(.36,.40,.45),clamp(white,0.0,.90));rough=mix(rough,.8,white);
  }else if(u_material>1.5&&u_material<2.5){
@@ -144,9 +148,9 @@ void main(){
  vec3 result=color*(u_lightColor*direct*lit+ambient)*dark;
  result+=u_lightColor*lit*max(ndl,0.0)*specular(n,toEye,u_lightDir,rough)*shine*.22*dark;
  float fresnel=pow(1.0-max(dot(n,toEye),0.0),5.0);result+=(u_skyLight*.8+u_fogColor*.5)*fresnel*shine*(1.0-rough)*occlusion*dark;
- if(u_lampOn>.01){vec3 l=v_world-u_lampPos;float d=length(l);if(d<70.0){vec3 toLamp=-l/max(d,.01);float facing=max(dot(n,toLamp),0.0);facing=mix(facing,.35+.65*facing,through);
+ if(u_lampOn>.01){vec3 l=v_world-u_lampPos;float d=length(l),cone=lampCone(l);if(d<70.0&&cone>.001){vec3 toLamp=-l/max(d,.01);float facing=max(dot(n,toLamp),0.0);facing=mix(facing,.35+.65*facing,through);
   float seen=0.0;for(int i=0;i<4;i++){float a=hash(gl_FragCoord.xy+float(i))*6.2832;seen+=lampLit(v_world+normalize(v_normal)*.05+vec3(cos(a),sin(a*1.7),sin(a))*.018*(1.0+d*.12),.0014);}
-  float power=lampCone(l)*u_lampOn*seen*.25/(1.0+.05*d+.0034*d*d);result+=vec3(1.0,.96,.88)*power*(color*facing*2.7+facing*specular(n,toEye,toLamp,max(rough,.25))*shine*.30);}}
+  float power=cone*u_lampOn*seen*.25/(1.0+.05*d+.0034*d*d);result+=vec3(1.0,.96,.88)*power*(color*facing*2.7+facing*specular(n,toEye,toLamp,max(rough,.25))*shine*.30);}}
  if(u_material>9.5)result=color;
  float fog=fogAmount(v_world);result=mix(result,fogTint(rayDir),fog);result=mix(result,fogTint(rayDir)*.05,u_silhouette*(1.0-fog*.75));
  result+=lampMist(rayDir,dist);
@@ -158,15 +162,13 @@ void main(){
 
 export const SKY_VS=`attribute vec2 a_pos;varying vec2 v_ndc;void main(){v_ndc=a_pos;gl_Position=vec4(a_pos,1.0,1.0);}`;
 export const SKY_FS=PRECISION+`varying vec2 v_ndc;`+COMMON+`
-uniform vec3 u_right;uniform vec3 u_up;uniform vec3 u_forward;uniform vec2 u_lens;uniform float u_cloud;uniform float u_day;uniform vec3 u_zenith;uniform vec3 u_moonDir;uniform vec3 u_skyLight;
-float fbm(vec2 p){float s=0.0,a=.5;for(int i=0;i<5;i++){s+=a*noise(p);p=mat2(1.62,1.18,-1.18,1.62)*p;a*=.5;}return s;}
+uniform vec3 u_right;uniform vec3 u_up;uniform vec3 u_forward;uniform vec2 u_lens;uniform float u_cloud;uniform float u_day;uniform vec3 u_zenith;uniform vec3 u_moonDir;uniform vec3 u_skyLight;uniform sampler2D u_veil;
 float ridge(float a,float seed,float freq){float x=a*freq+seed;float peaks=1.0-abs(noise(vec2(x,seed))*2.0-1.0);return peaks*.55+noise(vec2(x*2.7,seed+3.0))*.28+noise(vec2(x*7.3,seed+9.0))*.11+noise(vec2(x*23.0,seed))*.035;}
 void main(){
  vec3 d=normalize(u_forward+u_right*v_ndc.x*u_lens.x+u_up*v_ndc.y*u_lens.y);float h=max(d.y,0.0);
  vec3 horizon=fogTint(d),color=mix(horizon,u_zenith,smoothstep(0.0,.55,h));
  // Heavy cloud: a dark underside with torn, brighter edges.
- vec2 q=d.xz/(h+.16)*.95+vec2(u_time*.0065,u_time*.0025);vec2 warp=vec2(fbm(q*.8+3.0),fbm(q*.8-5.0));float c=fbm(q+warp*1.5),detail=fbm(q*2.7+warp*2.0-u_time*.006);
- float cover=smoothstep(.62-u_cloud*.38,.86-u_cloud*.22,c*.86+detail*.24),thick=smoothstep(.40,.80,c*.7+detail*.35);
+ vec2 veil=texture2D(u_veil,v_ndc*.5+.5).rg;float cover=veil.x,thick=veil.y;
  float glow=pow(max(dot(d,u_lightDir),0.0),6.0);vec3 bright=horizon*1.55+u_lightColor*(.10+.55*glow),under=mix(horizon,u_zenith,.4)*.42;
  vec3 cloud=mix(bright,under,thick*.95);
  float night=1.0-u_day,md=max(dot(d,u_moonDir),0.0);
@@ -180,11 +182,23 @@ void main(){
  color+=u_day*u_lightColor*pow(max(dot(d,u_lightDir),0.0),260.0)*.6*(1.0-cover*.9);
  // Mountains beyond the map, each range paler than the one before it.
  float az=atan(d.x,-d.z);
- for(int i=0;i<3;i++){float f=float(i),line=ridge(az,11.0+f*17.0,3.2-f*.7)*(.30-f*.055)-.055+f*.018;float inside=smoothstep(.0,.004,line-d.y);float haze=.62-f*.22;haze=clamp(1.0-haze*(1.0-u_dread)*smoothstep(-.02,.13,d.y+.02)*exp(-u_fogDensity*32.0),0.0,1.0);
+ if(d.y<.26)for(int i=0;i<3;i++){float f=float(i),line=ridge(az,11.0+f*17.0,3.2-f*.7)*(.30-f*.055)-.055+f*.018;float inside=smoothstep(.0,.004,line-d.y);float haze=.62-f*.22;haze=clamp(1.0-haze*(1.0-u_dread)*smoothstep(-.02,.13,d.y+.02)*exp(-u_fogDensity*32.0),0.0,1.0);
   float snow=smoothstep(.10,.19,d.y)*smoothstep(.42,.62,noise(vec2(az*34.0,d.y*85.0+az*20.0)));vec3 stone=mix(u_skyLight*.10,u_skyLight*.42+u_lightColor*.06,snow);color=mix(color,mix(stone,horizon,haze),inside*step(f,2.5));if(inside>.99)break;}
  color=mix(color,horizon,(1.0-smoothstep(-.02,.09,d.y))*.85);
  color=mix(color,horizon*.8,u_dread*.85);color+=vec3(.42,.50,.62)*u_flash*(.25+cover*(1.0-thick)*1.2);
  color+=lampMist(d,38.0);gl_FragColor=vec4(toneMap(color),1.0);
+}`;
+
+// Clouds are soft, so they are worked out on a small picture: red is how much
+// they cover, green how thick they are. The noise hides the steps of 8 bits.
+export const CLOUD_FS=PRECISION+`varying vec2 v_ndc;`+COMMON+`
+uniform vec3 u_right;uniform vec3 u_up;uniform vec3 u_forward;uniform vec2 u_lens;uniform float u_cloud;
+float fbm(vec2 p){float s=0.0,a=.5;for(int i=0;i<5;i++){s+=a*noise(p);p=mat2(1.62,1.18,-1.18,1.62)*p;a*=.5;}return s;}
+void main(){
+ vec3 d=normalize(u_forward+u_right*v_ndc.x*u_lens.x+u_up*v_ndc.y*u_lens.y);float h=max(d.y,0.0);if(d.y<-.05){gl_FragColor=vec4(0.0,0.0,0.0,1.0);return;}
+ vec2 q=d.xz/(h+.16)*.95+vec2(u_time*.0065,u_time*.0025);vec2 warp=vec2(fbm(q*.8+3.0),fbm(q*.8-5.0));float c=fbm(q+warp*1.5),detail=fbm(q*2.7+warp*2.0-u_time*.006);
+ float cover=smoothstep(.62-u_cloud*.38,.86-u_cloud*.22,c*.86+detail*.24),thick=smoothstep(.40,.80,c*.7+detail*.35);
+ gl_FragColor=vec4(vec2(cover,thick)+(hash(gl_FragCoord.xy)-.5)/255.0,0.0,1.0);
 }`;
 
 export const MIST_VS=`attribute vec2 a_corner;uniform mat4 u_viewproj;uniform vec3 u_center;uniform vec2 u_size;uniform vec3 u_side;varying vec2 v_uv;varying vec3 v_world;void main(){v_uv=a_corner;vec3 p=u_center+u_side*a_corner.x*u_size.x+vec3(0.0,1.0,0.0)*(a_corner.y*.5+.5)*u_size.y;v_world=p;gl_Position=u_viewproj*vec4(p,1.0);}`;
