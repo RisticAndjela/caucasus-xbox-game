@@ -6,8 +6,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-echo Open http://localhost:8000/ in a browser if it does not open automatically.
-echo Keep this window open while you play. Press Ctrl+C here to stop the server.
-start "" "http://localhost:8000/"
-py -3 -m http.server 8000 --bind 127.0.0.1
+py -3 tools\serve.py --open
 pause

@@ -14,11 +14,11 @@ Kolizija stena je aproksimacija preko visinske mape, ne savršena fizička mrež
 
 1. Preuzmi ceo repozitorijum: `git clone https://github.com/RisticAndjela/caucasus-xbox-game.git`, ili na [GitHub-u](https://github.com/RisticAndjela/caucasus-xbox-game) izaberi **Code → Download ZIP** i raspakuj ga u jedan folder. Nemoj pokretati `index.html` direktno dvoklikom — igra koristi JavaScript module kojima je potreban lokalni server.
 2. Na Windowsu, ako imaš Python 3 sa uključenim `py` launcherom, dvoklik na `START_WINDOWS.bat`. Otvara se crni prozor servera i pregledač; server ostaje otvoren dok igraš. Ako se pregledač ne otvori, idi na `http://localhost:8000/`.
-3. Na macOS-u ili Linuxu, otvori terminal u folderu igre i pokreni `./start.sh`, pa u pregledaču otvori `http://localhost:8000/`. Alternativa na bilo kom sistemu je `python3 -m http.server 8000 --bind 127.0.0.1` iz tog foldera.
+3. Na macOS-u ili Linuxu, otvori terminal u folderu igre i pokreni `./start.sh`, pa u pregledaču otvori `http://localhost:8000/`. Alternativa na bilo kom sistemu je `python3 tools/serve.py` iz tog foldera.
 4. Klikni **Enter the mountains** ili pritisni Enter. Zatim klikni u prikaz igre da uključiš kontrolu mišem; pomeraj miš za pogled. Esc može da oslobodi miš i/ili otvori pauzu. Ako je potrebno, posle zatvaranja menija ponovo klikni u igru.
 5. Za zatvaranje servera pritisni Ctrl+C u njegovom terminalu.
 
-Ako dvoklik na Windowsu ne uspe, proveri da li su Python 3 i njegov `py` launcher instalirani. Ako je port 8000 zauzet, ručno pokreni `python -m http.server 8001 --bind 127.0.0.1` i otvori `http://localhost:8001/`. Igra zahteva pregledač koji podržava WebGL i nije namenjena telefonu kao glavnoj platformi.
+Ako dvoklik na Windowsu ne uspe, proveri da li su Python 3 i njegov `py` launcher instalirani. Ako je port 8000 zauzet, ručno pokreni `python tools/serve.py 8001` i otvori `http://localhost:8001/`. Igra zahteva pregledač koji podržava WebGL i nije namenjena telefonu kao glavnoj platformi.
 
 ## Uvod
 

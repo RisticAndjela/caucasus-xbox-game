@@ -2,7 +2,7 @@
 
 Dependency-free WebGL game in plain JavaScript modules. No build step; the repository root is the web root, so keep asset paths relative (`assets/...`).
 
-- Run: `./start.sh`, then `http://localhost:8000/`. Test: `npm test`.
+- Run: `./start.sh`, then `http://localhost:8000/`. The server is `tools/serve.py`; it forbids caching so an updated game always loads. Keep the host and port: saves belong to that address. Test: `npm test`.
 - Browser check: `/?weather=day` (also `sunset`, `night`, `storm`, `snow`) does not touch saves; state is in `window.__caucasus`. `?quality=high|medium|low` fixes picture quality. The full look (`high`) is made for the Xbox Series S; other computers start at a level guessed from the graphics card and adapt (`startingLevel`, `governQuality` in `src/renderer.js`). Load pictures with `loadPicture` (`src/textures.js`).
 - In-game text is English.
 
