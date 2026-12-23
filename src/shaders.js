@@ -96,6 +96,16 @@ float sunLit(vec3 p,vec3 n){
  return mix(lit/float(SUN_TAPS),1.0,outside);
 }
 float specular(vec3 n,vec3 v,vec3 l,float rough){vec3 h=normalize(v+l);float a=rough*rough,d=max(dot(n,h),0.0);float k=d*d*(a*a-1.0)+1.0;return a*a/(3.1416*k*k)*.25/max(.15,dot(l,h));}
+// Filip's lasting wounds, in the place of his body as he stands (his left is +x, his
+// front +z). Three claw lines with blood running down; state 2 is a rag tied over.
+uniform float u_wounds[6];uniform float u_grime;uniform float u_stump;
+void wound(float state,vec3 r,vec3 at,vec3 reach,vec3 along,vec3 across,vec3 axis,float wide,inout vec4 mark){
+ if(state<.5)return;vec3 d=r-at,q=abs(d)/reach;float inside=1.0-smoothstep(.75,1.0,max(q.x,max(q.y,q.z)));vec2 grain=vec2(r.x*31.0+r.z*17.0,r.y*31.0-r.z*13.0);
+ float rag=noise(grain*1.3),t=dot(d,along)/(length(reach)*.72),s=dot(d,across)+(rag-.5)*.016,line=min(abs(s),abs(abs(s)-.034)),w=.0095*max(0.0,1.0-t*t);
+ float run=noise(vec2((r.x+r.z*.8)*75.0,r.y*5.0)),fall=1.0-smoothstep(0.0,.30,at.y-r.y),near=max(abs(d.x)/reach.x,abs(d.z)/reach.z),drip=step(r.y,at.y)*fall*smoothstep(1.15,.8,near)*smoothstep(.50,.68,run+.18*fall);
+ float cut=inside*(1.0-smoothstep(w*.55,w+.0005,line)),torn=inside*(1.0-smoothstep(w,w+.013,line)),soak=max(drip,inside*smoothstep(.30,.85,rag+.45-length(d)/length(reach)*.95));
+ if(state>1.5){float b=dot(d,axis)+(rag-.5)*.010,tie=step(abs(b),wide)*step(near*step(.5,axis.y)+max(q.x,q.y)*step(.5,axis.z),1.25);mark.w=max(mark.w,tie*(.72+.28*smoothstep(-.6,.3,sin((b+(r.x-at.x)*.22)*210.0))));mark.z=max(mark.z,mix(soak*.55,smoothstep(.55,.85,rag*.7+.55-length(d)/length(reach)*.75),tie));return;}
+ mark=max(mark,vec4(cut,torn,soak,0.0));}
 void main(){
  vec3 n=normalize(v_normal),ray=v_world-u_eye;float dist=length(ray);vec3 rayDir=ray/max(dist,.001),toEye=-rayDir;
  if(u_hairCut>.5&&texture2D(u_assetTexture,v_uv).a*(1.0+dist*.02)<.4)discard;
@@ -106,7 +116,24 @@ void main(){
  // 1 is Filip: worn cloth that takes the rain. 2 mutes the clothes of everyone
  // else to weathered wool, told from skin and hair by color. 3 is fur.
  if(u_outfit>.5){vec3 worn=texture2D(u_assetTexture,v_uv).rgb;float l=dot(color,vec3(.3,.55,.15)),skin=smoothstep(.08,.15,worn.r-worn.b);
-  if(u_outfit<1.5){float hair=skin*(1.0-smoothstep(.05,.13,l))*step(1.5,v_local.y);color*=mix(1.7-.6*u_wet,.85,skin);color=mix(color,vec3(l)*vec3(.80,.62,.48),hair*.8);rough=mix(.62-.2*u_wet,.55,skin);shine=.3+.8*u_wet;}
+  if(u_outfit<1.5){float hair=skin*(1.0-smoothstep(.05,.13,l))*step(1.5,v_local.y);color*=mix(1.7-.6*u_wet,.85,skin);color=mix(color,vec3(l)*vec3(.80,.62,.48),hair*.8);rough=mix(.62-.2*u_wet,.55,skin);shine=.3+.8*u_wet;
+   if(u_material<.5&&u_grime+u_stump>0.0){vec3 r=v_color;vec4 mark=vec4(0.0);
+    // Mud and old blood first, thickest on the legs, hands and one cheek.
+    float mud=noise(vec2(r.x*9.0+r.z*7.0,r.y*8.0-r.z*5.0))*.55+noise(vec2(r.x*37.0-r.z*23.0,r.y*33.0+r.z*11.0))*.45;mud=smoothstep(.72-.24*u_grime,.90-.20*u_grime,mud+.26*(1.0-smoothstep(.1,.95,r.y)));
+    color=mix(color,vec3(.062,.043,.027)*(.5+.9*noise(r.xy*61.0+r.z*47.0)),mud*(.40+.40*u_grime)*mix(1.0,.55,skin));rough=mix(rough,.95,mud*.7);
+    wound(u_wounds[2],r,vec3(-.285,1.06,.16),vec3(.09,.12,.11),vec3(0.0,.35,.94),vec3(.55,.80,-.24),vec3(0.0,-.45,.89),.055,mark);
+    wound(u_wounds[1],r,vec3(.115,.74,.05),vec3(.11,.13,.16),vec3(.35,.90,.25),vec3(.62,-.35,.70),vec3(0.0,1.0,0.0),.065,mark);
+    wound(u_wounds[0],r,vec3(-.255,1.47,.02),vec3(.09,.12,.15),vec3(-.2,.92,.32),vec3(.60,.30,.74),vec3(0.0,1.0,0.0),.052,mark);
+    wound(u_wounds[3],r,vec3(.030,1.965,.09),vec3(.09,.09,.12),vec3(.45,.89,0.0),vec3(.89,-.45,0.0),vec3(0.0,.95,-.30),.026,mark);
+    wound(u_wounds[4],r,vec3(.080,1.24,.12),vec3(.17,.15,.16),vec3(.80,-.60,0.0),vec3(.60,.80,0.0),vec3(0.0,1.0,0.0),.075,mark);
+    wound(u_wounds[5],r,vec3(-.120,.36,.02),vec3(.10,.13,.13),vec3(-.3,.90,.3),vec3(.60,.36,.70),vec3(0.0,1.0,0.0),.060,mark);
+    // Blood dries on the hand that pressed the wounds shut.
+    if(r.x<-.15&&r.z>.235&&r.y<1.15)mark.z=max(mark.z,min(1.0,.55+u_grime)*step(.01,u_grime)*smoothstep(.56-.24*u_grime,.64-.18*u_grime,noise(r.xz*41.0+r.y*37.0)*.6+noise(vec2(r.x-r.y,r.z)*113.0)*.4));
+    if(u_stump>.5&&r.x>.165){float low=smoothstep(1.50,1.48,r.y+(mud-.5)*.012);mark.w=max(mark.w,low*(.82+.18*smoothstep(-.6,.3,sin((r.y+r.x*.35+(mud-.5)*.02)*150.0))));mark.z=max(mark.z*(1.0-low),low*smoothstep(1.43,1.34,r.y+(noise(r.xz*52.0+r.y*20.0)-.5)*.13));}
+    // Bare skin through the torn cloth, the cut itself, then blood and the rag over them.
+    color=mix(color,vec3(.24,.125,.085),mark.y*(1.0-skin)*.85);color=mix(color,vec3(.062,.0045,.0035),max(mark.z*.80*(1.0-mark.w),mark.y*.45));color=mix(color,vec3(.115,.005,.004),mark.x);
+    if(mark.w>0.0)color=mix(color,mix(vec3(.27,.24,.19)*(1.0-.45*mud*u_grime),vec3(.085,.007,.005),mark.z*.92)*mark.w,step(.01,mark.w));
+    rough=mix(rough,.30,max(mark.x,mark.z*.5*(1.0-mark.w)));shine=mix(shine,.9,max(mark.x,mark.z*.5*(1.0-mark.w)));}}
   else if(u_outfit>2.5)color=mix(vec3(l),color,.55)*.42;
   else color=mix(mix(vec3(l),color,.30)*.34*(.75+.5*noise(v_local.xy*27.0)),color*.68,skin);}
  if(u_actorMode>.5){vec2 uv=u_uvA.xy+vec2(clamp(v_local.x+.5,0.0,1.0),1.0-clamp(v_local.y,0.0,1.0))*u_uvB.xy;vec4 texel=u_actorMode<1.5?texture2D(u_hiker,uv):texture2D(u_creature,uv);color=mix(color,toLinear(texel.rgb),texel.a*.72);}
