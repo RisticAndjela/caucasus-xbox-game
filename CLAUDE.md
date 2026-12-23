@@ -15,7 +15,7 @@ The aim is dread, not jumpscares. The watcher and the effects in `src/unease.js`
 - A new building or wall-sized object must also go in `LANDMARK_SOLIDS` (`src/landmarks.js`) with a height. Movement, creature routes, sight lines, camera and spawn checks use it.
 - New `hasClearSight` calls in `src/game.js` need `blocked:throughBuilding`, or characters see through houses.
 - Creatures never enter bunkers. Houses cannot be entered; the old tower can, by its south door.
-- New HUD text needs a key label for both keyboard and controller (`.key` / `.pad-key`). Show things only when they matter.
+- New HUD text needs a key label for both keyboard and controller (`.key` / `.pad-key`). Show things only when they matter. The main target is Edge on Xbox Series S (`src/console.js`): no action may depend only on Menu or View.
 - Light and fog colors belong in `src/atmosphere.js`, rendering passes in `src/renderer.js`, trees and grass in `src/nature.js`. What is in sight, ground chunks and grass tiles are in `src/view.js`; new things drawn far away need an `inView` check.
 - Baked characters are in `assets/actors/<name>/` and are loaded by the list in `src/game.js`. Filip and the creature are packed with `tools/pack_actor.py`; which pose shows is decided in `src/actor-motion.js`. Animals are in `src/wildlife.js`: Vakho's flock with its dog and goat stays, the others visit and leave when something is near, without any text or sound.
 - The intro is `src/prologue.js` (story steps), `src/plane.js` (the plane) and `src/lessons.js` (controls taught on the ground). It runs in its own mode, `intro`, and must not touch saves. What falls beside Filip is never mentioned.

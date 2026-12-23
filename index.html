@@ -19,7 +19,7 @@
   <div id="edge-dread" aria-hidden="true"></div>
   <div class="top-left">
     <div id="place" class="fade"><div id="location">Caucasus wilderness</div><div class="place-detail"><span id="weather-status">09:00, light clouds</span><span id="coordinates">0 / 0</span></div></div>
-    <div id="objective" class="fade"><div id="active-mission"></div><div class="place-detail"><span><kbd class="key">J</kbd><kbd class="pad-key">View, Y</kbd> Journal</span><span class="full-only">Traces <b id="clue-count">0 / 3</b></span></div></div>
+    <div id="objective" class="fade"><div id="active-mission"></div><div class="place-detail"><span><kbd class="key">J</kbd><kbd class="pad-key">D-pad up, Y</kbd> Journal</span><span class="full-only">Traces <b id="clue-count">0 / 3</b></span></div></div>
   </div>
   <canvas id="compass" class="fade" width="840" height="68" aria-hidden="true"></canvas>
   <canvas id="mini-map" class="full-only" width="160" height="160" aria-label="Small map"></canvas>
@@ -34,7 +34,7 @@
   <div id="grab-prompt" class="hidden" aria-live="assertive"><div>Break free</div><kbd class="key">F</kbd><kbd class="pad-key">X</kbd><div id="grab-count" aria-hidden="true"></div></div>
   <div id="danger" class="full-only" aria-live="polite"></div>
   <div id="controls-hint" class="fade">
-    <span><kbd class="key">Shift</kbd><kbd class="pad-key">L3</kbd> Run</span><span><kbd class="key">Ctrl</kbd><kbd class="pad-key">LT</kbd> Sneak</span><span><kbd class="key">R</kbd><kbd class="pad-key">RT</kbd> Light</span><span><kbd class="key">M</kbd><kbd class="pad-key">View</kbd> Map</span><span><kbd class="key">Esc</kbd><kbd class="pad-key">Menu</kbd> All controls</span>
+    <span><kbd class="key">Shift</kbd><kbd class="pad-key">L3</kbd> Run</span><span><kbd class="key">Ctrl</kbd><kbd class="pad-key">LT</kbd> Sneak</span><span><kbd class="key">R</kbd><kbd class="pad-key">RT</kbd> Light</span><span><kbd class="key">M</kbd><kbd class="pad-key">D-pad up</kbd> Map</span><span><kbd class="key">Esc</kbd><kbd class="pad-key">R3</kbd> All controls</span>
   </div>
   <div id="message" aria-live="polite"></div>
   <div id="crosshair" class="fade" aria-hidden="true"></div>
@@ -51,6 +51,7 @@
   <p class="start-footer">Best played in the dark, with headphones. <span id="input-status">Keyboard and mouse</span></p>
 </div>
 
+<div id="pad-notice" class="fade" aria-live="polite"></div>
 <div id="lesson" class="fade" aria-live="polite"><kbd id="lesson-key"></kbd><span id="lesson-text"></span></div>
 <div id="skip-hint" class="fade"><kbd class="key">Enter</kbd><kbd class="pad-key">R3</kbd> Hold to skip<i id="skip-bar"></i></div>
 
@@ -82,6 +83,8 @@
     <div><dt><kbd class="key">Z</kbd><kbd class="pad-key">D-pad left</kbd></dt><dd>Eat</dd></div>
     <div><dt><kbd class="key">V</kbd><kbd class="pad-key">D-pad right</kbd></dt><dd>Drink</dd></div>
     <div><dt><kbd class="key">C</kbd><kbd class="pad-key">Y</kbd></dt><dd>Change camera</dd></div>
+    <div><dt><kbd class="key">M</kbd><kbd class="pad-key">D-pad up</kbd></dt><dd>Map</dd></div>
+    <div><dt><kbd class="key">Esc</kbd><kbd class="pad-key">R3</kbd></dt><dd>Pause</dd></div>
   </dl>
 </div>
 
