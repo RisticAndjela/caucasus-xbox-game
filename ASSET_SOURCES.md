@@ -62,4 +62,25 @@ The game attempts to load these local sound files after a user starts it. Proced
 
 ## The video on the phone
 
-`assets/phone/last-set.webm` and its still `last-set.webp` were made for this game: filmed inside the game with its own models (`tools/film_last_set.mjs`), with music, crowd and sound synthesized by `tools/score_last_set.py`. Some of the screams are the CC0 scream listed above under Sound effects, at different speeds. Nothing was added from other sources.
+`assets/phone/last-set.webm` and its still `last-set.webp` were made for this game: filmed inside the game with its own models (`tools/film_last_set.mjs`), then given sound by `tools/score_last_set.py`. Every sound is a real recording or finished music from Freesound, cut, layered and tuned there. All are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (checked on each page, 2026-12-23); the MP3 previews were used, and the tool fetches them again when needed.
+
+| Recording | Author | Heard as |
+| --- | --- | --- |
+| [Dark Warehouse Beat 129bpm](https://freesound.org/people/CVLTIV8R/sounds/806650/) | CVLTIV8R | the DJ's music |
+| [Straight Techno Beat .wav](https://freesound.org/people/Teacoma/sounds/342410/) | Teacoma | hi-hats over it |
+| [Gig audience.wav](https://freesound.org/people/BeeProductive/sounds/379280/) | BeeProductive | audience |
+| [People on a party](https://freesound.org/people/unfa/sounds/207994/) | unfa | puzzled voices when the music stops |
+| [gasps small crowd.wav](https://freesound.org/people/dreamstobecome/sounds/439258/) | dreamstobecome | gasp when the lights go out |
+| [Crowd in panic](https://freesound.org/people/IENBA/sounds/491405/) | IENBA | panic |
+| [Oozlum_-_Group_of_women_and_man_screaming](https://freesound.org/people/oozlum/sounds/249671/) | oozlum | group scream |
+| [woman scream.wav](https://freesound.org/people/starnezio/sounds/609973/) | starnezio | scream |
+| [ScreamTeenageQueens AUDIO2601](https://freesound.org/people/johntrap/sounds/850492/) | johntrap | single screams, and the one that is cut off |
+| [Footsteps_running.wav](https://freesound.org/people/gabitomed/sounds/514585/) | gabitomed | people running |
+| [Kill Switch (Large Breaker Switch) .WAV](https://freesound.org/people/EchoCinematics/sounds/131599/) | EchoCinematics | lights |
+| [BODY FALL - V HVY - DIRT](https://freesound.org/people/leonelmail/sounds/504626/) | leonelmail | the fall |
+| [Dragging a body across a concrete floor 2](https://freesound.org/people/PostProdDog/sounds/578493/) | PostProdDog | dragging |
+| [FXLM neon lights flicker bathroom.wav](https://freesound.org/people/LudwigMueller/sounds/202612/) | LudwigMueller | hum of the lamp |
+| [vinyl - out 05.wav](https://freesound.org/people/Anthousai/sounds/398817/) | Anthousai | the record at its end |
+| [Strong Wind](https://freesound.org/people/florianreichelt/sounds/459981/) | florianreichelt | night air |
+| [Male Breathing Slow](https://freesound.org/people/Kodack/sounds/271045/) | Kodack | breathing |
+| [Barefoot_walking_footsteps_wooden_floor.wav](https://freesound.org/people/EricsSoundschmiede/sounds/396055/) | EricsSoundschmiede | bare feet on the stage |
