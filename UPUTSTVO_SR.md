@@ -64,6 +64,10 @@ Na blagim padinama idi napred; strmije označene staze usporavaju uspon. Na manj
 
 **Čuvanje:** igra pokušava automatski da čuva tragove, prikupljene predmete, inventar, zdravlje, vreme u igri, vremenske prilike i poslednju aktiviranu kontrolnu tačku u lokalnom prostoru pregledača: posle važnih radnji i otprilike na svakih 20 sekundi tokom igranja. Posle ponovnog otvaranja iste adrese pritisni CONTINUE EXPEDITION; Filip se vraća na poslednju kontrolnu tačku, ili na početak ako nije aktivirao kamp. Sejv je vezan za isti pregledač i adresu: promena porta, drugog računara, brisanje podataka ili privatni režim mogu ga učiniti nedostupnim. Pregledač može i blokirati čuvanje; na kampu će tada pisati SAVE UNAVAILABLE. NEW EXPEDITION (ili Y na početnom ekranu kada je kontroler povezan) briše postojeći sejv tek posle potvrde.
 
+## Razgovori
+
+Svakom čoveku možeš da postaviš više pitanja. Prve dve linije su odluka i mogu biti konačne, a pitanja ispod njih nisu. Odgovori otkrivaju priču, otvaraju nova pitanja za druge ljude i zapisuju se u dnevnik (J), a neka mesta se sama obeleže na mapi. „Ask what to do next“ daje nagoveštaj za misije koje još nisu gotove. Nova misija **The Man Who Came Back** otvara se kada nekog pitaš za avion. Biraš brojevima, mišem ili sa D-pad i A.
+
 ## Dvolični likovi i osećaj da te neko posmatra
 
 Neki ljudi i životinje Filipu iskreno pomažu i iskreno mu štete: pastir Vakho (staza ka selu), Tamar (kod jezera), osedlani konj u kampu, krava u selu i dete na stazi iza tihog gaja, kada Elene stigne kući. Razgovaraj sa njima više puta, jer se priča nastavlja. Dnevnik (J) beleži šta je Filip shvatio.
