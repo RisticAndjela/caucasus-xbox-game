@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {createUi} from '../src/ui.js';
+import {createUi,OPENING_CARDS,wakingLine} from '../src/ui.js';
+import {recordTrail,followingSteps} from '../src/ui-map.js';
 import {createSurvival} from '../src/survival.js';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../style.css',import.meta.url),'utf8');
 function setup(stored={}){let time=0;const nodes=new Map(),listeners=new Map();
@@ -18,3 +19,7 @@ test('the choice to keep all information on screen is remembered',()=>{const t=s
 test('erasing progress needs a second press soon after the first',()=>{const t=setup();assert.equal(t.ui.confirmErase(),false);t.wait(7);assert.equal(t.ui.confirmErase(),false);t.wait(1);assert.equal(t.ui.confirmErase(),true);assert.equal(t.ui.confirmErase(),false);});
 test('the tower doorway changes only while the title is left alone',()=>{const t=setup(),g={...play(),mode:'start'};t.ui.mode('start');t.ui.update(g);assert.equal(t.on('doorway-a'),false);t.wait(45);t.ui.update(g);assert.equal(t.on('doorway-a'),true);t.wait(40);t.ui.update(g);assert.equal(t.on('doorway-b'),true);t.ui.menuInput(1);assert.equal(t.on('doorway-b'),false);});
 test('every interface asset named in the page and stylesheet is bundled',()=>{for(const [,path] of (html+css).matchAll(/\.\/(assets\/ui\/[\w.-]+)/g))assert.ok(existsSync(new URL('../'+path,import.meta.url)),path);});
+test('title cards play in order, lift by themselves and can be skipped',()=>{const t=setup(),g=play();t.ui.mode('playing');t.ui.cards(OPENING_CARDS);const seen=[];for(let i=0;i<80&&t.ui.veiled;i++){t.wait(.15);t.ui.update(g,{});const text=t.$('veil-text').textContent;if(text&&seen.at(-1)!==text)seen.push(text);}assert.deepEqual(seen,OPENING_CARDS);assert.equal(t.ui.veiled,false);assert.equal(t.on('veil'),false);
+ t.ui.cards(['a']);t.wait(.2);t.ui.lift();t.ui.update(g,{});assert.equal(t.ui.veiled,true,'the key that started the game does not skip the cards');t.wait(1);t.ui.lift();t.ui.update(g,{});assert.equal(t.ui.veiled,false);});
+test('waking up is told differently each time',()=>{assert.notEqual(wakingLine(0),wakingLine(1));assert.ok(wakingLine(99));});
+test('steps on the map follow Filip only once something is interested in him, and never reach him',()=>{const trail=[],g={x:0,z:0,bonds:{watched:0}};for(let i=0;i<40;i++){g.x=i*15;recordTrail(trail,g);}assert.equal(trail.length,40);assert.equal(followingSteps(trail,g).length,0);g.bonds.watched=1;const far=followingSteps(trail,g).length;g.bonds.watched=7;const near=followingSteps(trail,g).length;assert.ok(far>0&&near>far&&near<=37);g.x=2000;recordTrail(trail,g);assert.equal(trail.length,1,'a sudden move starts a new trail');});
