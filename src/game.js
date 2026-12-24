@@ -29,7 +29,7 @@ import {BUNKERS,insideBunker,nearBunker,resolveBunkerMotion,makeBunkerGeometry} 
 import {createAudio} from './audio.js';
 import {createUi,renderJournal,OPENING_CARDS,wakingLine} from './ui.js';
 import {ALTITUDE,createPrologue,beginPrologue,endPrologue,advancePrologue,currentLesson,cabinEye,cabinRoll,cloudAt,cloudCards,airStreaks,lanterns} from './prologue.js';
-import {NAV_LIGHTS,makeCabinGeometry,makeHullGeometry,makeDoorGeometry,makeOldDoorGeometry,makeYokeGeometry,makeLightsGeometry,makeDialsGeometry} from './plane.js';
+import {NAV_LIGHTS,makeCabinGeometry,makeHullGeometry,makeDoorGeometry,makeOldDoorGeometry,makeYokeGeometry,makeLightsGeometry,makeDialsGeometry,makeClothGeometry,CARGO} from './plane.js';
 import {createLessons,beginLessons,endLessons,lessonsActive,advanceLessons} from './lessons.js';
 import {recordTrail,followingSteps,makeMapCache,drawPaperMap,drawSmallMap,drawCompass} from './ui-map.js';
 import {createTalk,talkTopics,askTopic,talkJournal} from './talk.js';
@@ -697,12 +697,13 @@ function updateFog(dt){
  if(fog.strength<.08)fog.notified=false;
  // World-space fog and precipitation are rendered with the scene.
 }
-const cabinMesh=upload(makeCabinGeometry()),hullMesh=upload(makeHullGeometry()),doorMesh=upload(makeDoorGeometry()),oldDoorMesh=upload(makeOldDoorGeometry()),yokeMesh=upload(makeYokeGeometry()),bulbMesh=upload(makeLightsGeometry()),dialMesh=upload(makeDialsGeometry());
+const cabinMesh=upload(makeCabinGeometry()),clothMesh=upload(makeClothGeometry()),hullMesh=upload(makeHullGeometry()),doorMesh=upload(makeDoorGeometry()),oldDoorMesh=upload(makeOldDoorGeometry()),yokeMesh=upload(makeYokeGeometry()),bulbMesh=upload(makeLightsGeometry()),dialMesh=upload(makeDialsGeometry());
 // Dead of night, the moon behind torn cloud.
 const PROLOGUE_WEATHER={hour:1.4,type:'cloudy',cloud:.42,rain:0,snow:0,wind:.6,flash:0};
 const planeMatrix=()=>{const gone=prologue.plane;return multiply(model(planeBase.x,planeBase.y-gone*.10,planeBase.z-gone),multiply(rotateZ(-Math.min(.5,gone*.02)),rotateX(-Math.min(.22,gone*.006))));};
 function drawPlane(shadow){const at=planeMatrix(),p=prologue,inside=p.stage!=='fall'||p.stepTime<1.5,power=p.engine>.02?p.lights:0;actorMaterial(0);gl.uniform1f(loc.material,0);draw(hullMesh,at);if(!inside)return;
- draw(cabinMesh,at);draw(doorMesh,p.open?multiply(at,model(.10,.02,-1.42)):at);for(const s of [-1,1])draw(yokeMesh,multiply(at,multiply(model(s*.46,1.02,-5.72),rotateZ(Math.sin(p.time*.7)*.22+(p.open?.5:0)))));
+ if(!shadow)gl.uniform1f(loc.material,16);draw(cabinMesh,at);draw(doorMesh,p.open?multiply(at,model(.10,.02,-1.42)):at);for(const s of [-1,1])draw(yokeMesh,multiply(at,multiply(model(s*.46,1.02,-5.72),rotateZ(Math.sin(p.time*.7)*.22+(p.open?.5:0)))));if(!shadow)gl.uniform1f(loc.material,17);draw(clothMesh,at);
+ if(scene.instanced&&things.color.ready&&p.stage!=='fall')withThings(()=>{for(const [name,x,y,z,turn,scale] of CARGO)if(thingMeshes[name]){let t=objectLooks.get('cargo'+z);if(!t){t={name,scale,turn,x:planeBase.x+x,y:planeBase.y+y,z:planeBase.z+z};objectLooks.set('cargo'+z,t);}drawThing(t);}});gl.uniform1f(loc.material,0);
  if(shadow)return;gl.uniform1f(loc.material,10);gl.uniform3fv(loc.tint,NO_TINT.map(()=>.03+1.1*power));draw(bulbMesh,at);gl.uniform3fv(loc.tint,NO_TINT.map(()=>.02+.35*power));draw(dialMesh,at);gl.uniform3fv(loc.tint,NO_TINT);gl.uniform1f(loc.material,0);}
 function drawFalling(){const p=prologue,body=actorAssets.filip,t=p.stepTime;gl.uniform1f(loc.material,0);actorMaterial(0);
  if(body){const cycle=t*4.2,i=Math.floor(cycle)%8;gl.uniform1f(loc.outfit,1);draw({...actorPart(body,'whole'),frame:i,nextFrame:(i+1)%8,blend:cycle%1},multiply(multiply(model(game.x,game.y,game.z,modelHeadingForMovement(game.yaw)+Math.PI),multiply(rotateX(1.22+Math.sin(t*1.9)*.22),rotateZ(Math.sin(t*1.37)*.38))),model(0,-1,0)));gl.uniform1f(loc.outfit,0);}

@@ -70,7 +70,7 @@ blotch = noise(14) * .45 + noise(45) * .3 + noise(160) * .25
 grain = blur(noise(1024), .6)
 lum = color.mean(2, keepdims=True)
 tint = np.ones((S, S, 3), 'f4')
-for m, c in ((jacket, (.84, .83, .81)), (trousers, (1.20, 1.10, .95)), (pack, (1.02, 1.12, .92))):
+for m, c in ((jacket, (.84, .83, .81)), (trousers, (.88, .82, .73)), (pack, (1.02, 1.12, .92))):
     tint = tint * (1 - m[..., None]) + np.array(c, 'f4') * m[..., None]
 cloth = (color * .5 + lum * .5) * tint * (.72 + .56 * blotch[..., None]) * (.80 + .40 * grain[..., None])
 cloth *= (1 + np.where(bulge > 0, bulge * .75, bulge * .70))[..., None]
