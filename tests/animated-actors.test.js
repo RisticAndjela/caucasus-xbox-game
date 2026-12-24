@@ -15,13 +15,13 @@ test('people turn their head to Filip before their body, and let go when he leav
  attend(n,{x:4,z:0},.2);assert.ok(n.motion.gaze>.2);assert.ok(n.motion.heading<.3);for(let i=0;i<60;i++)attend(n,{x:4,z:0},.1);assert.ok(Math.abs(n.motion.heading-Math.PI/2)<.1);
  for(let i=0;i<80;i++)attend(n,{x:90,z:0},.1);assert.ok(Math.abs(n.motion.gaze)<.01);});
 
-test('Filip and the creature are complete packed models',()=>{for(const [name,frames,textures] of [['filip',12,['color.png','normal.jpg']],['creature',24,['color.jpg','normal.jpg']]]){
+test('Filip and the creature are complete packed models',()=>{for(const [name,frames,textures] of [['filip',2,['color.png','normal.jpg']],['creature',24,['color.jpg','normal.jpg']]]){
  const base=new URL(`../assets/actors/${name}/`,import.meta.url),meta=JSON.parse(readFileSync(new URL('actor.json',base))),raw=readFileSync(new URL('actor.bin',base)),layout=packedLayout(meta);
  assert.equal(meta.frames,frames);assert.equal(raw.length,layout.total);assert.equal(meta.count%3,0);assert.ok(meta.vertices<65536);
  for(let i=0;i<meta.count;i++)assert.ok(raw.readUInt16LE(layout.index+i*2)<meta.vertices);
  for(let f=0;f<frames;f++){let low=9,high=0;for(let v=0;v<meta.vertices;v++){const y=raw.readFloatLE(f*layout.frame+v*16+4);low=Math.min(low,y);high=Math.max(high,y);}assert.ok(low>-.02&&low<.05,`${name} ${f} stands on the ground`);if(name==='filip')assert.ok(high>1.9);else assert.ok(f<12?high>1.8:high<1.7);}
  for(const texture of textures)assert.ok(statSync(new URL(texture,base)).size>1000);
- if(name==='filip'){assert.equal(meta.grip.length,12);const {whole,armLost}=meta.parts;assert.equal(whole[0],0);assert.ok(armLost[0]>0&&armLost[0]+armLost[1]===meta.count);}
+ if(name==='filip'){assert.equal(meta.grip.length,2);const {whole,armLost}=meta.parts;assert.equal(whole[0],0);assert.ok(armLost[0]>0&&armLost[0]+armLost[1]===meta.count);}
 }});
 test('changing pose or posture blends from the pose that was shown',()=>{const m=createMotion();advanceMotion(m,{},1);const shown=motionPose(m),before=shown.blend<.5?shown.frame:shown.nextFrame;
  advanceMotion(m,{base:CREATURE_CRAWL,walking:true,cycles:.1},.01);let p=motionPose(m);assert.equal(p.frame,before);assert.ok(p.blend<.01);assert.ok(p.nextFrame>=CREATURE_CRAWL&&p.nextFrame<CREATURE_CRAWL+8);

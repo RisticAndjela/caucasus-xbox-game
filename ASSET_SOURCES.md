@@ -41,7 +41,15 @@ The houses, towers and chapel are procedural geometry (`src/buildings.js`). Thei
 - `assets/actors/crow`, `sheep`, `deer`, `fox`: [Hooded Crow](https://tevy.dev/models/hooded-crow), [Sheep](https://tevy.dev/models/sheep), [Roe Deer](https://tevy.dev/models/roe-deer) and [Red Fox](https://tevy.dev/models/red-fox), Tevy, CC0 1.0; simplified, with baked poses.
 - `assets/actors/wolf`, `sheepdog`, `raven`, `goat`, `bear`: [Black Wolf](https://mint.gg/models/black-wolf), [Border Collie Sheepdog](https://mint.gg/models/border-collie-sheepdog), [Common Raven](https://mint.gg/models/common-raven) (darkened), [Black Goat](https://mint.gg/models/black-goat) and [Walking Brown Bear](https://mint.gg/models/walking-brown-bear), Mint, CC0 1.0; static originals, simplified, with motion made for this game.
 
-`tools/pack_actor.py` turns the baked poses into the smaller indexed files the game loads, closes the sleeve of the lost arm and curls Filip's right hand round the sabre.
+### Filip's movements
+
+`assets/actors/filip/motion.bin` is made by `tools/motion/`, put onto Filip's own skeleton:
+
+- Walking, jogging, running, jumping, landing and leaping, and how he stands at a rock: recordings of real people from the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) (takes 35_01, 35_17, 09_01, 16_01, 49_04 and 14_33), in the BVH conversion by Bruce Hahne (cgspeed). CMU allows copying, changing and redistributing the data, also in products that are sold; only the data itself may not be resold as such. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+- Crouching, creeping, the long fall, pulling himself up, kneeling to a wound, flinching and the blows with the sabre: [Universal Animation Library](https://opengameart.org/content/universal-animation-library) and [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) by Quaternius, CC0 1.0.
+- Holds on the rock, feet on slopes, leaning, limping, breathing and looking about are worked out in `src/filip-moves.js`.
+
+`tools/pack_actor.py` turns the baked poses into the smaller indexed files the game loads; its functions that close the sleeve of the lost arm and curl Filip's right hand round the sabre are used by `tools/motion/build_filip.py`.
 
 ## Sound effects
 

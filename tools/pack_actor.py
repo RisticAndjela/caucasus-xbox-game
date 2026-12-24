@@ -1,14 +1,13 @@
 """Pack baked actor poses into the indexed format the game loads.
 
-    python tools/pack_actor.py filip    <models folder> assets/actors/filip
     python tools/pack_actor.py creature <models folder> assets/actors/creature
     python tools/pack_actor.py sheep    <models folder> assets/actors/sheep
 
 The input is frames.bin with 12 poses of loose triangles (position, normal, uv
 as float32). The output is actor.bin: for each pose, every vertex as three
 float32 and four int8 (position, normal); then one uv pair of float32 per vertex;
-then uint16 indices. actor.json holds the counts, the index ranges of the parts
-and, for Filip, where his right hand is in each pose. Needs numpy, and meshoptimizer for
+then uint16 indices. actor.json holds the counts. Filip himself is made by
+tools/motion/build_filip.py, which uses stump and close_right_hand from here. Needs numpy, and meshoptimizer for
 the animals.
 """
 import json
@@ -195,17 +194,7 @@ def write(folder, frames, index, extra):
 
 def main(name, models, out):
     models, out = Path(models), Path(out)
-    if name == 'filip':
-        frames, index = weld(read(models / 'filip'))
-        parts = json.loads((models / 'filip' / 'meta.json').read_text())['parts']
-        body, arm = (np.arange(a, a + n) for a, n in (parts['body'], parts['leftForearm']))
-        frames, cap = stump(frames, index, arm)
-        grips = close_right_hand(frames, index)
-        # Forearm, body, stump: either end can be left out of one draw call.
-        whole = np.concatenate([index[arm], index[body], cap])
-        n = len(index)
-        write(out, frames, whole, {'parts': {'whole': [0, n], 'armLost': [len(arm), len(body) + len(cap)]}, 'grip': grips})
-    elif name == 'creature':
+    if name == 'creature':
         # Both postures share one surface, so the game can blend between them.
         both = np.concatenate([read(models / 'creature_upright'), read(models / 'creature')])
         write(out, *weld(both), {'postures': {'upright': 0, 'crawl': 12}})
