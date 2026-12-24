@@ -7,7 +7,7 @@ window.LENGTH=20.125;
 const smooth=(a,b,t)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k);},wobble=(t,k)=>Math.sin(t*1.7+k)*.6+Math.sin(t*2.9+k*2.3)*.3+Math.sin(t*5.3+k*4.1)*.1;
 const BEAT=60/124,LIGHTS=['#ff2a6d','#24c8ff','#8b3dff','#ff7a1f'];
 // The crowd: each has a place, a face and a way of dancing.
-const chance=n=>{const v=Math.sin(n*127.1+31.7)*43758.5453;return v-Math.floor(v);},WHO=['vakho','nino','dato','stranger','luka','nino','vakho'];
+const chance=n=>{const v=Math.sin(n*127.1+31.7)*43758.5453;return v-Math.floor(v);},WHO=window.WHO=['vakho','nino','dato','ana','luka','maia','tamar'];
 const FRONT=[],BEHIND=[];
 for(let row=0;row<4;row++)for(let i=0;i<8;i++){const n=row*8+i;FRONT.push({n,x:(i-3.5)*.68+(row%2)*.34+(chance(n)-.5)*.26,z:3.1+row*.98+(chance(n+50)-.5)*.3,facing:Math.PI,phone:[2,12,21].includes(n)});}
 [[-3.3,-3.3],[-2.2,-2.6],[-1.45,-4.1],[1.3,-3.0],[2.1,-4.0],[2.9,-2.6],[3.7,-3.7],[.55,-4.7],[-2.8,-4.9]].forEach(([x,z],i)=>BEHIND.push({n:40+i,x,z,facing:(chance(i+9)-.5)*.7,phone:false}));
@@ -23,7 +23,7 @@ function person(p,t){
 // Those who stand behind the phone's owner at the end do not move at all.
 const STILL=[[-1.7,13.4],[-.75,14.6],[1.45,13.1],[2.3,14.9],[-2.6,15.6],[.35,16.4],[3.1,16.8]].map(([x,z],i)=>({who:WHO[i%5],x,z,heading:Math.PI+x*.05,size:1,tint:[.5,.52,.55],frame:8,next:9,blend:.3}));
 const peopleAt=t=>[...FRONT,...BEHIND].map(p=>person(p,t)).filter(p=>Math.abs(p.x)<12);
-window.shotAt=t=>{const s=takeAt(t);if(t<12.2)s.people=peopleAt(t);if(s.selfie)s.people=STILL;if(t<15.7){s.zoom=1.02+.34*smooth(0,6.4,t);s.lift=.40;s.rig={from:[.6,6.4,6.5],to:[.05,1.45,-2.2],power:1.7};}return s;};
+window.shotAt=t=>{const s=takeAt(t);if(t<12.2)s.people=peopleAt(t);if(s.selfie)s.people=STILL;if(t<15.7){s.zoom=1.02+.34*smooth(0,6.4,t);s.lift=.40;s.rig={from:[.6,6.4,6.5],to:[.05,1.45,-2.2],power:2.3};}return s;};
 const takeAt=t=>{
  const shake=t<7?1:t<8.6?.75:t<12.2?2.4:t<17.4?.75:.25,s={x:.5+wobble(t,1)*.10*shake,y:2.62+wobble(t,2)*.05*shake,z:8.0-smooth(0,6,t)*.7,yaw:-.02+wobble(t,3)*.035*shake,pitch:-.13+wobble(t,4)*.028*shake,light:true,bright:false,dj:'stands',grade:'brightness(.80) contrast(1.10)'};
  if(t<7.4){const slow=t<6.6?t:6.6+(t-6.6)*.5,p=(slow/BEAT)%1,down=Math.pow(1-p,1.6);s.beat=t<7.2?down:0;s.sway=Math.sin(slow/BEAT*Math.PI/2)*.07;s.turn=Math.sin(slow*.8)*.22;s.y+=down*.025;return s;}
@@ -34,7 +34,7 @@ const takeAt=t=>{
  if(t<17.4){const k=smooth(15.7,17,t);s.yaw+=k*1.92;s.pitch-=k*.30;s.x+=k*3.4;s.y-=k*.45;return s;}
  if(t<17.75){s.light=false;s.dark=true;return s;}
  // The front camera: held out at arm's length, looking back.
- return {x:.4+wobble(t,1)*.012,y:1.62+wobble(t,2)*.010,z:9.2,yaw:wobble(t,3)*.006+Math.PI,pitch:-.02+smooth(18,19.9,t)*.34+wobble(t,4)*.006,light:true,bright:false,dj:'lies',grade:'brightness(1.1) contrast(1.05) saturate(.75)',self:{x:.42,z:10.25,heading:Math.PI,blend:smooth(17.7,20.1,t)*.4},selfie:true};
+ return {x:.4+wobble(t,1)*.012,y:1.62+wobble(t,2)*.010,z:9.2,yaw:wobble(t,3)*.006+Math.PI,pitch:-.02+smooth(18,19.9,t)*.34+wobble(t,4)*.006,light:true,bright:false,dj:'lies',grade:'brightness(1.3) contrast(1.05) saturate(.8)',self:{x:.42,z:10.25,heading:Math.PI,blend:smooth(17.7,20.1,t)*.4},selfie:true};
 };
 window.paintLights=(g,t,s,w,h)=>{
  if(t<7.4&&!s.dark){const b=Math.floor((t<6.6?t:6.6+(t-6.6)*.5)/BEAT),p=((t<6.6?t:6.6+(t-6.6)*.5)/BEAT)%1,power=(.55+.75*Math.pow(1-p,2))*(1-smooth(6.7,7.4,t));
