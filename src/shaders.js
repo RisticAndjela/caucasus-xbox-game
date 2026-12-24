@@ -240,7 +240,7 @@ if(u_material>14.5){color=mix(vec3(dot(color,vec3(.33))),color,.72);float grime=
  else if(u_material>12.5&&u_material<13.5){color*=v_color*.72;occlusion=v_color.g;float green=smoothstep(.50,.80,noise(v_world.xz*1.7+v_world.y*.9)*.5+noise(v_world.zy*5.0)*.25+.22*n.x+.45*exp(-max(v_local.y,0.0)*22.0));color=mix(color,vec3(.034,.046,.016)*(.6+.8*noise(v_world.xy*13.0+v_world.z*9.0)),green*.70);
   float wetness=clamp(.25+u_wet,0.0,1.0);color*=1.0-.40*wetness;rough=mix(.85,.45,wetness);shine=.3+.6*wetness;}
  // The creature's skin is black and running wet.
- if(u_wetSkin>.5){float slick=smoothstep(.35,.75,noise(vec2(v_uv.x*46.0,v_uv.y*17.0))*.6+noise(v_uv*130.0)*.4);color=color*.6+vec3(.0006);rough=mix(.58,.34,slick);shine=.10+.38*slick;}
+ if(u_wetSkin>.5){float slick=smoothstep(.35,.75,noise(vec2(v_uv.x*46.0,v_uv.y*17.0))*.6+noise(v_uv*130.0)*.4);color=color*.75+vec3(.0008);rough=mix(.50,.24,slick);shine=.28+.75*slick;}
  // Lights: sun or moon with its shadow, the sky, bounce, lightning, the torch.
  float ndl=dot(n,u_lightDir),lit=sunLit(v_world,normalize(v_normal));
  float direct=mix(max(ndl,0.0),max(ndl*.6+.4,0.0),through)+through*.6*pow(max(dot(rayDir,u_lightDir),0.0),5.0);
@@ -249,7 +249,7 @@ if(u_material>14.5){color=mix(vec3(dot(color,vec3(.33))),color,.72);float grime=
  vec3 result=color*(u_lightColor*direct*lit+ambient)*dark;
  result+=u_lightColor*lit*max(ndl,0.0)*specular(n,toEye,u_lightDir,rough)*shine*.22*dark;
  // At a low angle wet ground mirrors the dark woods at the foot of the sky.
- float fresnel=pow(1.0-max(dot(n,toEye),0.0),5.0),lift=reflect(rayDir,n).y;result+=(u_skyLight*.8+u_fogColor*.5)*mix(.30,1.0,smoothstep(.03,.34,lift+RIPPLE))*fresnel*shine*(1.0-rough)*occlusion*dark;
+ float fresnel=mix(pow(1.0-max(dot(n,toEye),0.0),5.0),.035+.55*pow(1.0-max(dot(n,toEye),0.0),3.0),u_wetSkin),lift=reflect(rayDir,n).y;result+=(u_skyLight*.8+u_fogColor*.5)*mix(.30,1.0,smoothstep(.03,.34,lift+RIPPLE))*fresnel*shine*(1.0-rough)*occlusion*dark;
  if(u_lampOn>.01){vec3 l=v_world-u_lampPos;float d=length(l),cone=lampCone(l);if(d<70.0&&cone>.001){vec3 toLamp=-l/max(d,.01);float facing=max(dot(n,toLamp),0.0);facing=mix(facing,.35+.65*facing,through);
   float seen=0.0;for(int i=0;i<LAMP_TAPS;i++){float a=hash(gl_FragCoord.xy+float(i))*6.2832;seen+=lampLit(v_world+normalize(v_normal)*.05+vec3(cos(a),sin(a*1.7),sin(a))*.018*(1.0+d*.12),.0014);}
   float power=cone*u_lampOn*seen/float(LAMP_TAPS)/(1.0+.05*d+.0034*d*d)*mix(.36,1.0,smoothstep(.7,4.5,d));
