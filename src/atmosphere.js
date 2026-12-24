@@ -19,7 +19,7 @@ export function atmosphere(weather,dread=0){
  return {day,night:1-day,
   dir:byDay?sun:moon,moon,color:byDay?sunlight:moonlight,
   sky:mix3([.0165,.0235,.0310],mix3([.235,.300,.345],[.205,.245,.262],cloud),day).map((v,i)=>v*mix(1,[1.0,.84,.78][i],twilight*.5)),
-  ground:mix3([.0060,.0078,.0088],[.075,.080,.074],day),
+  ground:mix3([.0060,.0078,.0088],[.150,.156,.146],day),
   zenith:mix3([.0030,.0060,.0110],mix3([.060,.115,.170],[.085,.110,.122],cloud),day),
   fog,glow:byDay?mix3([.16,.13,.08],[.05,.05,.045],cloud).map((v,i)=>v*day+[.42,.17,.05][i]*twilight*.5*(1-cloud*.5)):[.017,.026,.034].map(v=>v*(1-dread*.6)),
   density,wet,snow:weather.snow,cover:.46+.54*cloud,exposure:mix(3.1,.98,day)};

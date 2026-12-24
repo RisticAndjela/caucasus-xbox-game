@@ -1,13 +1,13 @@
 import {IMPOSTOR} from './nature.js';
-import {PICTURE_VS,WORLD_VS,WORLD_FS,SHADOW_VS,SHADOW_FS,SKY_VS,SKY_FS,CLOUD_FS,MIST_VS,MIST_FS,POST_VS,POST_FS,BLUR_FS} from './shaders.js';
+import {PICTURE_VS,WORLD_VS,WORLD_FS,SHADOW_VS,SHADOW_FS,SKY_VS,SKY_FS,CLOUD_FS,MIST_VS,MIST_FS,POST_VS,POST_FS,BLUR_FS,CORNER_FS,CORNER_LAY_FS} from './shaders.js';
 // The passes of a frame: shadows of the sun or moon, shadows of the torch, sky,
 // world, drifting mist, then film-like finishing. The game draws its own meshes.
 const ATTRIBUTES=['position','normal','nextPosition','nextNormal','color','uv','place','turn'];
 const UNITS={rock:0,surface:1,hiker:2,creature:3,assetTexture:4,surfaceNormal:5,groundNormal:6,grass:7,rockNormal:8,assetNormal:9,sunShadow:10,lampShadow:11,foliage:12,meadowNormal:14,meadow:15};
 // Lower levels save on pixels and shadows. How far the world is drawn stays the same.
 export const QUALITY=[
- {scale:1,sun:2048,lamp:1024,grass:42,meadow:170,mist:22,every:2,near:95,firs:34,scan:60,shades:64,litter:100},
- {scale:.84,sun:1024,lamp:1024,grass:34,meadow:150,mist:13,every:2,near:65,firs:18,scan:40,shades:44,litter:70},
+ {scale:1,corners:2,sun:2048,lamp:1024,grass:42,meadow:170,mist:22,every:2,near:95,firs:34,scan:60,shades:64,litter:100},
+ {scale:.84,corners:2,sun:1024,lamp:1024,grass:34,meadow:150,mist:13,every:2,near:65,firs:18,scan:40,shades:44,litter:70},
  {scale:.66,sun:1024,lamp:512,grass:22,meadow:110,mist:8,every:3,near:45,firs:8,scan:26,shades:22,litter:38,light:true},
  {scale:.52,sun:512,lamp:512,grass:16,meadow:85,mist:5,every:4,near:30,firs:5,scan:18,shades:12,litter:24,light:true}];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m);};
@@ -37,7 +37,7 @@ export function startingLevel(gl,remembered=null,agent=globalThis.navigator?.use
  return /swiftshader|llvmpipe|basic render|software/i.test(name)?3:/intel(?!.*\barc\b)/i.test(name)?2:/intel|radeon\(tm\) graphics|vega \d+ |mali|adreno|powervr/i.test(name)?1:0;}
 
 export function createRenderer(gl,{level=0,locked=false}={}){
- gl.getExtension('OES_standard_derivatives');const instancing=gl.getExtension('ANGLE_instanced_arrays');
+ gl.getExtension('OES_standard_derivatives');const instancing=gl.getExtension('ANGLE_instanced_arrays'),deep=gl.getExtension('WEBGL_depth_texture');
  const compile=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
  function build(vs,fs){const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));ATTRIBUTES.forEach((name,i)=>gl.bindAttribLocation(p,i,'a_'+name));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
   const names=new Set([...(vs+fs).matchAll(/uniform (?:mediump |highp )?\w+ u_(\w+)/g)].map(m=>m[1])),loc={program:p};for(const n of names)loc[n]=gl.getUniformLocation(p,'u_'+n);ATTRIBUTES.forEach((n,i)=>{loc['a_'+n]=i;});
@@ -46,17 +46,21 @@ export function createRenderer(gl,{level=0,locked=false}={}){
  // everything it never uses compiled away.
  const only=(material,extra={})=>Object.entries({material,assetMode:0,assetNormalOn:0,actorMode:0,outfit:0,hairCut:0,wetSkin:0,silhouette:0,smoke:0,groundMist:0,opacity:1,...extra}).reduce((s,[n,v])=>s.replace(new RegExp(`uniform float u_${n};`),`const float u_${n}=${Number(v).toFixed(1)};`),WORLD_FS);
  const taps=n=>s=>s.replace('#define SUN_TAPS 7','#define SUN_TAPS '+n+(level>1?'\n#define PLAIN':'')).replace('#define BEAM_STEPS 7','#define BEAM_STEPS '+(level>1?4:7)),soft=taps(level>1?5:7);
- const world=build(WORLD_VS,soft(WORLD_FS)),programs={world,ground:build(WORLD_VS,soft(only(1))),leaf:build(WORLD_VS,taps(4)(only(9))),picture:build(PICTURE_VS,taps(4)(only(11)))},shadow=build(SHADOW_VS,SHADOW_FS),sky=build(SKY_VS,SKY_FS),clouds=build(SKY_VS,CLOUD_FS),mist=build(MIST_VS,MIST_FS),post=build(POST_VS,POST_FS),blur=build(POST_VS,BLUR_FS);
+ const world=build(WORLD_VS,soft(WORLD_FS)),programs={world,ground:build(WORLD_VS,soft(only(1))),leaf:build(WORLD_VS,taps(4)(only(9))),picture:build(PICTURE_VS,taps(4)(only(11)))},shadow=build(SHADOW_VS,SHADOW_FS),sky=build(SKY_VS,SKY_FS),clouds=build(SKY_VS,CLOUD_FS),mist=build(MIST_VS,MIST_FS),post=build(POST_VS,POST_FS),blur=build(POST_VS,BLUR_FS),corner=deep&&build(POST_VS,CORNER_FS),cornerLay=deep&&build(POST_VS,CORNER_LAY_FS);
  const bufferOf=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return b;};
  const screen=bufferOf(new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]));
  function target(width,height,filter,depth){const texture=gl.createTexture(),frame=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE0+13);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,filter);for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);let buffer=null;if(depth){buffer=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_STENCIL,width,height);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,buffer);}
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);return {texture,frame,width,height,buffer};}
- const drop=t=>{if(!t)return;gl.deleteTexture(t.texture);gl.deleteFramebuffer(t.frame);if(t.buffer)gl.deleteRenderbuffer(t.buffer);};
- const governor=createGovernor(level,locked);let image,veil,glowA,glowB,sunMap,lampMap,pass=world,frames=0,air=null,view=null,sunM=null,lampM=null;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);let buffer=null,depths=null;
+  // A depth that can be read afterwards, where the computer offers one.
+  if(depth==='read'&&deep){depths=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,depths);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_STENCIL,width,height,0,gl.DEPTH_STENCIL,deep.UNSIGNED_INT_24_8_WEBGL,null);for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.TEXTURE_2D,depths,0);}
+  else if(depth){buffer=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_STENCIL,width,height);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,buffer);}
+  let bare=null;if(depths){bare=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,bare);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);}
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);return {texture,frame,width,height,buffer,depths,bare};}
+ const drop=t=>{if(!t)return;gl.deleteTexture(t.texture);gl.deleteFramebuffer(t.frame);if(t.buffer)gl.deleteRenderbuffer(t.buffer);if(t.depths){gl.deleteTexture(t.depths);gl.deleteFramebuffer(t.bare);}};
+ const governor=createGovernor(level,locked);let image,veil,dusk,glowA,glowB,sunMap,lampMap,pass=world,frames=0,air=null,view=null,sunM=null,lampM=null;
  function prepareTargets(width,height){const q=QUALITY[governor.level],w=Math.max(2,Math.floor(width*q.scale)),h=Math.max(2,Math.floor(height*q.scale));
-  if(!image||image.width!==w||image.height!==h){drop(image);drop(veil);drop(glowA);drop(glowB);image=target(w,h,gl.LINEAR,true);veil=target(Math.ceil(w/3),Math.ceil(h/3),gl.LINEAR);glowA=target(w>>2||1,h>>2||1,gl.LINEAR);glowB=target(w>>2||1,h>>2||1,gl.LINEAR);}
+  if(!image||image.width!==w||image.height!==h){drop(image);drop(veil);drop(dusk);dusk=null;drop(glowA);drop(glowB);image=target(w,h,gl.LINEAR,q.corners?'read':true);if(q.corners&&image.depths)dusk=target(Math.ceil(w/q.corners),Math.ceil(h/q.corners),gl.NEAREST);veil=target(Math.ceil(w/3),Math.ceil(h/3),gl.LINEAR);glowA=target(w>>2||1,h>>2||1,gl.LINEAR);glowB=target(w>>2||1,h>>2||1,gl.LINEAR);}
   if(!sunMap||sunMap.width!==q.sun){drop(sunMap);sunMap=target(q.sun,q.sun,gl.NEAREST,true);sunM=null;}if(!lampMap||lampMap.width!==q.lamp){drop(lampMap);lampMap=target(q.lamp,q.lamp,gl.NEAREST,true);}}
  function resetInstance(){gl.disableVertexAttribArray(6);gl.disableVertexAttribArray(7);gl.vertexAttrib4f(6,0,0,0,1);gl.vertexAttrib4f(7,1,0,1,0);}
  function use(next){pass=next;gl.useProgram(next.program);resetInstance();return next;}
@@ -95,6 +99,11 @@ export function createRenderer(gl,{level=0,locked=false}={}){
    for(const program of [programs.ground,programs.leaf,programs.picture,world]){const l=use(program);common(l);if(program===programs.picture)gl.uniform3f(l.views,IMPOSTOR.views,IMPOSTOR.views,IMPOSTOR.rows);gl.uniformMatrix4fv(l.viewproj,false,view.viewproj);gl.uniform3fv(l.skyLight,air.sky);gl.uniform3fv(l.groundLight,air.ground);gl.uniform3fv(l.tint,[1,1,1]);gl.uniform1f(l.hairCut,0);gl.uniform1f(l.wet,air.wet);gl.uniform1f(l.snow,air.snow);gl.uniform1f(l.vision,view.vision);gl.uniformMatrix4fv(l.sunMatrix,false,sunM);gl.uniform1f(l.sunTexel,1/q.sun);gl.uniform1f(l.sunShadowOn,1);
    for(const [n,v] of [['sway',0],['fadeRadius',0],['frameBlend',0],['silhouette',0],['opacity',1],['smoke',0],['groundMist',0],['wetSkin',0],['actorMode',0],['assetNormalOn',0],['gaze',0]])gl.uniform1f(l[n],v);}
   },
+  /** Shade where things meet, laid over the solid world before sky, mist and hands. */
+  shadeCorners(strength=1){if(!dusk)return;const set=l=>{texture(13,image.depths);gl.uniform1i(l.depth,13);gl.uniform2fv(l.range,view.range||[.1,2600]);gl.uniform2f(l.texel,1/dusk.width,1/dusk.height);};
+   gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,dusk.frame);gl.viewport(0,0,dusk.width,dusk.height);let l=use(corner);set(l);gl.uniform2fv(l.lens,view.lens);fullScreen();
+   // Depth cannot be read while it is attached: `bare` is the same picture without it.
+   gl.bindFramebuffer(gl.FRAMEBUFFER,image.bare);gl.viewport(0,0,image.width,image.height);l=use(cornerLay);set(l);texture(14,dusk.texture);gl.uniform1i(l.image,14);gl.uniform1f(l.strength,strength);gl.enable(gl.BLEND);gl.blendFunc(gl.ZERO,gl.SRC_COLOR);fullScreen();gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);texture(13,null);gl.bindFramebuffer(gl.FRAMEBUFFER,image.frame);use(world);},
   /** Drawn after the solid world, so only the open sky is painted. */
   drawSky(){const look=s=>{common(s);gl.uniform3fv(s.right,view.right);gl.uniform3fv(s.up,view.up);gl.uniform3fv(s.forward,view.forward);gl.uniform2fv(s.lens,view.lens);gl.uniform1f(s.cloud,air.cover);};
    gl.bindFramebuffer(gl.FRAMEBUFFER,veil.frame);gl.viewport(0,0,veil.width,veil.height);look(use(clouds));fullScreen();gl.bindFramebuffer(gl.FRAMEBUFFER,image.frame);gl.viewport(0,0,image.width,image.height);

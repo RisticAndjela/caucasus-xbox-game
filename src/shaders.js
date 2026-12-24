@@ -244,7 +244,7 @@ if(u_material>14.5){color=mix(vec3(dot(color,vec3(.33))),color,.72);float grime=
  // Lights: sun or moon with its shadow, the sky, bounce, lightning, the torch.
  float ndl=dot(n,u_lightDir),lit=sunLit(v_world,normalize(v_normal));
  float direct=mix(max(ndl,0.0),max(ndl*.6+.4,0.0),through)+through*.6*pow(max(dot(rayDir,u_lightDir),0.0),5.0);
- vec3 ambient=mix(u_groundLight,u_skyLight,n.y*.5+.5)*occlusion*mix(.45,1.0,lit)+vec3(.55,.65,.80)*u_flash*(.35+.65*max(n.y,0.0));
+ vec3 ambient=mix(u_groundLight,u_skyLight,n.y*.5+.5)*occlusion*mix(.80,1.0,lit)+vec3(.55,.65,.80)*u_flash*(.35+.65*max(n.y,0.0));
  float dark=mix(1.0,.42,u_dread);
  vec3 result=color*(u_lightColor*direct*lit+ambient)*dark;
  result+=u_lightColor*lit*max(ndl,0.0)*specular(n,toEye,u_lightDir,rough)*shine*.22*dark;
@@ -316,6 +316,25 @@ void main(){vec3 ray=v_world-u_eye;float dist=length(ray);vec3 dir=ray/dist;vec2
  gl_FragColor=vec4(toneMap(fogTint(dir)*1.18+lampMist(dir,min(dist,38.0))*1.3),a*(1.0-blackAmount(dir,dist)));}`;
 
 export const POST_VS=`attribute vec2 a_pos;varying vec2 v_uv;void main(){v_uv=a_pos*.5+.5;gl_Position=vec4(a_pos,0.0,1.0);}`;
+// Dusk in the corners: how much of the sky each spot has lost to what stands close
+// to it, read from the depth of the finished world. Then softened and laid over it.
+const DEPTH_READ=`uniform sampler2D u_depth;uniform vec2 u_range;float away(vec2 uv){return 2.0*u_range.x*u_range.y/(u_range.y+u_range.x-(texture2D(u_depth,uv).r*2.0-1.0)*(u_range.y-u_range.x));}`;
+export const CORNER_FS=`#ifdef GL_OES_standard_derivatives
+#extension GL_OES_standard_derivatives : enable
+#endif
+`+PRECISION+`varying vec2 v_uv;uniform vec2 u_lens;uniform vec2 u_texel;
+`+DEPTH_READ+`
+vec3 place(vec2 uv){return vec3((uv*2.0-1.0)*u_lens,-1.0)*away(uv);}
+void main(){vec3 p=place(v_uv);float far=-p.z;if(far>70.0){gl_FragColor=vec4(1.0);return;}
+ vec3 r=place(v_uv+vec2(u_texel.x,0.0)),l=place(v_uv-vec2(u_texel.x,0.0)),t=place(v_uv+vec2(0.0,u_texel.y)),b=place(v_uv-vec2(0.0,u_texel.y));
+ vec3 dx=abs(r.z-p.z)<abs(p.z-l.z)?r-p:p-l,dy=abs(t.z-p.z)<abs(p.z-b.z)?t-p:p-b,n=normalize(cross(dx,dy));
+ float turn=6.2832*fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584)))),sum=0.0,reach=min(1.1/far,.55);
+ for(int i=0;i<10;i++){float f=(float(i)+.6)/10.0,a=turn+float(i)*2.3999;vec3 v=place(v_uv+vec2(cos(a),sin(a))*f*reach/(2.0*u_lens))-p;float d=dot(v,v);sum+=max(0.0,dot(v,n)-.02-.004*far)/(d+.03)*max(0.0,1.0-d/1.6)*.55;}
+ float open=clamp(1.0-sum*.24,0.0,1.0);gl_FragColor=vec4(vec3(mix(open,1.0,smoothstep(30.0,70.0,far))),1.0);}`;
+export const CORNER_LAY_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform vec2 u_texel;uniform float u_strength;
+`+DEPTH_READ+`
+void main(){float here=away(v_uv),sum=0.0,t=0.0;for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec2 at=v_uv+(vec2(float(x),float(y))-1.5)*u_texel;float w=1.0/(.02+abs(away(at)-here)/here);sum+=texture2D(u_image,at).r*w;t+=w;}
+ float open=sum/t;gl_FragColor=vec4(mix(vec3(1.0),vec3(open,open,mix(open,1.0,.06)),u_strength),1.0);}`;
 // Keeps only what is brighter than its surroundings, then two wide blurs.
 export const BLUR_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform vec2 u_step;uniform float u_cut;
 void main(){vec3 s=vec3(0.0);float t=0.0;for(int i=-4;i<=4;i++){float f=float(i),w=exp(-f*f*.13);vec3 c=texture2D(u_image,v_uv+u_step*f).rgb;s+=max(c-u_cut,0.0)/(1.0-u_cut)*w;t+=w;}gl_FragColor=vec4(s/t,1.0);}`;
