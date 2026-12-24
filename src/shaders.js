@@ -134,7 +134,7 @@ void main(){
  // 1 is Filip: worn cloth that takes the rain. 2 mutes the clothes of everyone
  // else to weathered wool, told from skin and hair by color. 3 is fur.
  if(u_outfit>.5){vec3 worn=texture2D(u_assetTexture,v_uv).rgb;float l=dot(color,vec3(.3,.55,.15)),skin=smoothstep(.08,.15,worn.r-worn.b);
-  if(u_outfit<1.5){float hair=skin*(1.0-smoothstep(.05,.13,l))*step(1.5,v_local.y);color*=mix(1.7-.6*u_wet,.85,skin);color=mix(color,vec3(l)*vec3(.80,.62,.48),hair*.8);rough=mix(.62-.2*u_wet,.55,skin);shine=.3+.8*u_wet;
+  if(u_outfit<1.5){float hair=skin*(1.0-smoothstep(.05,.13,l))*step(1.5,v_local.y);color*=mix(5.0-1.8*u_wet,.85,skin);color=mix(color,vec3(l)*vec3(.80,.62,.48),hair*.8);rough=mix(.62-.2*u_wet,.55,skin);shine=.3+.8*u_wet;
    if(u_material<.5&&u_grime+u_stump>0.0){vec3 r=v_color;vec4 mark=vec4(0.0);
     // Mud and old blood first, thickest on the legs, hands and one cheek.
     float mud=noise(vec2(r.x*9.0+r.z*7.0,r.y*8.0-r.z*5.0))*.55+noise(vec2(r.x*37.0-r.z*23.0,r.y*33.0+r.z*11.0))*.45;mud=smoothstep(.72-.24*u_grime,.90-.20*u_grime,mud+.26*(1.0-smoothstep(.1,.95,r.y)));
@@ -152,6 +152,8 @@ void main(){
     color=mix(color,vec3(.24,.125,.085),mark.y*(1.0-skin)*.85);color=mix(color,vec3(.062,.0045,.0035),max(mark.z*.80*(1.0-mark.w),mark.y*.45));color=mix(color,vec3(.115,.005,.004),mark.x);
     if(mark.w>0.0)color=mix(color,mix(vec3(.27,.24,.19)*(1.0-.45*mud*u_grime),vec3(.085,.007,.005),mark.z*.92)*mark.w,step(.01,mark.w));
     rough=mix(rough,.30,max(mark.x,mark.z*.5*(1.0-mark.w)));shine=mix(shine,.9,max(mark.x,mark.z*.5*(1.0-mark.w)));}}
+  // His hand seen through his own eyes: the blood of every bad blow dries on it.
+  else if(u_outfit<2.5){float dried=smoothstep(.78-.42*u_grime,.86-.36*u_grime,noise(v_local.xy*61.0+v_local.z*47.0)*.6+noise(v_local.zy*173.0+v_local.x*90.0)*.4)*step(.01,u_grime);color=mix(color*.62,vec3(.05,.006,.004),dried*.85);rough=.5-.12*u_wet;shine=.35+.5*u_wet;}
   else color=mix(vec3(l),color,.55)*.42;}
  if(u_actorMode>.5){vec2 uv=u_uvA.xy+vec2(clamp(v_local.x+.5,0.0,1.0),1.0-clamp(v_local.y,0.0,1.0))*u_uvB.xy;vec4 texel=u_actorMode<1.5?texture2D(u_hiker,uv):texture2D(u_creature,uv);color=mix(color,toLinear(texel.rgb),texel.a*.72);}
 #ifdef GL_OES_standard_derivatives

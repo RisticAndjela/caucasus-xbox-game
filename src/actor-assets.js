@@ -6,7 +6,7 @@ export function actorFrame(mesh,walking,time){const start=walking?0:8,count=walk
 // neck: from this height to that one a turned head carries the body along, and how
 // far forward the neck stands. near: loaded only while Filip is in that part of the map.
 const jpg={texture:'color.jpg'},person=(low,high,z,more={})=>({...jpg,near:true,neck:[low,high,z],...more});
-export const packed={filip:{texture:'color.png',hair:true,arm:true,rest:8},creature:jpg,crow:jpg,sheep:jpg,deer:jpg,fox:jpg,wolf:jpg,sheepdog:jpg,raven:jpg,goat:jpg,bear:jpg,
+export const packed={filip:{texture:'color.png',hair:true,arm:true,rest:8},hand:jpg,creature:jpg,crow:jpg,sheep:jpg,deer:jpg,fox:jpg,wolf:jpg,sheepdog:jpg,raven:jpg,goat:jpg,bear:jpg,
  dato:person(1.36,1.46,.06),vakho:person(1.45,1.55,-.01),nino:person(1.36,1.46,.04),tamar:person(1.30,1.38,-.01),luka:person(1.52,1.62,-.02),ana:person(1.40,1.48,-.06),maia:person(1.38,1.47,-.02),irakli:person(1.48,1.57,-.08),
  elene:person(1.05,1.12,0,{texture:'color.png',hair:true,near:false}),stranger:person(1.50,1.57,-.02,{near:false}),cow:{...jpg,near:true},horse:{...jpg,near:true},saddled:{...jpg,near:true}};
 export async function loadPackedActor(gl,name){
@@ -20,12 +20,13 @@ export async function loadPackedActor(gl,name){
  return {buffer,uvBuffer,indexBuffer,texture,normal:relief&&{texture:relief,ready:true},hair:!!spec.hair,count:meta.count,first:0,asset:true,packed:true,frameBytes:layout.frame,parts:meta.parts||{},grip:meta.grip,arm,stump:part(stub),rest:spec.rest,neck:spec.neck};
 }
 export function freeActor(gl,mesh){for(const b of [mesh.buffer,mesh.uvBuffer,mesh.indexBuffer])gl.deleteBuffer(b);gl.deleteTexture(mesh.texture);if(mesh.normal)gl.deleteTexture(mesh.normal.texture);}
-// The right hand and sleeve alone, for the view through Filip's own eyes: every
-// triangle close to the fist in the first pose, where the arm is held out.
+// The right sleeve alone, for the view through Filip's own eyes (the fist in it is a
+// model of its own, `hand`): every triangle of cloth close to the fist in the first pose, where the arm is held out.
 function forearm(meta,bytes,layout){const at=new DataView(bytes),index=new Uint16Array(bytes.slice(layout.index)),[p]=meta.grip[0],[first,count]=meta.parts?.whole||[0,index.length],out=[];
- const near=v=>{const o=v*16,x=at.getFloat32(o,true),y=at.getFloat32(o+4,true),z=at.getFloat32(o+8,true);return z>.13&&x<-.06&&Math.hypot(x-p[0],y-p[1],z-p[2])<.48;};
+ const cloth=v=>{const u=at.getFloat32(layout.uv+v*8,true),w=at.getFloat32(layout.uv+v*8+4,true);return !(u>.25&&u<.5&&w>.75);};
+ const near=v=>{const o=v*16,x=at.getFloat32(o,true),y=at.getFloat32(o+4,true),z=at.getFloat32(o+8,true);return cloth(v)&&z>.13&&x<-.06&&Math.hypot(x-p[0],y-p[1],z-p[2])<.48;};
  for(let i=first;i<first+count;i+=3)if(near(index[i])&&near(index[i+1])&&near(index[i+2]))out.push(index[i],index[i+1],index[i+2]);
- return joined(out,v=>[0,4,8].map(k=>at.getFloat32(v*16+k,true)),([x,y,z])=>Math.hypot(x-p[0],y-p[1],z-p[2])<.12);}
+ return joined(out,v=>[0,4,8].map(k=>at.getFloat32(v*16+k,true)),([x,y,z])=>Math.hypot(x-p[0],y-p[1],z-p[2])<.17);}
 // Only the pieces that hang together with a chosen spot: the jacket's hem swings close by.
 function joined(list,where,chosen){
  const piece=new Map(),root=k=>{while(piece.get(k)!==k)k=piece.get(k);return k;},places=list.map(v=>where(v).map(n=>n.toFixed(4)).join());

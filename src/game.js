@@ -676,10 +676,10 @@ function drawFirstPersonSabre(projection){
  if(game.climb?.type==='rock'){const c=game.climb,p=c.duration?c.elapsed/c.duration:0,move=Math.sin(p*Math.PI*10)*.15;for(const side of [-1,1]){if(side===-1&&game.survival.armLost)continue;draw(jacketSegment,model(side*.46,-.85+side*move,-1.12,0,.19,.48,.22));draw(skinSegment,model(side*.46,-.43+side*move,-1.13,0,.16,.20,.16));}return;}
  const arm=actorAssets.filip?.arm;if(arm){
   // The same hand, sleeve and sabre as seen from outside, held in front of the eyes.
-  const hold=multiply(multiply(model(.34+motion.x*.6,-.45+motion.y*.6,-.74+motion.z*.6,.52,1,1,1),rotateZ(-.16+motion.roll)),rotateX(-.30+motion.pitch)),still={frame:0,nextFrame:0,blend:0};
-  gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(hold,model(0,0,0,0,.72,.72,.72)));gl.uniform1f(loc.material,0);gl.uniform1f(loc.outfit,1);showWounds();
+  const hold=multiply(multiply(model(.32+motion.x*.6,-.40+motion.y*.6,-.74+motion.z*.6,.52,1,1,1),rotateZ(-.16+motion.roll)),rotateX(-.30+motion.pitch)),still={frame:0,nextFrame:0,blend:0};
+  gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(hold,model(0,-.07,0,0,.72,.72,.72)));gl.uniform1f(loc.material,0);gl.uniform1f(loc.outfit,1);showWounds();
   if(game.survival.armLost&&actorAssets.filip.stump){const sway=Math.sin(game.distanceWalked*2.1)*.02;draw({...actorAssets.filip,...actorAssets.filip.stump,frame:8,nextFrame:8,blend:0},multiply(multiply(model(-.46,-.40+sway,-.78,.5,1,1,1),rotateX(2.1)),model(-.25,-1.36,-.07)));}
-  draw({...actorAssets.filip,...arm,...still},multiply(hold,rigidInverse(gripMatrix(actorAssets.filip.grip,still))));gl.uniform1f(loc.outfit,0);return;}
+  draw({...actorAssets.filip,...arm,...still},multiply(hold,rigidInverse(gripMatrix(actorAssets.filip.grip,still))));if(actorAssets.hand){gl.uniform1f(loc.outfit,2);draw({...actorAssets.hand,...still},hold);}gl.uniform1f(loc.outfit,0);return;}
  gl.uniform3fv(loc.tint,[.28,.29,.30]);draw(jacketSegment,model(.74+motion.x*.35,-1.13+motion.y,-1.05+motion.z,0,.23,.55,.24));gl.uniform3fv(loc.tint,[.55,.5,.47]);draw(skinSegment,model(.67+motion.x,-.78+motion.y,-1.12+motion.z,0,.15,.18,.15));gl.uniform3fv(loc.tint,NO_TINT);gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(multiply(model(.60+motion.x,-.86+motion.y,-1.35+motion.z,0,.82,.82,.82),rotateZ(-.12+motion.roll)),rotateX(.35+motion.pitch)));gl.uniform3fv(loc.tint,NO_TINT);
 }
 const mapCache=makeMapCache(()=>document.createElement('canvas')),mapPaper=new Image();mapPaper.onload=()=>{if(game.mode==='map')drawMap();};mapPaper.src='./assets/ui/paper.jpg';
