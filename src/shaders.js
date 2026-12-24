@@ -51,9 +51,11 @@ precision mediump float;
 // cos,sin of the heading, a tint and a sway phase.
 const VERTEX_CORE=`attribute vec3 a_position;attribute vec3 a_normal;attribute vec3 a_nextPosition;attribute vec3 a_nextNormal;attribute vec3 a_color;attribute vec2 a_uv;attribute vec4 a_place;attribute vec4 a_turn;
 varying vec2 v_uv;varying vec3 v_color;varying vec3 v_normal;varying vec3 v_world;varying mediump vec3 v_local;
-uniform float u_frameBlend;uniform mat4 u_viewproj;uniform mat4 u_model;uniform float u_sway;uniform float u_swayTime;uniform float u_fadeRadius;uniform vec3 u_fadeCenter;
+uniform float u_frameBlend;uniform mat4 u_viewproj;uniform mat4 u_model;uniform float u_sway;uniform float u_swayTime;uniform float u_fadeRadius;uniform vec3 u_fadeCenter;uniform vec3 u_neck;uniform float u_gaze;
 vec4 placeVertex(){
  v_uv=a_uv;vec3 pos=mix(a_position,a_nextPosition,u_frameBlend),norm=mix(a_normal,a_nextNormal,u_frameBlend);v_local=pos;
+ // Somebody's head turned to look: the higher above the neck, the further round.
+ if(u_gaze!=0.0){float a=u_gaze*smoothstep(u_neck.x,u_neck.y,pos.y),co=cos(a),si=sin(a);pos.z-=u_neck.z;pos.xz=vec2(pos.x*co+pos.z*si,pos.z*co-pos.x*si);pos.z+=u_neck.z;norm.xz=vec2(norm.x*co+norm.z*si,norm.z*co-norm.x*si);}
  vec4 w=u_model*vec4(pos,1.0);norm=mat3(u_model)*norm;
  vec2 c=a_turn.xy;w.xyz=vec3(w.x*c.x+w.z*c.y,w.y,-w.x*c.y+w.z*c.x)*a_place.w;norm=vec3(norm.x*c.x+norm.z*c.y,norm.y,-norm.x*c.y+norm.z*c.x);
  if(u_fadeRadius>0.0)w.xyz*=1.0-smoothstep(u_fadeRadius*.68,u_fadeRadius,distance(a_place.xz,u_fadeCenter.xz));
@@ -150,8 +152,7 @@ void main(){
     color=mix(color,vec3(.24,.125,.085),mark.y*(1.0-skin)*.85);color=mix(color,vec3(.062,.0045,.0035),max(mark.z*.80*(1.0-mark.w),mark.y*.45));color=mix(color,vec3(.115,.005,.004),mark.x);
     if(mark.w>0.0)color=mix(color,mix(vec3(.27,.24,.19)*(1.0-.45*mud*u_grime),vec3(.085,.007,.005),mark.z*.92)*mark.w,step(.01,mark.w));
     rough=mix(rough,.30,max(mark.x,mark.z*.5*(1.0-mark.w)));shine=mix(shine,.9,max(mark.x,mark.z*.5*(1.0-mark.w)));}}
-  else if(u_outfit>2.5)color=mix(vec3(l),color,.55)*.42;
-  else color=mix(mix(vec3(l),color,.30)*.34*(.75+.5*noise(v_local.xy*27.0)),color*.68,skin);}
+  else color=mix(vec3(l),color,.55)*.42;}
  if(u_actorMode>.5){vec2 uv=u_uvA.xy+vec2(clamp(v_local.x+.5,0.0,1.0),1.0-clamp(v_local.y,0.0,1.0))*u_uvB.xy;vec4 texel=u_actorMode<1.5?texture2D(u_hiker,uv):texture2D(u_creature,uv);color=mix(color,toLinear(texel.rgb),texel.a*.72);}
 #ifdef GL_OES_standard_derivatives
  if(u_assetNormalOn>.5&&dist<90.0){vec3 dp1=dFdx(v_world),dp2=dFdy(v_world);vec2 du1=dFdx(v_uv),du2=dFdy(v_uv);vec3 p2=cross(dp2,n),p1=cross(n,dp1),t=p2*du1.x+p1*du2.x,b=p2*du1.y+p1*du2.y;float m=inversesqrt(max(max(dot(t,t),dot(b,b)),1e-12));vec3 q=texture2D(u_assetNormal,v_uv).rgb*2.0-1.0;n=normalize(t*m*q.x-b*m*q.y+n*q.z);}
@@ -249,9 +250,9 @@ if(u_material>14.5){color=mix(vec3(dot(color,vec3(.33))),color,.72);float grime=
  float fresnel=pow(1.0-max(dot(n,toEye),0.0),5.0),lift=reflect(rayDir,n).y;result+=(u_skyLight*.8+u_fogColor*.5)*mix(.30,1.0,smoothstep(.03,.34,lift+RIPPLE))*fresnel*shine*(1.0-rough)*occlusion*dark;
  if(u_lampOn>.01){vec3 l=v_world-u_lampPos;float d=length(l),cone=lampCone(l);if(d<70.0&&cone>.001){vec3 toLamp=-l/max(d,.01);float facing=max(dot(n,toLamp),0.0);facing=mix(facing,.35+.65*facing,through);
   float seen=0.0;for(int i=0;i<LAMP_TAPS;i++){float a=hash(gl_FragCoord.xy+float(i))*6.2832;seen+=lampLit(v_world+normalize(v_normal)*.05+vec3(cos(a),sin(a*1.7),sin(a))*.018*(1.0+d*.12),.0014);}
-  float power=cone*u_lampOn*seen/float(LAMP_TAPS)/(1.0+.05*d+.0034*d*d);
+  float power=cone*u_lampOn*seen/float(LAMP_TAPS)/(1.0+.05*d+.0034*d*d)*mix(.36,1.0,smoothstep(.7,4.5,d));
   // The eye closes a little on what the torch hits hard, so pale stone keeps its cracks.
-  vec3 lit=power*(color*facing*2.7+facing*specular(n,toEye,toLamp,max(rough,.25))*shine*.30);result+=vec3(1.0,.96,.88)*lit/(1.0+6.0*dot(lit,vec3(.3,.5,.2)));}}
+  vec3 lit=power*(color*facing*2.7+facing*specular(n,toEye,toLamp,max(rough,.25))*shine*.30);result+=vec3(1.0,.96,.88)*lit/(1.0+(6.0+9.0*exp(-.55*d))*dot(lit,vec3(.3,.5,.2)));}}
  if(u_material>11.5&&u_material<12.5){
   // Steel shows its surroundings: pale mist at the horizon, dark ground below. Leather does not.
   float metal=smoothstep(.45,.55,v_color.r),worn=noise(vec2(v_local.x*90.0,v_local.y*14.0))*.6+noise(vec2(v_local.x*31.0+v_local.y*70.0,v_local.y*5.0))*.4;vec3 to=reflect(rayDir,n),around=mix(u_groundLight*.8+.0006,mix(u_fogColor*1.5,u_skyLight*1.3,smoothstep(.1,.8,to.y)),smoothstep(-.25,.20,to.y+(worn-.5)*.25));

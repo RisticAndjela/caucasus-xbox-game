@@ -2,10 +2,10 @@ import {consoleHint,isConsole,isPadKey,keepPageOpen} from './console.js';
 import {RAVE,GROVE} from './dread-world.js';
 import {makeRaveGeometry} from './rave.js';
 import {loseLeftArm,applyClimbGrip,takeWound,woundLook} from './injury.js';
-import {loadActorAsset,loadPackedActor,packed,actorPart,actorFrame} from './actor-assets.js';
+import {loadPackedActor,freeActor,packed,actorPart,actorFrame} from './actor-assets.js';
 import {createMotion,motionPose,advanceFilip,advanceCreature} from './actor-motion.js';
 import {createWildlife,advanceWildlife,wildlifeNear,animalHeight} from './wildlife.js';
-import {advanceNpcMotion} from './npc-motion.js';
+import {advanceNpcMotion,attend} from './npc-motion.js';
 import {choosePrey,chasingBehind,updateGroundMist} from './prey.js';
 import {resolveLandmarkMotion,insideLandmark,firstSolidHit} from './landmarks.js';
 import {chooseStory,storyText,storyJournal,visibleNpc,canChooseStory} from './npcs.js';
@@ -97,7 +97,12 @@ const ground=chunkTerrain(makeTerrain().data),staticMeshes=[upload(ground),uploa
 // Trees are drawn as instances, so their simple collision stand-ins stay off screen.
 const sceneryLayerMeshes=Object.fromEntries(Object.entries(sceneryLayers).filter(([name])=>name!=='bark'&&name!=='needles').map(([name,geometry])=>[name,upload(geometry)]));
 const CREATURE_STILL={frame:8,nextFrame:9,blend:0};const actorAssets={};let actorAssetsLoading=true;
-const actorLoads=typeof Image!=='undefined'&&typeof fetch==='function'?['man','hiker','cow','horse',...Object.keys(packed)].map(name=>(packed[name]?loadPackedActor:loadActorAsset)(gl,name).then(mesh=>{actorAssets[name]=mesh;}).catch(err=>console.warn('Actor asset unavailable:',name,err.message))):[];
+const actorsWanted=new Set();
+function wantActor(name){if(actorsWanted.has(name))return null;actorsWanted.add(name);return loadPackedActor(gl,name).then(mesh=>{actorAssets[name]=mesh;}).catch(err=>console.warn('Actor asset unavailable:',name,err.message));}
+const actorLoads=typeof Image!=='undefined'&&typeof fetch==='function'?Object.keys(packed).filter(name=>!packed[name].near).map(wantActor):[];
+// People and farm animals are loaded while Filip is in their part of the map, well before he can see them.
+function loadNeighbours(){if(typeof Image==='undefined'||typeof fetch!=='function')return;const nearest={};for(const n of game.objects)if(n.kind==='npc'){const name=actorAssetName(n);nearest[name]=Math.min(nearest[name]??Infinity,Math.hypot(n.x-game.x,n.z-game.z));}
+ for(const [name,d] of Object.entries(nearest))if(packed[name].near){if(d<430)wantActor(name);else if(d>620&&actorAssets[name]){freeActor(gl,actorAssets[name]);delete actorAssets[name];actorsWanted.delete(name);}}}
 Promise.all(actorLoads).then(()=>{actorAssetsLoading=false;if(previewMode==='scare'&&game.mode==='start')updateStartMenu();});
 const environmentProps=[...makeEnvironmentProps(),...makeScannedSceneryRocks(sceneryColliders.rocks)],environmentMeshes={};
 let rockCollision=createRockCollision([]);
@@ -527,14 +532,16 @@ function answerStage(){const said=answerClaps(claps);if(!said)return false;for(l
  if(said.scene){currentStoryNpc=null;ui.voice(true);$('inspect-title').textContent=said.scene.title;$('inspect-text').textContent=said.scene.text;$('story-choices').classList.add('hidden');raiseWatched(game.bonds,2);startFollowing(game.watcher,60);recordMissionFlag(game,'rave_out');announceMissions();saveProgress(game,previewMode);setMode('inspect');}
  return true;}
 // These never wander: they stand where they are and turn to face Filip.
-function keepsWatching(n,dt){if(!['vakho','tamar','other_elene'].includes(n.id)&&!(n.id==='cow'&&game.bonds.stage.cow==='bonded'))return false;const m=n.motion=n.motion||{homeX:n.x,homeZ:n.z,phase:0,seq:0,wait:1,targetX:n.x,targetZ:n.z,walking:false,heading:0};m.phase+=dt;m.walking=false;m.heading=Math.atan2(game.x-n.x,game.z-n.z);return true;}
+function keepsWatching(n,dt){if(!['vakho','tamar','other_elene'].includes(n.id)&&!(n.id==='cow'&&game.bonds.stage.cow==='bonded'))return false;const m=n.motion=n.motion||{homeX:n.x,homeZ:n.z,phase:0,seq:0,wait:1,targetX:n.x,targetZ:n.z,walking:false,heading:0};m.phase+=dt;m.walking=false;if(n.role==='cow')m.heading=Math.atan2(game.x-n.x,game.z-n.z);else attend(n,game,dt,{range:70,close:40});return true;}
 function leadHorse(n,dt){const lead=horseLeadStep(game,n,dt);if(!lead)return false;n.motion=n.motion||{homeX:n.x,homeZ:n.z,phase:0,seq:0,wait:1,targetX:n.x,targetZ:n.z,walking:false,heading:0};const m=n.motion;m.phase+=dt;
  if(lead.arrived){Object.assign(m,{homeX:n.x,homeZ:n.z,targetX:n.x,targetZ:n.z,wait:3,walking:false});recordMissionFlag(game,'horse_led');addItem(game.survival,'energy');message('The horse stops beside a shelter. Someone left food here.',4);announceMissions();saveProgress(game,previewMode);return true;}
  if(lead.waiting){m.walking=false;m.heading=Math.atan2(game.x-n.x,game.z-n.z);return true;}
  const to=resolvePursuerMotion(n.x,n.z,lead.dx,lead.dz,{terrain:groundHeightAt,collision:rockCollision,trees:collisionTrees,covers:game.objects});m.walking=Math.hypot(to.x-n.x,to.z-n.z)>.0001;m.heading=Math.atan2(to.x-n.x,to.z-n.z);n.x=to.x;n.z=to.z;return true;}
+let neighbourCheck=0;
 function updateWorld(dt){
+ if((neighbourCheck-=dt)<0){neighbourCheck=1;loadNeighbours();}
  for(const n of game.objects){if(n.predatorId&&!game.monsters.some(m=>m.id===n.predatorId&&m.state==='prey_feed'&&m.preyId===n.id))n.predatorId=null;}
- for(const n of game.objects)if(n.kind==='npc'&&visibleNpc(n,game.story)&&!game.victims.includes(n.id)&&!n.predatorId&&!(n.id==='trail_horse'&&leadHorse(n,dt))&&!keepsWatching(n,dt))advanceNpcMotion(n,dt,(x,z,dx,dz)=>resolvePursuerMotion(x,z,dx,dz,{terrain:groundHeightAt,collision:rockCollision,trees:collisionTrees,covers:game.objects,bodies:[{x:game.x,z:game.z,radius:.75}]}));
+ for(const n of game.objects)if(n.kind==='npc'&&visibleNpc(n,game.story)&&!game.victims.includes(n.id)&&!n.predatorId&&!(n.id==='trail_horse'&&leadHorse(n,dt))&&!keepsWatching(n,dt)){advanceNpcMotion(n,dt,(x,z,dx,dz)=>resolvePursuerMotion(x,z,dx,dz,{terrain:groundHeightAt,collision:rockCollision,trees:collisionTrees,covers:game.objects,bodies:[{x:game.x,z:game.z,radius:.75}]}));if(n.role!=='cow'&&n.role!=='horse')attend(n,game,dt);}
  if(game.climb){const c=game.climb;if(c.type==='rock')c.elapsed=Math.min(c.targetElapsed||0,c.elapsed+dt*2.8);else if(c.advancing)c.elapsed+=dt;const t=Math.min(1,c.elapsed/c.duration);
   if(c.type==='rock'){
    // Rise beside the wall first, then move onto the ledge rather than through it.
@@ -630,30 +637,16 @@ function drawMonster(m,silhouette=false){if(!silhouette&&(m.state==='emerging'||
  }
  actorMaterial(0);gl.uniform1f(loc.silhouette,0);
 }
-const OWN_MODEL={dato:'dato',vakho:'vakho',nino:'nino',elene:'elene',other_elene:'elene'};
-function actorAssetName(n){return OWN_MODEL[n.id]&&actorAssets[OWN_MODEL[n.id]]?OWN_MODEL[n.id]:n.role==='cow'?'cow':n.role==='horse'?'horse':['nino','ana','maia','elene','tamar','other_elene'].includes(n.id)||n.role==='child'?'hiker':'man';}
-function drawNpc(n,transform=0){const asset=actorAssets[actorAssetName(n)];if(!asset){drawNpcFallback(n);return;}
- const x=n.x,z=n.z,y=walkableHeight(x,z),walking=!!n.motion?.walking&&!transform&&!n.predatorId,q=n.motion?.heading||0,own=!!asset.packed,scale=n.role==='child'&&!own?.69:1;
+const OWN_MODEL={dato:'dato',vakho:'vakho',nino:'nino',tamar:'tamar',luka:'luka',ana:'ana',maia:'maia',hiker:'irakli',elene:'elene',other_elene:'elene',trail_horse:'saddled'},ROLE_MODEL={cow:'cow',horse:'horse',child:'elene'};
+function actorAssetName(n){return OWN_MODEL[n.id]||ROLE_MODEL[n.role]||'stranger';}
+function drawNpc(n,transform=0){const asset=actorAssets[actorAssetName(n)];if(!asset)return;
+ const x=n.x,z=n.z,y=walkableHeight(x,z),walking=!!n.motion?.walking&&!transform&&!n.predatorId,q=n.motion?.heading||0,scale=1;
  const twitch=transform>0?Math.sin(transform*87)*.06:0,distort=transform>0?Math.max(.13,1-Math.max(0,transform-.50)*1.7):1;
  const sx=scale*distort*(1+transform*.20),sy=scale*distort*(1+transform*.42),sz=scale*distort;
- gl.uniform1f(loc.material,0);actorMaterial(0);gl.uniform1f(loc.silhouette,transform>0?Math.max(0,transform-.12)*.8:n.shade||0);gl.uniform1f(loc.outfit,own||n.role==='cow'||n.role==='horse'?0:2);
- const tilt=transform>0?Math.sin(transform*45)*transform*.22:0;draw(actorFrame(asset,walking,n.motion?.phase||worldTime),multiply(multiply(model(x+twitch,y,z,q,sx,sy,sz),rotateZ(tilt)),rotateX(n.predatorId?1.45:0)));gl.uniform1f(loc.silhouette,0);gl.uniform1f(loc.outfit,0);
+ gl.uniform1f(loc.material,0);actorMaterial(0);gl.uniform1f(loc.silhouette,transform>0?Math.max(0,transform-.12)*.8:n.shade||0);gl.uniform1f(loc.outfit,0);if(asset.neck){gl.uniform3fv(loc.neck,asset.neck);gl.uniform1f(loc.gaze,transform||n.predatorId?0:n.motion?.gaze||0);}
+ const tilt=transform>0?Math.sin(transform*45)*transform*.22:0;draw(actorFrame(asset,walking,n.motion?.phase||worldTime),multiply(multiply(model(x+twitch,y,z,q,sx,sy,sz),rotateZ(tilt)),rotateX(n.predatorId?1.45:0)));gl.uniform1f(loc.silhouette,0);gl.uniform1f(loc.gaze,0);
 }
-function drawNpcFallback(n){
- const x=n.x,z=n.z,y=walkableHeight(x,z),q=Math.atan2(game.x-x,-(game.z-z));actorMaterial(0);
- if(n.role==='horse'||n.role==='cow'){
-  const body=n.role==='horse'?fleshRound:medicalMesh,head=n.role==='horse'?fleshRound:medicalMesh;
-  part(body,x,y,z,q,0,1.0,0,1.0,.85,1.65);part(head,x,y,z,q,0,1.35,-1.05,.55,.52,.65);part(body,x,y,z,q,0,1.10,-.75,.48,.7,.55);
-  for(const side of [-1,1])for(const front of [-.55,.55])part(body,x,y,z,q,side*.36,.1,front,.18,.95,.20);
-  part(hairRound,x,y,z,q,0,1.35,.9,.12,.65,.12);if(n.role==='horse')for(const side of [-1,1])part(hairRound,x,y,z,q,side*.19,1.78,-1.0,.12,.28,.12);
- }else{
-  const scale=n.role==='child'?.68:1,shirt=n.role==='wrestler'?fleshRound:n.role==='villager'?waterMesh:jacketSegment;
-  part(shirt,x,y,z,q,0,.91*scale,0,.66*scale,.75*scale,.38*scale);part(skinSegment,x,y,z,q,0,1.68*scale,0,.31*scale,.32*scale,.30*scale);part(hairRound,x,y,z,q,0,1.92*scale,0,.33*scale,.12*scale,.32*scale);
-  for(const side of [-1,1]){part(pantsSegment,x,y,z,q,side*.16*scale,.05,0,.24*scale,.9*scale,.25*scale);part(shirt,x,y,z,q,side*.4*scale,.75*scale,0,.19*scale,.76*scale,.21*scale);}
-  if(n.role==='hiker')part(packRound,x,y,z,q,0,.98*scale,.27*scale,.52*scale,.6*scale,.3*scale);
- }
-}
-function drawRaveDJ(){if(Math.hypot(game.x-RAVE.x,game.z-RAVE.z)>180)return;const asset=actorAssets.man,y=groundHeightAt(RAVE.x+8,RAVE.z+8);actorMaterial(0);gl.uniform1f(loc.material,0);if(!asset){draw(jacketSegment,model(RAVE.x+8,y+.15,RAVE.z+8,0,.7,.3,1.1));draw(skinSegment,model(RAVE.x+8,y+.15,RAVE.z+7.3,0,.3,.25,.3));return;}draw(actorFrame(asset,false,0),multiply(model(RAVE.x+8,y+.20,RAVE.z+8,1.1,1,1,1),rotateX(Math.PI/2)));}
+function drawRaveDJ(){if(Math.hypot(game.x-RAVE.x,game.z-RAVE.z)>180)return;const asset=actorAssets.stranger,y=groundHeightAt(RAVE.x+8,RAVE.z+8);actorMaterial(0);gl.uniform1f(loc.material,0);if(!asset){draw(jacketSegment,model(RAVE.x+8,y+.15,RAVE.z+8,0,.7,.3,1.1));draw(skinSegment,model(RAVE.x+8,y+.15,RAVE.z+7.3,0,.3,.25,.3));return;}draw(actorFrame(asset,false,0),multiply(model(RAVE.x+8,y+.20,RAVE.z+8,1.1,1,1,1),rotateX(Math.PI/2)));}
 // Filip wears a backpack and holds the sabre; without his left arm the sleeve is tied shut.
 const filipMotion=createMotion();
 function drawWildlife(range,inView){gl.uniform1f(loc.material,0);actorMaterial(0);gl.uniform1f(loc.outfit,3);for(const a of wildlifeNear(wildlife,game,range)){const mesh=actorAssets[a.kind];if(mesh&&inView(a.x,animalHeight(a)+.6,a.z,1.6))draw({...mesh,...motionPose(a.motion)},model(a.x,animalHeight(a),a.z,a.heading));}gl.uniform1f(loc.outfit,0);}
@@ -712,7 +705,7 @@ function drawPlane(shadow){const at=planeMatrix(),p=prologue,inside=p.stage!=='f
  if(shadow)return;gl.uniform1f(loc.material,10);gl.uniform3fv(loc.tint,NO_TINT.map(()=>.03+1.1*power));draw(bulbMesh,at);gl.uniform3fv(loc.tint,NO_TINT.map(()=>.02+.35*power));draw(dialMesh,at);gl.uniform3fv(loc.tint,NO_TINT);gl.uniform1f(loc.material,0);}
 function drawFalling(){const p=prologue,body=actorAssets.filip,t=p.stepTime;gl.uniform1f(loc.material,0);actorMaterial(0);
  if(body){const cycle=t*4.2,i=Math.floor(cycle)%8;gl.uniform1f(loc.outfit,1);draw({...actorPart(body,'whole'),frame:i,nextFrame:(i+1)%8,blend:cycle%1},multiply(multiply(model(game.x,game.y,game.z,modelHeadingForMovement(game.yaw)+Math.PI),multiply(rotateX(1.22+Math.sin(t*1.9)*.22),rotateZ(Math.sin(t*1.37)*.38))),model(0,-1,0)));gl.uniform1f(loc.outfit,0);}
- const f=p.figure,man=actorAssets.man;if(!f||!man||f.fade<=0)return;const x=planeBase.x+p.startX+f.x,z=planeBase.z+p.startZ+f.z;gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1f(loc.opacity,f.fade);gl.uniform1f(loc.silhouette,.72);gl.uniform1f(loc.outfit,2);draw(actorFrame(man,false,0),model(x,game.y-10,z,Math.atan2(game.x-x,game.z-z)));gl.uniform1f(loc.outfit,0);gl.uniform1f(loc.silhouette,0);gl.uniform1f(loc.opacity,1);gl.disable(gl.BLEND);}
+ const f=p.figure,man=actorAssets.stranger;if(!f||!man||f.fade<=0)return;const x=planeBase.x+p.startX+f.x,z=planeBase.z+p.startZ+f.z;gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1f(loc.opacity,f.fade);gl.uniform1f(loc.silhouette,.72);draw(actorFrame(man,false,0),model(x,game.y-10,z,Math.atan2(game.x-x,game.z-z)));gl.uniform1f(loc.outfit,0);gl.uniform1f(loc.silhouette,0);gl.uniform1f(loc.opacity,1);gl.disable(gl.BLEND);}
 function introAir(){const p=prologue,falling=p.stage==='fall',air=atmosphere(PROLOGUE_WEATHER,falling?cloudAt(ALTITUDE-p.fallen)*.8:0);if(falling)return {...air,color:air.color.map(v=>v*1.5)};
  const warm=p.lights*(p.engine>.02?1:0),fade=(v,w)=>v.map((c,i)=>c*1.15+w[i]*warm);return {...air,color:air.color.map(v=>v*2.4),sky:fade(air.sky,[.34,.215,.115]),ground:fade(air.ground,[.15,.10,.058])};}
 const winterMeshes=Object.fromEntries(Object.entries(WINTER_VISUALS).map(([name,make])=>[name,upload(make())]));

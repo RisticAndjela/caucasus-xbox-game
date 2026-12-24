@@ -22,13 +22,13 @@ await page.evaluate(()=>window.__in(`(()=>{
  drawFirstPersonSabre=()=>{};drawWildlife=()=>{};
  const lying=drawRaveDJ;
  drawRaveDJ=()=>{const s=window.__shot;actorMaterial(0);gl.uniform1f(loc.material,0);gl.uniform1f(loc.outfit,0);
-  gl.uniform3fv(loc.tint,[.40,.40,.42]);if(s.dj==='stands'&&actorAssets.man){const f=actorFrame(actorAssets.man,false,0),b=s.beat||0;draw({...f,frame:s.beat===undefined?8:0,nextFrame:s.beat===undefined?9:4,blend:b},multiply(model(X+.1,floor+.42-.07*b,Z-1.25,s.turn||0),multiply(rotateZ((s.sway||0)),rotateX(.10*b))));}
+  gl.uniform3fv(loc.tint,[.40,.40,.42]);if(s.dj==='stands'&&actorAssets.stranger){const f=actorFrame(actorAssets.stranger,false,0),b=s.beat||0;draw({...f,frame:s.beat===undefined?8:0,nextFrame:s.beat===undefined?9:4,blend:b},multiply(model(X+.1,floor+.42-.07*b,Z-1.25,s.turn||0),multiply(rotateZ((s.sway||0)),rotateX(.10*b))));}
   if(s.dj==='lies')lying();gl.uniform3fv(loc.tint,NO_TINT);
   if(s.thing&&actorAssets.creature){const t=s.thing,stand=t.stands!==false;gl.uniform1f(loc.outfit,0);gl.uniform1f(loc.wetSkin,1);draw({...actorAssets.creature,frame:(stand?8:12)+(t.pose||0),nextFrame:(stand?8:12)+(t.pose||0)+1,blend:t.blend||0},model(X+t.x,floor,Z+t.z,t.heading||0,1.36,1.36,1.36));gl.uniform1f(loc.wetSkin,0);}
   if(s.self&&actorAssets.filip){gl.uniform1f(loc.outfit,1);draw({...actorPart(actorAssets.filip,'whole'),frame:8,nextFrame:9,blend:s.self.blend||0},model(X+s.self.x,floor,Z+s.self.z,s.self.heading));gl.uniform1f(loc.outfit,0);}
  };
  const ground=(x,z)=>Math.max(floor,groundHeightAt(X+x,Z+z)),dj=drawRaveDJ;
- drawRaveDJ=()=>{dj();for(const p of window.__shot.people||[]){const mesh=actorAssets[p.who];if(!mesh)continue;gl.uniform1f(loc.outfit,mesh.packed?0:2);gl.uniform3fv(loc.tint,p.tint);draw({...mesh,frame:p.frame,nextFrame:p.next,blend:p.blend},multiply(model(X+p.x,ground(p.x,p.z)+(p.up||0),Z+p.z,p.heading,p.size,p.size,p.size),rotateZ(p.lean||0)));
+ drawRaveDJ=()=>{dj();for(const p of window.__shot.people||[]){const mesh=actorAssets[p.who];if(!mesh)continue;gl.uniform3fv(loc.tint,p.tint);draw({...mesh,frame:p.frame,nextFrame:p.next,blend:p.blend},multiply(model(X+p.x,ground(p.x,p.z)+(p.up||0),Z+p.z,p.heading,p.size,p.size,p.size),rotateZ(p.lean||0)));
    if(p.phone&&loc===scene.world){gl.uniform1f(loc.outfit,0);gl.uniform1f(loc.material,10);gl.uniform3fv(loc.tint,[.07,.10,.14]);draw(screenMesh,model(X+p.x+.12,ground(p.x,p.z)+1.86*p.size+(p.up||0),Z+p.z-.15,0,.075,.13,.012));gl.uniform1f(loc.material,0);}}
   gl.uniform1f(loc.outfit,0);gl.uniform3fv(loc.tint,NO_TINT);};
  // The stage has its own light, from above the crowd, so nobody's back is in the way.

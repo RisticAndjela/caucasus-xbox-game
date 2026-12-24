@@ -1,18 +1,14 @@
 import {loadPicture} from './textures.js';
-// CC0 pre-baked poses. Two vertex streams interpolate between frames on the GPU.
-const specs={cow:{count:21000,texture:'color.png'},hiker:{count:26997,texture:'color.png'},man:{count:26997,texture:'color.png'},horse:{count:57048,texture:'color.jpg'}};
-export async function loadActorAsset(gl,name){
- const spec=specs[name];if(!spec)throw Error('Unknown actor asset');const base=`./assets/actors/${name}/`;
- const r=await fetch(base+'frames.bin');if(!r.ok)throw Error('Actor frames unavailable: '+name);const bytes=await r.arrayBuffer();
- const frameBytes=spec.count*8*4;if(bytes.byteLength!==12*frameBytes)throw Error('Invalid actor frames: '+name);
- const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(bytes),gl.STATIC_DRAW);
- const texture=await loadTexture(gl,base+spec.texture);
- return {buffer,texture,count:spec.count,asset:true,frameBytes};
-}
+// Two vertex streams interpolate between baked poses on the GPU.
 export function actorFrame(mesh,walking,time){const start=walking?0:8,count=walking?8:4,rate=walking?8:.8,t=Math.max(0,time)*rate,i=Math.floor(t)%count;return {...mesh,frame:start+i,nextFrame:start+(i+1)%count,blend:t-Math.floor(t)};}
 // Made for this game by tools/pack_actor.py: shared vertices, indices, a normal
 // map and several draw ranges.
-export const packed={filip:{texture:'color.png',hair:true,arm:true,rest:8},creature:{texture:'color.jpg'},crow:{texture:'color.jpg'},sheep:{texture:'color.jpg'},deer:{texture:'color.jpg'},fox:{texture:'color.jpg'},wolf:{texture:'color.jpg'},sheepdog:{texture:'color.jpg'},raven:{texture:'color.jpg'},goat:{texture:'color.jpg'},bear:{texture:'color.jpg'},dato:{texture:'color.png',hair:true},vakho:{texture:'color.png',hair:true},nino:{texture:'color.png',hair:true},elene:{texture:'color.png',hair:true}};
+// neck: from this height to that one a turned head carries the body along, and how
+// far forward the neck stands. near: loaded only while Filip is in that part of the map.
+const jpg={texture:'color.jpg'},person=(low,high,z,more={})=>({...jpg,near:true,neck:[low,high,z],...more});
+export const packed={filip:{texture:'color.png',hair:true,arm:true,rest:8},creature:jpg,crow:jpg,sheep:jpg,deer:jpg,fox:jpg,wolf:jpg,sheepdog:jpg,raven:jpg,goat:jpg,bear:jpg,
+ dato:person(1.36,1.46,.06),vakho:person(1.45,1.55,-.01),nino:person(1.36,1.46,.04),tamar:person(1.30,1.38,-.01),luka:person(1.52,1.62,-.02),ana:person(1.40,1.48,-.06),maia:person(1.38,1.47,-.02),irakli:person(1.48,1.57,-.08),
+ elene:person(1.05,1.12,0,{texture:'color.png',hair:true,near:false}),stranger:person(1.50,1.57,-.02,{near:false}),cow:{...jpg,near:true},horse:{...jpg,near:true},saddled:{...jpg,near:true}};
 export async function loadPackedActor(gl,name){
  const spec=packed[name];if(!spec)throw Error('Unknown actor asset');const base=`./assets/actors/${name}/`;
  const [meta,bytes]=await Promise.all([fetch(base+'actor.json').then(r=>{if(!r.ok)throw Error('Actor unavailable: '+name);return r.json();}),fetch(base+'actor.bin').then(r=>{if(!r.ok)throw Error('Actor unavailable: '+name);return r.arrayBuffer();})]);
@@ -21,8 +17,9 @@ export async function loadPackedActor(gl,name){
  const buffer=upload(gl.ARRAY_BUFFER,new Uint8Array(bytes,0,layout.uv)),uvBuffer=upload(gl.ARRAY_BUFFER,new Uint8Array(bytes,layout.uv,layout.index-layout.uv)),indexBuffer=upload(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(bytes,layout.index));
  const held=spec.arm&&meta.grip?forearm(meta,bytes,layout):null,stub=spec.arm&&meta.parts?.armLost?stump(meta,bytes,layout):null,part=list=>list&&{indexBuffer:upload(gl.ELEMENT_ARRAY_BUFFER,list),first:0,count:list.length},arm=part(held);
  const [texture,relief]=await Promise.all([loadTexture(gl,base+spec.texture),loadTexture(gl,base+'normal.jpg').catch(()=>null)]);
- return {buffer,uvBuffer,indexBuffer,texture,normal:relief&&{texture:relief,ready:true},hair:!!spec.hair,count:meta.count,first:0,asset:true,packed:true,frameBytes:layout.frame,parts:meta.parts||{},grip:meta.grip,arm,stump:part(stub),rest:spec.rest};
+ return {buffer,uvBuffer,indexBuffer,texture,normal:relief&&{texture:relief,ready:true},hair:!!spec.hair,count:meta.count,first:0,asset:true,packed:true,frameBytes:layout.frame,parts:meta.parts||{},grip:meta.grip,arm,stump:part(stub),rest:spec.rest,neck:spec.neck};
 }
+export function freeActor(gl,mesh){for(const b of [mesh.buffer,mesh.uvBuffer,mesh.indexBuffer])gl.deleteBuffer(b);gl.deleteTexture(mesh.texture);if(mesh.normal)gl.deleteTexture(mesh.normal.texture);}
 // The right hand and sleeve alone, for the view through Filip's own eyes: every
 // triangle close to the fist in the first pose, where the arm is held out.
 function forearm(meta,bytes,layout){const at=new DataView(bytes),index=new Uint16Array(bytes.slice(layout.index)),[p]=meta.grip[0],[first,count]=meta.parts?.whole||[0,index.length],out=[];
