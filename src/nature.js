@@ -27,6 +27,8 @@ export function unpackTrees(buffer){
  return out;}
 /** One upright card; its picture of the fir turns with the direction it is seen from. */
 export function makeFirPicture(){const g=new Leaves();g.spray([[0,IMPOSTOR.low,0],[0,IMPOSTOR.high,0]],[1,0,0],IMPOSTOR.half*2,[0,0,1,1],[0,1,0],[1,1]);return g;}
+/** What a distant fir needs to cast a shadow: two crossed pictures of it. */
+export function makeShadeFir(row){const g=new Leaves(),u=1/IMPOSTOR.views,v=1/IMPOSTOR.rows;[[1,0,0],[0,0,1]].forEach((side,k)=>g.spray([[0,IMPOSTOR.low,0],[0,IMPOSTOR.high,0]],side,IMPOSTOR.half*2,[k*2*u,row*v,(k*2+1)*u,(row+1)*v],[0,1,0],[1,1]));return g;}
 function tube(g,a,b,ra,rb,color,sides){const d=unit(b.map((v,i)=>v-a[i])),s=unit(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),t=cross(d,s);
  const ring=(p,r,i)=>{const q=i*2*Math.PI/sides,c=Math.cos(q),e=Math.sin(q),n=s.map((v,j)=>v*c+t[j]*e);return {p:p.map((v,j)=>v+n[j]*r),n};};
  for(let i=0;i<sides;i++)for(const v of [ring(a,ra,i),ring(a,ra,i+1),ring(b,rb,i+1),ring(a,ra,i),ring(b,rb,i+1),ring(b,rb,i)])g.data.push(...v.p,...v.n,...color);}

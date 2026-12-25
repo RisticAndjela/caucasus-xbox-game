@@ -8,7 +8,7 @@ const table=seats=>build(g=>{
   for(const s of [-1,1])for(const x of [-1.1,0,1.1]){g.box(x,.78,s*.38,.27,.025,.22,[.70,.70,.66]);g.box(x,.80,s*.38,.17,.02,.13,[.30,.14,.09]);
    if(!seats)continue;
    g.box(x,.42,s*.92,.42,.05,.40,WOOD);g.box(x,.45,s*1.11,.42,.60,.04,WOOD);for(const a of [-1,1])for(const b of [-1,1])g.box(x+a*.17,-.2,s*.92+b*.16,.04,.62,.04,WOOD);}
-  for(const x of [-.75,.75]){g.box(x,.78,0,.05,.20,.05,[.60,.56,.42]);g.box(x,.98,0,.02,.05,.02,[.95,.62,.22]);}});
+  for(const x of [-.75,.75]){g.box(x,.78,0,.05,.20,.05,[.60,.56,.42]);g.box(x,.98,0,.008,.022,.008,DARK);}});
 export const WINTER_VISUALS={
  post:()=>build(g=>{g.box(0,-.4,0,.14,2.1,.14,WOOD);g.box(0,1.05,.085,.62,.46,.03,PAPER);for(let i=0;i<5;i++)g.box(-.03,1.12+i*.07,.103,.42-(i*13%3)*.06,.015,.006,DARK);}),
  cross:()=>build(g=>{g.box(0,-.4,0,.06,1.75,.06,YELLOW);g.box(0,.88,0,.74,.06,.06,YELLOW);g.box(0,.84,0,.13,.14,.12,DARK);g.box(0,.02,.55,.34,.03,.34,CLOTH);g.box(-.28,.02,.32,.05,.30,.05,[.20,.25,.12]);g.box(-.28,.30,.32,.15,.10,.15,RED);}),
@@ -30,3 +30,9 @@ export const WINTER_VISUALS={
  hatch:()=>build(g=>{g.box(0,0,-.80,1.16,1.32,.05,[.015,.015,.014]);g.box(.08,0,-.74,.98,1.22,.06,WOOD);for(const y of [.22,.90])g.box(.08,y,-.70,.98,.09,.03,IRON);g.box(-.30,.58,-.69,.10,.05,.05,IRON);for(const s of [-1,1])g.box(s*.62,0,-.76,.10,1.36,.12,DARK);g.box(0,1.32,-.76,1.34,.10,.12,DARK);}),
  cellar:()=>build(g=>{g.box(0,-.5,-.25,2.9,2.0,1.7,[.17,.18,.15]);g.box(0,1.5,-.25,3.1,.16,1.95,[.13,.15,.10]);g.box(0,0,.62,1.14,1.28,.06,[.015,.015,.014]);g.box(.07,0,.66,.98,1.20,.06,WOOD);for(const y of [.20,.86])g.box(.07,y,.70,.98,.09,.03,IRON);g.box(-.32,.56,.71,.10,.05,.05,IRON);for(let i=0;i<4;i++)g.box(.20,.35+i*.02+i*.16,.702,.30-i*.05,.012,.006,PAPER);}),
 };
+/** Tamar's small fire: burnt sticks leaning together over ash. The flames are particles. */
+export function makeHearth(){const g=new Geometry(),stick=(a,b,ra,rb,color)=>{const d=b.map((v,i)=>v-a[i]),m=Math.hypot(...d),u=d.map(v=>v/m),s=[u[2],0,-u[0]],n=Math.hypot(...s)||1,q=s.map(v=>v/n),t=[u[1]*q[2]-u[2]*q[1],u[2]*q[0]-u[0]*q[2],u[0]*q[1]-u[1]*q[0]],at=(p,r,i)=>p.map((v,k)=>v+(q[k]*Math.cos(i*1.0472)+t[k]*Math.sin(i*1.0472))*r);
+  for(let i=0;i<6;i++){g.quad(at(a,ra,i),at(b,rb,i),at(b,rb,i+1),at(a,ra,i+1),color);g.triangle(b,at(b,rb,i+1),at(b,rb,i),color);}};
+ for(let i=0;i<7;i++){const a=i*.9+.3*Math.sin(i*4),r=.30+.05*Math.sin(i*2.3),burnt=i%3?[.055,.045,.038]:[.15,.11,.075];stick([Math.cos(a)*r,.02,Math.sin(a)*r],[-Math.cos(a+.3)*.05,.17+.03*(i%3),-Math.sin(a+.3)*.05],.026+.008*(i%2),.017,burnt);}
+ for(let i=0;i<12;i++){const a=i*.5236,b=a+.5236;g.triangle([0,.035,0],[Math.cos(b)*.36,.004,Math.sin(b)*.36],[Math.cos(a)*.36,.004,Math.sin(a)*.36],[.075,.072,.068]);}
+ return g;}

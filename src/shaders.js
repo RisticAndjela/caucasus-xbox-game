@@ -1,7 +1,15 @@
-// Every shader of the 3D world. Lighting is computed in linear light and
-// tone mapped at the end of each shader, so the passes can share an 8-bit target.
-const COMMON=`
+// Every shader of the 3D world. Lighting is computed in linear light. With HDR the
+// picture keeps it, brighter than white included, and the last pass turns it into
+// what a camera would show; without, every shader does that itself for an 8-bit target.
+const FILM=`vec3 film(vec3 c){c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return pow(clamp(c,0.0,1.0),vec3(1.0/2.2));}
+`;
+const COMMON=FILM+`
+#ifndef BEAM_STEPS
 #define BEAM_STEPS 7
+#endif
+#ifndef LIGHTS
+#define LIGHTS 4
+#endif
 uniform vec3 u_eye;uniform float u_time;uniform float u_dread;
 uniform vec3 u_lightDir;uniform vec3 u_lightColor;uniform vec3 u_fogColor;uniform vec3 u_fogGlow;
 uniform float u_fogDensity;uniform float u_fogBase;uniform float u_exposure;uniform float u_flash;
@@ -10,7 +18,11 @@ float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return 
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0)),f.x),f.y);}
 float unpackDepth(vec4 c){return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0));}
 vec3 toLinear(vec3 c){return pow(c,vec3(2.2));}
-vec3 toneMap(vec3 c){c*=u_exposure;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return pow(clamp(c,0.0,1.0),vec3(1.0/2.2));}
+#ifdef HDR
+vec3 toneMap(vec3 c){return min(max(c,0.0)*u_exposure,vec3(48.0));}
+#else
+vec3 toneMap(vec3 c){return film(c*u_exposure);}
+#endif
 // Fog hugs the ground and drifts in slow banks, thicker below the walker.
 float fogAmount(vec3 p){
  vec3 ray=p-u_eye;float dist=length(ray),fall=mix(.064,.012,u_dread),dy=ray.y*fall;
@@ -34,6 +46,13 @@ vec3 fogTint(vec3 rayDir){return u_fogColor+u_fogGlow*pow(max(dot(rayDir,u_light
 // A hand torch: hot centre, soft rim, faint ring from the reflector.
 float lampCone(vec3 fromLamp){float a=dot(normalize(fromLamp),u_lampDir);float core=smoothstep(.955,.998,a),rim=smoothstep(.86,.95,a);return rim*.42+core*.95+.10*smoothstep(.006,.0,abs(a-.957));}
 float lampLit(vec3 p,float bias){if(u_lampShadowOn<.5)return 1.0;vec4 q=u_lampMatrix*vec4(p,1.0);if(q.w<=0.0)return 0.0;vec3 s=q.xyz/q.w*.5+.5;if(s.x<0.0||s.y<0.0||s.x>1.0||s.y>1.0)return 1.0;return step(length(p-u_lampPos)/70.0-bias,unpackDepth(texture2D(u_lampShadow,s.xy)));}
+// Fires, lamps and candles: place and reach, color and how much of it the mist catches,
+// and the shelter that keeps it in (x, z, 1), where it leaves only through the doorway.
+uniform vec4 u_glowAt[LIGHTS];uniform vec4 u_glowTint[LIGHTS];uniform vec3 u_glowRoom[LIGHTS];
+float glowRoom(vec3 room,vec3 at,vec3 p){if(room.z<.5)return 1.0;vec2 r=p.xz-room.xy,a=at.xz-room.xy;if(abs(r.x)>4.6||r.y<-3.7)return r.y>3.6?smoothstep(1.45,1.05,abs(mix(a.x,r.x,(3.8-a.y)/(r.y-a.y)))):0.0;return r.y<3.6?step(abs(r.x),3.7):smoothstep(1.45,1.05,abs(mix(a.x,r.x,(3.8-a.y)/(r.y-a.y))));}
+// The halo of a light in mist, summed exactly along the line of sight.
+vec3 glowMist(vec3 dir,float dist){if(u_glowAt[0].w<=0.0)return vec3(0.0);vec3 sum=vec3(0.0);for(int i=0;i<LIGHTS;i++){vec4 t=u_glowTint[i];if(t.a>0.0){vec3 o=u_glowAt[i].xyz-u_eye;float b=dot(o,dir),h=sqrt(max(dot(o,o)-b*b,0.0)+.03);sum+=t.rgb*t.a*(atan((dist-b)/h)+atan(b/h))/h;}}return sum*(.003+min(u_fogDensity,.03)*.42);}
+vec3 glowOn(vec3 p){if(u_glowAt[0].w<=0.0)return vec3(0.0);vec3 sum=vec3(0.0);for(int i=0;i<LIGHTS;i++){vec4 at=u_glowAt[i];vec3 l=at.xyz-p;float q=dot(l,l),r=at.w*at.w;if(q<r){float f=1.0-q*q/(r*r);sum+=u_glowTint[i].rgb*f*f/(q+.12)*glowRoom(u_glowRoom[i],at.xyz,p);}}return sum;}
 // Light caught by the mist inside the beam, cut by whatever stands in it.
 vec3 lampMist(vec3 rayDir,float dist){
  if(u_lampOn<.01)return vec3(0.0);float reach=min(dist,38.0),sum=0.0,jitter=hash(gl_FragCoord.xy+fract(u_time)*61.0);
@@ -86,7 +105,7 @@ uniform float u_opacity;uniform float u_smoke;uniform float u_wetSkin;uniform fl
 uniform sampler2D u_surface;uniform sampler2D u_surfaceNormal;uniform float u_surfaceReady;uniform float u_normalReady;uniform sampler2D u_rock;uniform sampler2D u_rockNormal;uniform sampler2D u_grass;uniform sampler2D u_groundNormal;uniform sampler2D u_foliage;uniform sampler2D u_meadow;uniform sampler2D u_meadowNormal;
 uniform sampler2D u_hiker;uniform sampler2D u_creature;uniform float u_actorMode;uniform float u_silhouette;uniform vec3 u_uvA;uniform vec3 u_uvB;uniform float u_material;uniform float u_textureReady;uniform float u_grassReady;uniform float u_snow;uniform float u_wet;
 uniform vec3 u_skyLight;uniform vec3 u_groundLight;uniform vec3 u_tint;uniform float u_hairCut;uniform float u_outfit;
-uniform sampler2D u_sunShadow;uniform mat4 u_sunMatrix;uniform float u_sunShadowOn;uniform float u_sunTexel;
+uniform sampler2D u_sunShadow;uniform mat4 u_sunMatrix;uniform float u_sunShadowOn;uniform float u_sunTexel;uniform mat4 u_farMatrix;uniform float u_farOn;uniform float u_metal;
 #ifndef SUN_TAPS
 #define SUN_TAPS 7
 #endif
@@ -107,13 +126,28 @@ vec3 triplanar(sampler2D map,vec3 p,vec3 w){return texture2D(map,p.zy).rgb*w.x+t
 vec3 triplanarNormal(sampler2D map,vec3 p,vec3 w,vec3 n,float k){vec3 a=texture2D(map,p.zy).rgb*2.0-1.0,b=texture2D(map,p.xz).rgb*2.0-1.0,c=texture2D(map,p.xy).rgb*2.0-1.0;return normalize(n+k*(w.x*vec3(0.0,-a.y,a.x)+w.y*vec3(b.x,0.0,-b.y)+w.z*vec3(c.x,-c.y,0.0)));}
 vec3 stoneColor(vec3 c){float g=dot(c,vec3(.30,.55,.15));return mix(vec3(g),c,.45)*vec3(.95,1.0,1.02);}
 vec3 rockColor(vec3 c){return mix(vec3(dot(c,vec3(.30,.55,.15))),c,.75)*vec3(1.95,1.88,1.80);}
-float sunLit(vec3 p,vec3 n){
- if(u_sunShadowOn<.5)return 1.0;vec3 s=(u_sunMatrix*vec4(p+n*.09,1.0)).xyz*.5+.5;vec2 edge=abs(s.xy-.5)*2.0;float outside=smoothstep(.82,1.0,max(edge.x,edge.y));if(outside>=1.0||s.z>1.0)return 1.0;
- float turn=hash(gl_FragCoord.xy)*6.2832,lit=0.0;
- for(int i=0;i<SUN_TAPS;i++){float r=sqrt((float(i)+.5)/float(SUN_TAPS))*2.6*u_sunTexel,a=turn+float(i)*2.39996;lit+=step(s.z-.0011,unpackDepth(texture2D(u_sunShadow,s.xy+vec2(cos(a),sin(a))*r)));}
- return mix(lit/float(SUN_TAPS),1.0,outside);
+// Near shadows are fine and lie in the left half of the map, those of the wood and the
+// houses beyond, coarser and four times as wide, in the right half.
+float farLit(vec3 p,float turn){
+#ifdef PLAIN
+ return 1.0;
+#else
+ if(u_farOn<.5)return 1.0;vec3 s=(u_farMatrix*vec4(p,1.0)).xyz*.5+.5;vec2 edge=abs(s.xy-.5)*2.0;float outside=smoothstep(.80,.98,max(edge.x,edge.y));if(outside>=1.0||s.z>1.0)return 1.0;float lit=0.0;
+ for(int i=0;i<3;i++){float a=turn+float(i)*2.0944;vec2 q=s.xy+vec2(cos(a),sin(a))*1.4*u_sunTexel;lit+=step(s.z-.0022,unpackDepth(texture2D(u_sunShadow,vec2(.5+q.x*.5,q.y))));}return mix(lit/3.0,1.0,outside);
+#endif
 }
-float specular(vec3 n,vec3 v,vec3 l,float rough){vec3 h=normalize(v+l);float a=rough*rough,d=max(dot(n,h),0.0);float k=d*d*(a*a-1.0)+1.0;return a*a/(3.1416*k*k)*.25/max(.15,dot(l,h));}
+float sunLit(vec3 p,vec3 n){
+ if(u_sunShadowOn<.5)return 1.0;vec3 s=(u_sunMatrix*vec4(p+n*.09,1.0)).xyz*.5+.5;vec2 edge=abs(s.xy-.5)*2.0,tile=vec2(u_farOn>.5?.5:1.0,1.0);float outside=smoothstep(.82,.98,max(edge.x,edge.y)),turn=hash(gl_FragCoord.xy)*6.2832,lit=0.0;if(outside>=1.0||s.z>1.0)return farLit(p,turn);
+ for(int i=0;i<SUN_TAPS;i++){float r=sqrt((float(i)+.5)/float(SUN_TAPS))*2.6*u_sunTexel,a=turn+float(i)*2.39996;lit+=step(s.z-.0011,unpackDepth(texture2D(u_sunShadow,(s.xy+vec2(cos(a),sin(a))*r)*tile)));}
+ lit/=float(SUN_TAPS);return outside>0.0?mix(lit,farLit(p,turn),outside):lit;
+}
+// One model for every surface: microfacets (GGX) with the shadowing between them, and a
+// mirror that grows toward grazing angles from f0: 4% for stone, cloth, skin, wood and
+// water, the metal's own color for steel. rough and metal are measured, not looks.
+vec3 gloss(vec3 n,vec3 v,vec3 l,float rough,vec3 f0){vec3 h=normalize(v+l);float a=max(rough*rough,.025),a2=a*a,nh=max(dot(n,h),0.0),nl=max(dot(n,l),0.0),nv=max(dot(n,v),.02),k=nh*nh*(a2-1.0)+1.0;
+ return min((f0+(1.0-f0)*pow(1.0-max(dot(l,h),0.0),5.0))*(a2/(k*k)*.5/max(mix(2.0*nl*nv,nl+nv,a),.02)),vec3(12.0));}
+// The same mirror for light from all around, after Karis.
+vec3 mirror(vec3 f0,float rough,float nv){vec4 r=rough*vec4(-1.0,-.0275,-.572,.022)+vec4(1.0,.0425,1.04,-.04);float k=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y;vec2 q=vec2(-1.04,1.04)*k+r.zw;return f0*q.x+q.y;}
 // Filip's lasting wounds, in the place of his body as he stands (his left is +x, his
 // front +z). Three claw lines with blood running down; state 2 is a rag tied over.
 uniform float u_wounds[6];uniform float u_grime;uniform float u_stump;
@@ -128,7 +162,7 @@ void main(){
  vec3 n=normalize(v_normal),ray=v_world-u_eye;float dist=length(ray);vec3 rayDir=ray/max(dist,.001),toEye=-rayDir;
  if(u_hairCut>.5&&texture2D(u_assetTexture,v_uv).a*(1.0+dist*.02)<.4)discard;
  if(u_material<8.5||u_material>9.5)if(u_assetMode>.5&&dot(n,toEye)<-.25)n=-n;
- vec3 color=toLinear(v_color)*u_tint;float rough=.85,shine=.25,occlusion=1.0,through=0.0;
+ vec3 color=toLinear(v_color)*u_tint;float rough=.85,shine=.25,occlusion=1.0,through=0.0,metal=u_metal;
  float broad=0.0,fine=0.0;if(u_material<8.5){broad=noise(v_world.xz*.043);fine=noise(v_world.xz*.29);}
  if(u_assetMode>.5)color=toLinear(texture2D(u_assetTexture,v_uv).rgb)*u_tint;
  // 1 is Filip: worn cloth that takes the rain. 2 mutes the clothes of everyone
@@ -221,14 +255,14 @@ void main(){
  }else if(u_material>8.5&&u_material<9.5){
   // Photographed twigs and grass. The cut-off eases with distance, so nothing thins out.
   vec4 leaf=texture2D(u_foliage,v_uv,-.8);if(leaf.a*(1.0+min(dist,60.0)*.006)<.50)discard;
-  color=toLinear(leaf.rgb)*v_color*u_tint;vec3 q=texture2D(u_surfaceNormal,v_uv).rgb;occlusion=v_color.g*mix(.35,1.0,q.b);through=.55;rough=.55;shine=.35+.6*u_wet;
+  color=toLinear(leaf.rgb)*v_color*u_tint;vec3 q=texture2D(u_surfaceNormal,v_uv).rgb;occlusion=v_color.g*mix(.35,1.0,q.b);through=.55;rough=.62-.12*u_wet;shine=.07+.13*u_wet;
 #if defined(GL_OES_standard_derivatives)&&!defined(PLAIN)
   if(dist<45.0){vec3 dp1=dFdx(v_world),dp2=dFdy(v_world);vec2 du1=dFdx(v_uv),du2=dFdy(v_uv);float w=sign(du1.x*du2.y-du2.x*du1.y);vec3 t=(dp1*du2.y-dp2*du1.y)*w,b=(dp2*du1.x-dp1*du2.x)*w;q.xy=q.xy*2.0-1.0;n=normalize(n+(t*inversesqrt(max(dot(t,t),1e-14))*q.x-b*inversesqrt(max(dot(b,b),1e-14))*q.y)*.75*(1.0-dist/60.0));}
 #endif
   color*=1.0-.30*u_wet;color=mix(color,vec3(.42,.47,.52),u_snow*smoothstep(.3,.9,n.y)*.42);
  }
  if(u_material>10.5&&u_material<11.5){vec4 leaf=texture2D(u_assetTexture,v_uv,-.7);if(leaf.a*(1.0+min(dist,500.0)*.0016)<.50)discard;vec3 lie=texture2D(u_assetNormal,v_uv).rgb;vec3 q=vec3(lie.xy*2.0-1.0,0.0);q.z=sqrt(max(.05,1.0-dot(q.xy,q.xy)));vec3 to=normalize(v_normal);
-  n=normalize(vec3(to.z*q.x,q.y+.12,-to.x*q.x)+to*q.z);color=toLinear(leaf.rgb)*v_color*u_tint;occlusion=mix(.25,1.0,lie.b);through=.45;rough=.7;shine=.3+.4*u_wet;color*=1.0-.30*u_wet;color=mix(color,vec3(.42,.47,.52),u_snow*smoothstep(.2,.8,n.y)*.5);}
+  n=normalize(vec3(to.z*q.x,q.y+.12,-to.x*q.x)+to*q.z);color=toLinear(leaf.rgb)*v_color*u_tint;occlusion=mix(.25,1.0,lie.b);through=.45;rough=.75;shine=.05+.08*u_wet;color*=1.0-.30*u_wet;color=mix(color,vec3(.42,.47,.52),u_snow*smoothstep(.2,.8,n.y)*.5);}
  // Bark: damp and dark, green on one side and near the ground.
 #ifdef GL_OES_standard_derivatives
  // 14: hand-made things of plain color. Brown is wood and gets its grain, cloth and paper get stains.
@@ -245,34 +279,42 @@ if(u_material>15.5&&u_material<16.5){vec3 p=v_local;float away_=length(u_eye-v_w
  color*=.80+.34*patch_;color=mix(color,vec3(dot(v_color,vec3(.37)))*1.15,worn_*.55);color*=1.0-.55*dirt;color*=1.0-.6*seam;color=mix(color,color*1.25,rivet);
  if(flat_>.5){vec2 g_=abs(fract(vec2(p.x+p.z,p.x-p.z)*11.0)-.5);float tread=smoothstep(.40,.46,max(g_.x,g_.y))*near_;color*=1.0+.35*tread*(1.0-dirt);n=normalize(n+vec3(fine_-.5,0.0,patch_-.5)*.10);}
  vec3 around_=normalize(cross(vec3(0.0,0.0,1.0),n)+vec3(1e-4));n=normalize(n+(around_*dot_.x+vec3(0.0,0.0,1.0)*dot_.y)*rivet*90.0+(around_*(noise(at*3.3)-.5)+vec3(0.0,0.0,1.0)*(noise(at*2.9+7.0)-.5))*.16);
- rough=mix(.62,.34,worn_)+.2*dirt;shine=mix(.55,1.5,worn_)*(1.0-.6*dirt);occlusion=.62+.38*(1.0-seam);}
+ rough=mix(.62,.34,worn_)+.2*dirt;shine=.55*(1.0-.6*dirt);metal=worn_*.85*(1.0-dirt);occlusion=.62+.38*(1.0-seam);}
 if(u_material>16.5){vec3 p=v_local;float weave=(sin(p.x*900.0)*sin(p.z*900.0+p.y*900.0))*(1.0-smoothstep(.8,2.2,length(u_eye-v_world))),stain_=noise(p.xz*5.0+p.y*3.0)*.6+noise(p.zy*17.0+p.x*9.0)*.4;color*=(.62+.62*stain_)*(1.0+.16*weave);color=mix(color,vec3(dot(color,vec3(.33)))*.6,smoothstep(.62,.80,stain_)*.6);rough=.92;shine=.12;}
 if(u_material>14.5&&u_material<15.5){color=mix(vec3(dot(color,vec3(.33))),color,.72);float grime=smoothstep(.30,.75,noise(v_world.xy*3.1+v_world.z*2.3)*.6+noise(v_world.zx*11.0)*.4);color*=v_color*(.44+.30*grime);rough=.55;shine=.35+.4*u_wet;occlusion=.55+.45*smoothstep(-.02,.35,v_local.y);}
  else if(u_material>12.5&&u_material<13.5){color*=v_color*.72;occlusion=v_color.g;float green=smoothstep(.50,.80,noise(v_world.xz*1.7+v_world.y*.9)*.5+noise(v_world.zy*5.0)*.25+.22*n.x+.45*exp(-max(v_local.y,0.0)*22.0));color=mix(color,vec3(.034,.046,.016)*(.6+.8*noise(v_world.xy*13.0+v_world.z*9.0)),green*.70);
   float wetness=clamp(.25+u_wet,0.0,1.0);color*=1.0-.40*wetness;rough=mix(.85,.45,wetness);shine=.3+.6*wetness;}
  // The creature's skin is black and running wet.
  if(u_wetSkin>.5){float slick=smoothstep(.35,.75,noise(vec2(v_uv.x*46.0,v_uv.y*17.0))*.6+noise(v_uv*130.0)*.4);color=color*.75+vec3(.0008);rough=mix(.50,.24,slick);shine=.28+.75*slick;}
- // Lights: sun or moon with its shadow, the sky, bounce, lightning, the torch.
- float ndl=dot(n,u_lightDir),lit=sunLit(v_world,normalize(v_normal));
+ // Steel, worn bright where hands and stones have been. The leather of the grip is not steel.
+ if(u_material>11.5&&u_material<12.5){metal=smoothstep(.45,.55,v_color.r);float worn=noise(vec2(v_local.x*90.0,v_local.y*14.0))*.6+noise(vec2(v_local.x*31.0+v_local.y*70.0,v_local.y*5.0))*.4;color=mix(color,v_color*(.55+.55*worn),metal);rough=mix(.72,.46-.26*worn,metal);shine=.5;}
+ if(u_metal>0.0){float dull=smoothstep(.35,.75,noise(v_world.xy*9.0+v_world.z*7.0)*.6+noise(v_world.zx*31.0)*.4);metal*=1.0-.75*dull;rough=mix(rough,.34+.3*dull,u_metal);}
+ // Lights: sun or moon with its shadow, the sky, bounce, lightning, fires, the torch.
+#if defined(GL_OES_standard_derivatives)&&!defined(PLAIN)
+ // Relief finer than a pixel becomes roughness, or wet ground would glitter.
+ {vec3 nx=dFdx(n),ny=dFdy(n);rough=sqrt(sqrt(clamp(rough*rough*rough*rough+min(.5*(dot(nx,nx)+dot(ny,ny)),.18),0.0,1.0)));}
+#endif
+ float ndl=dot(n,u_lightDir),lit=sunLit(v_world,normalize(v_normal)),nv=max(dot(n,toEye),0.0);
+ // shine is how open the small hollows of a surface are to a reflection.
+ vec3 f0=mix(vec3(.04),color,metal),matte=color*(1.0-metal);float open=mix(min(shine*1.35,1.2),1.0,metal);
  float direct=mix(max(ndl,0.0),max(ndl*.6+.4,0.0),through)+through*.6*pow(max(dot(rayDir,u_lightDir),0.0),5.0);
  vec3 ambient=mix(u_groundLight,u_skyLight,n.y*.5+.5)*occlusion*mix(.80,1.0,lit)+vec3(.55,.65,.80)*u_flash*(.35+.65*max(n.y,0.0));
  float dark=mix(1.0,.42,u_dread);
- vec3 result=color*(u_lightColor*direct*lit+ambient)*dark;
- result+=u_lightColor*lit*max(ndl,0.0)*specular(n,toEye,u_lightDir,rough)*shine*.22*dark;
+ vec3 result=matte*(u_lightColor*direct*lit+ambient)*dark;
+ if(ndl>0.0&&lit>0.0)result+=u_lightColor*lit*ndl*gloss(n,toEye,u_lightDir,rough,f0)*open*(1.0-through*1.5)*dark;
  // At a low angle wet ground mirrors the dark woods at the foot of the sky.
- float fresnel=mix(pow(1.0-max(dot(n,toEye),0.0),5.0),.035+.55*pow(1.0-max(dot(n,toEye),0.0),3.0),u_wetSkin),lift=reflect(rayDir,n).y;result+=(u_skyLight*.8+u_fogColor*.5)*mix(.30,1.0,smoothstep(.03,.34,lift+RIPPLE))*fresnel*shine*(1.0-rough)*occlusion*dark;
- if(u_lampOn>.01){vec3 l=v_world-u_lampPos;float d=length(l),cone=lampCone(l);if(d<70.0&&cone>.001){vec3 toLamp=-l/max(d,.01);float facing=max(dot(n,toLamp),0.0);facing=mix(facing,.35+.65*facing,through);
+ {float lift=reflect(rayDir,n).y,blur=.05+.55*rough;vec3 around=mix(u_groundLight*.5,(u_skyLight*.8+u_fogColor*.5)*mix(.30,1.0,smoothstep(.03,.34+.4*rough,lift+RIPPLE)),smoothstep(-blur,blur,lift))*mix(1.75,1.0,smoothstep(.05,.45,rough))+vec3(.55,.65,.80)*u_flash*.4*max(lift,0.0);
+  vec3 seen=mirror(f0,rough,nv)*open;if(u_wetSkin>.5)seen+=(.03+.40*pow(1.0-nv,3.0))*shine*(1.0-rough);result+=around*seen*occlusion*dark;}
+ if(u_glowAt[0].w>0.0)for(int i=0;i<LIGHTS;i++){vec4 at=u_glowAt[i];if(at.w>0.0){vec3 l=at.xyz-v_world;float q=dot(l,l),r=at.w*at.w;if(q<r){float f=1.0-q*q/(r*r);vec3 to=l*inversesqrt(max(q,1e-4));float nl=dot(n,to),facing=max(mix(nl,.35+.65*nl,through),0.0);
+  result+=u_glowTint[i].rgb*(f*f/(q+.12)*glowRoom(u_glowRoom[i],at.xyz,v_world)*mix(.55,1.0,occlusion))*(matte*facing+gloss(n,toEye,to,max(rough,.2),f0)*max(nl,0.0)*open);}}}
+ if(u_lampOn>.01){vec3 l=v_world-u_lampPos;float d=length(l),cone=lampCone(l);if(d<70.0&&cone>.001){vec3 toLamp=-l/max(d,.01);float facing=max(dot(n,toLamp),0.0),straight=facing;facing=mix(facing,.35+.65*facing,through);
   float seen=0.0;for(int i=0;i<LAMP_TAPS;i++){float a=hash(gl_FragCoord.xy+float(i))*6.2832;seen+=lampLit(v_world+normalize(v_normal)*.05+vec3(cos(a),sin(a*1.7),sin(a))*.018*(1.0+d*.12),.0014);}
   float power=cone*u_lampOn*seen/float(LAMP_TAPS)/(1.0+.05*d+.0034*d*d)*mix(.36,1.0,smoothstep(.7,4.5,d));
   // The eye closes a little on what the torch hits hard, so pale stone keeps its cracks.
-  vec3 lit=power*(color*facing*2.7+facing*specular(n,toEye,toLamp,max(rough,.25))*shine*.30);result+=vec3(1.0,.96,.88)*lit/(1.0+(6.0+9.0*exp(-.55*d))*dot(lit,vec3(.3,.5,.2)));}}
- if(u_material>11.5&&u_material<12.5){
-  // Steel shows its surroundings: pale mist at the horizon, dark ground below. Leather does not.
-  float metal=smoothstep(.45,.55,v_color.r),worn=noise(vec2(v_local.x*90.0,v_local.y*14.0))*.6+noise(vec2(v_local.x*31.0+v_local.y*70.0,v_local.y*5.0))*.4;vec3 to=reflect(rayDir,n),around=mix(u_groundLight*.8+.0006,mix(u_fogColor*1.5,u_skyLight*1.3,smoothstep(.1,.8,to.y)),smoothstep(-.25,.20,to.y+(worn-.5)*.25));
-  result=mix(result*1.2,v_color*around*(.45+.75*worn)+v_color*u_lightColor*specular(n,toEye,u_lightDir,.22+.25*worn)*max(ndl,0.0)*.5+result*.25*(1.2-worn),metal);}
+  vec3 beam=power*2.7*matte*facing,glint=power*1.5*gloss(n,toEye,toLamp,max(rough,.22),f0)*straight*open;result+=vec3(1.0,.96,.88)*(beam/(1.0+(6.0+9.0*exp(-.55*d))*dot(beam,vec3(.3,.5,.2)))+glint/(1.0+1.2*dot(glint,vec3(.33))));}}
  if(u_material>9.5&&u_material<10.5)result=color;
  float fog=fogAmount(v_world);result=mix(result,fogTint(rayDir),fog);result=mix(result,fogTint(rayDir)*.05,u_silhouette*(1.0-fog*.75));
- result+=lampMist(rayDir,dist);{float black=blackAmount(rayDir,dist);result=mix(result,u_fogColor*mix(.16,.018,black),black);}
+ result+=lampMist(rayDir,dist)+glowMist(rayDir,dist);{float black=blackAmount(rayDir,dist);result=mix(result,u_fogColor*mix(.16,.018,black),black);}
  float alpha=u_opacity;
  if(u_smoke>0.0){float smokeEdge=pow(clamp(abs(dot(normalize(v_normal),toEye)),0.0,1.0),1.8),smokeNoise=noise(v_world.xz*2.6+v_world.y*.45+u_time*.7)*.65+noise(v_world.zy*3.5-u_time*.4)*.35;alpha=mix(u_opacity,u_opacity*smokeEdge*smokeNoise,u_smoke);result=mix(result,fogTint(rayDir)*.03,u_smoke);}
  if(u_groundMist>0.0){float shape=1.0-smoothstep(.08,.5,length(v_local.xz)),drift=noise(v_world.xz*.24+vec2(u_time*.15,-u_time*.1));alpha=mix(alpha,u_opacity*shape*(.22+.78*drift),u_groundMist);result=mix(result,fogTint(rayDir)*.03,u_groundMist);}
@@ -305,7 +347,7 @@ void main(){
   float snow=smoothstep(.10,.19,d.y)*smoothstep(.42,.62,noise(vec2(az*34.0,d.y*85.0+az*20.0)));vec3 stone=mix(u_skyLight*.10,u_skyLight*.42+u_lightColor*.06,snow);color=mix(color,mix(stone,horizon,haze),inside*step(f,2.5));if(inside>.99)break;}
  color=mix(color,horizon,(1.0-smoothstep(-.02,.09,d.y))*.85);
  color=mix(color,horizon*.8,u_dread*.85);color+=vec3(.42,.50,.62)*u_flash*(.25+cover*(1.0-thick)*1.2);
- color+=lampMist(d,38.0);{float black=blackAmount(d,900.0);color=mix(color,u_fogColor*mix(.16,.018,black),black);}gl_FragColor=vec4(toneMap(color),1.0);
+ color+=lampMist(d,38.0)+glowMist(d,60.0);{float black=blackAmount(d,900.0);color=mix(color,u_fogColor*mix(.16,.018,black),black);}gl_FragColor=vec4(toneMap(color),1.0);
 }`;
 
 // Clouds are soft, so they are worked out on a small picture: red is how much
@@ -324,7 +366,7 @@ export const MIST_VS=`attribute vec2 a_corner;uniform mat4 u_viewproj;uniform ve
 export const MIST_FS=PRECISION+`varying vec2 v_uv;varying vec3 v_world;uniform float u_seed;uniform float u_strength;`+COMMON+`
 void main(){vec3 ray=v_world-u_eye;float dist=length(ray);vec3 dir=ray/dist;vec2 p=v_uv*vec2(2.1,1.1)+u_seed*7.0;float n=noise(p*1.4+vec2(u_time*.045,-u_time*.02))*.6+noise(p*3.7-vec2(u_time*.03,u_time*.05))*.3+noise(p*8.0)*.1;
  float edge=(1.0-smoothstep(.35,1.0,abs(v_uv.x)))*(1.0-smoothstep(-.35,1.0,v_uv.y))*smoothstep(-1.0,-.45,v_uv.y);float a=edge*smoothstep(.30,.75,n)*u_strength*smoothstep(3.0,13.0,dist)*(1.0-smoothstep(70.0,120.0,dist));
- gl_FragColor=vec4(toneMap(fogTint(dir)*1.18+lampMist(dir,min(dist,38.0))*1.3),a*(1.0-blackAmount(dir,dist)));}`;
+ gl_FragColor=vec4(toneMap(fogTint(dir)*1.18+lampMist(dir,min(dist,38.0))*1.3+glowMist(dir,dist)),a*(1.0-blackAmount(dir,dist)));}`;
 
 export const POST_VS=`attribute vec2 a_pos;varying vec2 v_uv;void main(){v_uv=a_pos*.5+.5;gl_Position=vec4(a_pos,0.0,1.0);}`;
 // Dusk in the corners: how much of the sky each spot has lost to what stands close
@@ -333,33 +375,110 @@ const DEPTH_READ=`uniform sampler2D u_depth;uniform vec2 u_range;float away(vec2
 export const CORNER_FS=`#ifdef GL_OES_standard_derivatives
 #extension GL_OES_standard_derivatives : enable
 #endif
-`+PRECISION+`varying vec2 v_uv;uniform vec2 u_lens;uniform vec2 u_texel;
+`+PRECISION+`varying vec2 v_uv;uniform vec2 u_lens;uniform vec2 u_texel;uniform sampler2D u_sunShadow;uniform mat4 u_sunMatrix;uniform float u_farOn;uniform float u_shafts;uniform vec3 u_eye;uniform vec3 u_right;uniform vec3 u_up;uniform vec3 u_forward;uniform float u_fogDensity;
 `+DEPTH_READ+`
+float unpackDepth(vec4 c){return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0));}
+// Sun or moon falling through the mist between the trees: how much of the way to what
+// is seen lies in the light.
+float shafts(float far,float jitter){if(u_shafts<.01)return 0.0;vec2 q=v_uv*2.0-1.0;vec3 d=u_forward+u_right*q.x*u_lens.x+u_up*q.y*u_lens.y;float reach=min(far,44.0),sum=0.0;
+ for(int i=0;i<12;i++){float t=(float(i)+jitter)/12.0*reach;vec3 s=(u_sunMatrix*vec4(u_eye+d*t,1.0)).xyz*.5+.5;vec2 edge=abs(s.xy-.5)*2.0;float lit=step(s.z-.001,unpackDepth(texture2D(u_sunShadow,vec2(clamp(s.x,.002,.998)*(u_farOn>.5?.5:1.0),s.y))));sum+=mix(lit,.6,smoothstep(.75,.98,max(edge.x,edge.y)));}
+ return 1.0-exp(-sum/12.0*reach*u_fogDensity*1.5);}
 vec3 place(vec2 uv){return vec3((uv*2.0-1.0)*u_lens,-1.0)*away(uv);}
-void main(){vec3 p=place(v_uv);float far=-p.z;if(far>70.0){gl_FragColor=vec4(1.0);return;}
+void main(){vec3 p=place(v_uv);float far=-p.z,turn=6.2832*fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584)))),shaft=shafts(far,turn/6.2832);if(far>70.0){gl_FragColor=vec4(1.0,shaft,0.0,1.0);return;}
  vec3 r=place(v_uv+vec2(u_texel.x,0.0)),l=place(v_uv-vec2(u_texel.x,0.0)),t=place(v_uv+vec2(0.0,u_texel.y)),b=place(v_uv-vec2(0.0,u_texel.y));
  vec3 dx=abs(r.z-p.z)<abs(p.z-l.z)?r-p:p-l,dy=abs(t.z-p.z)<abs(p.z-b.z)?t-p:p-b,n=normalize(cross(dx,dy));
- float turn=6.2832*fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584)))),sum=0.0,reach=min(1.1/far,.55);
+ float sum=0.0,reach=min(1.1/far,.55);
  for(int i=0;i<10;i++){float f=(float(i)+.6)/10.0,a=turn+float(i)*2.3999;vec3 v=place(v_uv+vec2(cos(a),sin(a))*f*reach/(2.0*u_lens))-p;float d=dot(v,v);sum+=max(0.0,dot(v,n)-.02-.004*far)/(d+.03)*max(0.0,1.0-d/1.6)*.55;}
- float open=clamp(1.0-sum*.24,0.0,1.0);gl_FragColor=vec4(vec3(mix(open,1.0,smoothstep(30.0,70.0,far))),1.0);}`;
-export const CORNER_LAY_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform vec2 u_texel;uniform float u_strength;
-`+DEPTH_READ+`
-void main(){float here=away(v_uv),sum=0.0,t=0.0;for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec2 at=v_uv+(vec2(float(x),float(y))-1.5)*u_texel;float w=1.0/(.02+abs(away(at)-here)/here);sum+=texture2D(u_image,at).r*w;t+=w;}
- float open=sum/t;gl_FragColor=vec4(mix(vec3(1.0),vec3(open,open,mix(open,1.0,.06)),u_strength),1.0);}`;
-// Keeps only what is brighter than its surroundings, then two wide blurs.
-export const BLUR_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform vec2 u_step;uniform float u_cut;
-void main(){vec3 s=vec3(0.0);float t=0.0;for(int i=-4;i<=4;i++){float f=float(i),w=exp(-f*f*.13);vec3 c=texture2D(u_image,v_uv+u_step*f).rgb;s+=max(c-u_cut,0.0)/(1.0-u_cut)*w;t+=w;}gl_FragColor=vec4(s/t,1.0);}`;
-export const POST_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform sampler2D u_glow;uniform vec2 u_texel;uniform float u_time;uniform float u_vision;uniform float u_dread;uniform float u_night;
+ float open=clamp(1.0-sum*.24,0.0,1.0);gl_FragColor=vec4(mix(open,1.0,smoothstep(30.0,70.0,far)),shaft,0.0,1.0);}`;
+export const CORNER_LAY_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform vec2 u_texel;uniform float u_strength;uniform float u_shafts;uniform vec3 u_shaftColor;uniform vec3 u_lightView;uniform vec2 u_lens;
+`+FILM+DEPTH_READ+`
+void main(){float here=away(v_uv),t=0.0;vec2 sum=vec2(0.0);for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec2 at=v_uv+(vec2(float(x),float(y))-1.5)*u_texel;float w=1.0/(.02+abs(away(at)-here)/here);sum+=texture2D(u_image,at).rg*w;t+=w;}
+ sum/=t;float open=mix(1.0,sum.x,u_strength),c=dot(normalize(vec3((v_uv*2.0-1.0)*u_lens,-1.0)),u_lightView),toward=.05+.30*pow(max(c,0.0),4.0)+.50*pow(max(c,0.0),20.0);vec3 shaft=u_shaftColor*(sum.y*u_shafts*toward);
+#ifdef HDR
+ gl_FragColor=vec4(shaft,pow(open,2.2));}
+#else
+ gl_FragColor=vec4(film(shaft)*.6,open);}
+#endif`;
+// Bloom as in a lens: the picture is halved again and again, then added back up with a
+// soft tent, so a small flame has a tight halo and a wide faint one at once.
+export const HALVE_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform vec2 u_step;uniform float u_cut;
+vec3 tap(vec2 o){vec3 c=texture2D(u_image,v_uv+o*u_step).rgb;if(u_cut<=0.0)return c;float l=max(c.r,max(c.g,c.b));
+#ifdef HDR
+ c*=smoothstep(u_cut*.35,u_cut*1.6,l);return c/(1.0+.08*l);
+#else
+ return max(c-u_cut,0.0)/(1.0-u_cut);
+#endif
+}
+void main(){gl_FragColor=vec4((tap(vec2(0.0))*4.0+tap(vec2(-1.0))+tap(vec2(1.0))+tap(vec2(1.0,-1.0))+tap(vec2(-1.0,1.0)))/8.0,1.0);}`;
+export const RAISE_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform vec2 u_step;uniform float u_share;vec3 tap(float x,float y){return texture2D(u_image,v_uv+vec2(x,y)*u_step).rgb;}
+void main(){gl_FragColor=vec4((tap(-2.0,0.0)+tap(2.0,0.0)+tap(0.0,2.0)+tap(0.0,-2.0)+2.0*(tap(-1.0,1.0)+tap(1.0,1.0)+tap(1.0,-1.0)+tap(-1.0,-1.0)))/12.0*u_share,1.0);}`;
+export const POST_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform sampler2D u_glow;uniform vec2 u_texel;uniform float u_time;uniform float u_vision;uniform float u_dread;uniform float u_night;uniform vec3 u_shade;uniform vec3 u_light;uniform float u_color;uniform float u_contrast;uniform float u_veil;
+`+FILM+`
+vec3 halo;
+#ifdef HDR
+vec3 look(vec2 uv){return film(texture2D(u_image,uv).rgb+halo);}
+#else
+vec3 look(vec2 uv){return texture2D(u_image,uv).rgb;}
+#endif
 float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-vec3 smoothEdges(vec2 uv){vec3 m=texture2D(u_image,uv).rgb;float nw=luma(texture2D(u_image,uv+vec2(-1.0,-1.0)*u_texel).rgb),ne=luma(texture2D(u_image,uv+vec2(1.0,-1.0)*u_texel).rgb),sw=luma(texture2D(u_image,uv+vec2(-1.0,1.0)*u_texel).rgb),se=luma(texture2D(u_image,uv+vec2(1.0,1.0)*u_texel).rgb),c=luma(m);
+vec3 smoothEdges(vec2 uv){vec3 m=look(uv);float nw=luma(look(uv+vec2(-1.0,-1.0)*u_texel)),ne=luma(look(uv+vec2(1.0,-1.0)*u_texel)),sw=luma(look(uv+vec2(-1.0,1.0)*u_texel)),se=luma(look(uv+vec2(1.0,1.0)*u_texel)),c=luma(m);
  float lo=min(c,min(min(nw,ne),min(sw,se))),hi=max(c,max(max(nw,ne),max(sw,se)));if(hi-lo<max(.02,hi*.09))return m;
  vec2 dir=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));float r=max((nw+ne+sw+se)*.03125,.0078);dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+r),-6.0,6.0)*u_texel;
- vec3 a=.5*(texture2D(u_image,uv-dir/6.0).rgb+texture2D(u_image,uv+dir/6.0).rgb),b=a*.5+.25*(texture2D(u_image,uv-dir*.5).rgb+texture2D(u_image,uv+dir*.5).rgb);float l=luma(b);return l<lo||l>hi?a:b;}
-void main(){vec2 off=v_uv-.5;float edge=dot(off,off);vec3 c=smoothEdges(v_uv);
+ vec3 a=.5*(look(uv-dir/6.0)+look(uv+dir/6.0)),b=a*.5+.25*(look(uv-dir*.5)+look(uv+dir*.5));float l=luma(b);return l<lo||l>hi?a:b;}
+void main(){vec2 off=v_uv-.5;float edge=dot(off,off);halo=texture2D(u_glow,v_uv).rgb*u_veil;vec3 c=smoothEdges(v_uv);
  // A trace of lens colour error in the corners only.
- vec2 shift=off*edge*.010;c.r=mix(c.r,texture2D(u_image,v_uv-shift).r,.8);c.b=mix(c.b,texture2D(u_image,v_uv+shift).b,.8);
- c+=texture2D(u_glow,v_uv).rgb*mix(.22,.42,u_night);
- float l=luma(c);c=mix(vec3(l),c,.80);c=mix(c*vec3(.86,1.0,1.045),c*vec3(1.02,1.0,.975),smoothstep(.12,.72,l));c=mix(c,c*c*(3.0-2.0*c),.35);
+ vec2 shift=off*edge*.010;c.r=mix(c.r,look(v_uv-shift).r,.8);c.b=mix(c.b,look(v_uv+shift).b,.8);
+
+#ifndef HDR
+ c+=halo;
+#endif
+ // The grade: shadows and lights are tinted apart, by the weather and the hour (atmosphere.js).
+ float l=luma(c);c=mix(vec3(l),c,u_color);c=mix(c*u_shade,c*u_light,smoothstep(.12,.72,l));c=mix(c,c*c*(3.0-2.0*c),u_contrast);
  if(u_vision>1.5){l=pow(l,.8);c=vec3(l*.34,l*1.12+.03,l*.42);}
  c*=1.0-edge*mix(.25,.45,max(u_night,u_dread));
  float grain=hash(floor(v_uv/u_texel)+fract(u_time*.37)*917.0)-.5;c+=grain*mix(.026,.042,u_night)*(u_vision>1.5?2.4:1.0)*(1.0-l*.6);gl_FragColor=vec4(c,1.0);}`;
+
+// Small things in the air. Rain, snow, dust and needles are worked out here from a fixed
+// list of places that repeats around the eye, so thousands of them cost the game nothing.
+// u_kind: 0 rain, 1 snow, 2 dust, 3 needles and dead leaves.
+export const AIR_VS=`attribute vec2 a_corner;attribute vec4 a_place;uniform mat4 u_viewproj;uniform highp vec3 u_eye;uniform highp float u_time;uniform vec3 u_right;uniform vec3 u_up;uniform vec3 u_span;uniform vec3 u_drift;uniform highp vec3 u_shift;uniform float u_kind;uniform vec3 u_roof;
+varying vec2 v_uv;varying vec3 v_world;varying float v_near;varying float v_turn;
+void main(){v_uv=a_corner;float own=a_place.w,q=own*40.0,t=u_time;vec3 p=a_place.xyz*u_span+u_shift*(4.0+floor(fract(own*7.0)*3.0))*.2;
+ if(u_kind>.5)p+=vec3(sin(t*.8+q),sin(t*.5+q*1.7)*.35,cos(t*.7+q*2.3))*(u_kind>2.5?.55:u_kind>1.5?.10:.30);
+ p=u_eye+mod(p-u_eye+.5*u_span,u_span)-.5*u_span;vec3 ray=p-u_eye;float dist=length(ray),fade=(u_kind<.5?smoothstep(1.0,3.2,dist):smoothstep(.35,1.1,dist))*(1.0-smoothstep(.34,.5,max(abs(ray.x)/u_span.x,abs(ray.z)/u_span.z)));
+ if(u_roof.z>-900.0&&abs(p.x-u_roof.x)<4.5&&abs(p.z-u_roof.y)<4.5&&p.y<u_roof.z)fade=u_kind>1.5&&u_kind<2.5?fade:0.0;
+ float size=u_kind<.5?.0042:u_kind<1.5?.011+.012*own:u_kind<2.5?.0024+.003*own:.030+.022*own,least=dist*(u_kind<.5?.00075:.0011),drawn=max(size,least);v_near=fade*(size/drawn)*(size/drawn>.99?1.0:1.35);v_turn=0.0;
+ vec3 at;if(u_kind<.5){vec3 axis=normalize(u_drift),side=normalize(cross(axis,ray));at=p+side*a_corner.x*drawn+axis*a_corner.y*(.20+.16*own);}
+ else if(u_kind>2.5){float a=t*(1.1+own)+q,b=t*(.8+own*1.4)+q*2.0;vec3 s=vec3(cos(a),sin(b)*.5,sin(a)),f=normalize(cross(s,vec3(sin(b),cos(b),.3)));v_turn=abs(f.y);at=p+(s*a_corner.x*mix(.22,1.0,step(.55,fract(q)))+f*a_corner.y)*drawn;}
+ else at=p+(u_right*a_corner.x+u_up*a_corner.y)*drawn;
+ v_world=at;gl_Position=fade<=0.0?vec4(2.0,2.0,2.0,1.0):u_viewproj*vec4(at,1.0);}`;
+// What falls on a thing in the air: the sky, the torch with its shadows, every fire.
+const AIR_LIGHT=`uniform vec3 u_skyLight;
+vec3 airLight(vec3 p,vec3 dir){vec3 sum=u_skyLight*.75+u_lightColor*(.20+.9*pow(max(dot(dir,u_lightDir),0.0),6.0))+vec3(.55,.65,.80)*u_flash+glowOn(p);
+ if(u_lampOn>.01){vec3 l=p-u_lampPos;float d=length(l),cone=lampCone(l);if(cone>.001)sum+=vec3(1.0,.96,.88)*(1.5*cone*u_lampOn*lampLit(p,.004)/(1.0+.10*d+.012*d*d)*smoothstep(.2,1.6,d));}return sum;}
+`;
+export const AIR_FS=PRECISION+`varying vec2 v_uv;varying vec3 v_world;varying float v_near;varying float v_turn;uniform float u_kind;uniform float u_strength;`+COMMON+AIR_LIGHT+`
+void main(){vec3 ray=v_world-u_eye;float dist=length(ray);vec3 dir=ray/dist,light=airLight(v_world,dir);float r=length(v_uv),a=v_near*u_strength;vec3 c;float cover=1.0;
+ if(u_kind<.5){a*=(1.0-abs(v_uv.x))*(1.0-v_uv.y*v_uv.y)*.62;c=light*.85;cover=.35;}
+ else if(u_kind<1.5){a*=1.0-smoothstep(.35,1.0,r);c=light*.95;}
+ else if(u_kind<2.5){a*=1.0-smoothstep(.2,1.0,r);c=max(light-u_skyLight*.70,0.0)*.30;cover=0.0;}
+ else{float leaf=1.0-smoothstep(.75,.95,abs(v_uv.x)+v_uv.y*v_uv.y*.55);a*=leaf;if(a<.02)discard;c=vec3(.060,.040,.018)*(.5+v_turn)*light;}
+ float fog=fogAmount(v_world);a*=1.0-blackAmount(dir,dist);c=mix(c,fogTint(dir),fog*cover);gl_FragColor=vec4(toneMap(c)*a,a*cover);}`;
+// Puffs that the game itself lets go (particles.js): x,y,z,size and kind, age 0 to 1, seed, strength.
+// 0 flame, 1 ember, 2 smoke, 3 breath, 4 splash, 5 mud and grit, 6 blood, 7 a flame on a wick, 8 coals.
+export const PUFF_VS=`attribute vec2 a_corner;attribute vec4 a_place;attribute vec4 a_turn;uniform mat4 u_viewproj;uniform vec3 u_eye;uniform vec3 u_right;uniform vec3 u_up;varying vec2 v_uv;varying vec3 v_world;varying vec4 v_kind;varying float v_thin;
+void main(){v_uv=a_corner;v_kind=a_turn;float k=a_turn.x,dist=distance(a_place.xyz,u_eye),least=k>6.5&&k<7.5?dist*.0030:k<1.5&&k>.5||k>3.5&&k<6.5?dist*.0009:0.0,size=max(a_place.w,least);v_thin=k>6.5?1.0:min(1.0,a_place.w/size);
+ vec2 q=a_corner;if(k>1.5&&k<3.5){float a=a_turn.z*6.28+a_turn.y*(a_turn.z-.5)*2.0,c=cos(a),s=sin(a);q=vec2(q.x*c-q.y*s,q.x*s+q.y*c);}
+ vec3 up=k<.5||k>6.5&&k<7.5?normalize(mix(u_up,vec3(0.0,1.0,0.0),.8)):u_up;if(k<.5)q.y*=1.55;if(k>6.5&&k<7.5)q.y*=1.9;if(k>7.5)q.y*=.35;
+ v_world=a_place.xyz+(u_right*q.x+up*q.y)*size;gl_Position=u_viewproj*vec4(v_world,1.0);}`;
+export const PUFF_FS=PRECISION+`varying vec2 v_uv;varying vec3 v_world;varying vec4 v_kind;varying float v_thin;`+COMMON+AIR_LIGHT+`
+void main(){float k=v_kind.x,age=v_kind.y,seed=v_kind.z*37.0,a=v_kind.w*v_thin,r=length(v_uv),cover=1.0;vec3 ray=v_world-u_eye;float dist=length(ray);vec3 dir=ray/dist,c;
+ if(k<.5){float n=noise(v_uv*vec2(2.2,1.3)+vec2(seed,seed-u_time*3.2))*.6+noise(v_uv*vec2(5.0,3.0)+vec2(seed*2.0,-u_time*5.0))*.4;float body=1.0-smoothstep(.10,.95,length(vec2(v_uv.x*(1.1+.7*max(v_uv.y,0.0)),v_uv.y))+(n-.45)*.75+age*.35);a*=body*smoothstep(0.0,.12,age);
+  c=mix(vec3(2.6,1.05,.26),vec3(1.1,.16,.018),smoothstep(.05,.85,age+.35*(1.0-body)))*1.5;cover=.12;}
+ else if(k<1.5){a*=1.0-smoothstep(.25,1.0,r);c=mix(vec3(4.2,1.5,.32),vec3(1.0,.10,.01),age)*(1.0-age*age);cover=0.0;}
+ else if(k<3.5){float n=noise(v_uv*1.6+seed+u_time*.12)*.62+noise(v_uv*4.1-seed)*.38;a*=(1.0-smoothstep(.25,1.0,r))*smoothstep(.18,.72,n)*smoothstep(0.0,.12,age)*(1.0-age)*(1.0-age);a*=smoothstep(.25,1.2,dist);c=airLight(v_world,dir)*(k<2.5?.035:.80);}
+ else if(k<4.5){a*=(1.0-smoothstep(.3,1.0,r))*(1.0-age);c=airLight(v_world,dir)*.8;cover=.4;}
+ else if(k<6.5){a*=(1.0-smoothstep(.55,1.0,r))*(1.0-age*age);c=airLight(v_world,dir)*(k<5.5?vec3(.055,.043,.030):vec3(.050,.003,.002));}
+ else if(k<7.5){float w=v_uv.y*.5+.5,wide=.52*sqrt(max(w,0.0))*(1.0-w*w)*1.35,x=abs(v_uv.x+.10*sin(u_time*2.3+seed)*w*w);float body=1.0-smoothstep(wide*.45,wide+.10,x);a*=body*step(.02,w);c=mix(vec3(.25,.35,.9),vec3(5.2,2.7,.80),smoothstep(.02,.30,w))*(.55+.45*smoothstep(0.0,.5,w));cover=.1;}
+ else{float n=noise(v_uv*4.0+seed+u_time*.25)*.6+noise(v_uv*9.0-u_time*.4)*.4;a*=(1.0-smoothstep(.45,1.0,r))*smoothstep(.35,.75,n);c=vec3(1.7,.30,.03);cover=0.0;}
+ float fog=fogAmount(v_world);a*=1.0-blackAmount(dir,dist);c=mix(c,fogTint(dir)*cover,cover>.3?fog:fog*.75);gl_FragColor=vec4(toneMap(c)*a,a*cover);}`;
