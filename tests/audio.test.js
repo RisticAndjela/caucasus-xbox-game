@@ -26,3 +26,7 @@ test('weather loops start once, and the night animals stop when something is nea
  const {seen,audio}=await ready();audio.update(1,100,100,Infinity,.8,.9,{night:1});audio.update(2,100,100,Infinity,.8,.9,{night:1});assert.deepEqual(seen.loops.map(l=>l.name).sort(),['night','rain','wind']);assert.ok(!seen.targets.includes(0));
  audio.update(3,100,100,30,.8,.9,{night:1});assert.ok(seen.targets.includes(0));
 });
+test('the volume reaches everything, and the weather has its own',async()=>{
+ const gains=[];const {audio}=await(async()=>{const seen=fakeWindow(),Base=globalThis.window.AudioContext;globalThis.window.AudioContext=class extends Base{createGain(){const n=super.createGain();gains.push(n);return n;}};const audio=createAudio();audio.setLevels(.25,.5);audio.init();await new Promise(r=>setTimeout(r,5));return {seen,audio};})();
+ assert.deepEqual(gains.map(g=>g.gain.value).filter(v=>v).sort(),[.25,.5]);audio.setLevels(0,1);assert.ok(gains.some(g=>g.gain.value===0));assert.ok(!gains.some(g=>g.gain.value===.25));
+});

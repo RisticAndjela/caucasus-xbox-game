@@ -26,6 +26,7 @@ The houses, towers and chapel are procedural geometry (`src/buildings.js`). Thei
 ## Interface
 
 - Title picture and tower doorway (`assets/ui/title.jpg`, `doorway-a.webp`, `doorway-b.webp`): stills from the game's own trailer.
+- Shapes of the PlayStation buttons (`assets/ui/pad.woff2`): drawn for this project by `tools/make_pad_font.py`.
 - Browser tab icon (`assets/ui/icon.svg`): drawn for this project.
 - Paper textures (`paper.jpg`, `page.jpg`): generated for this game.
 - Fonts: DejaVu Sans Bold ([license](https://dejavu-fonts.github.io/License.html)), a Latin subset; [Archivo](https://github.com/Omnibus-Type/Archivo), [Nanum Pen Script](https://fonts.google.com/specimen/Nanum+Pen+Script) and [Caveat](https://github.com/googlefonts/caveat), SIL Open Font License 1.1.

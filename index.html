@@ -45,7 +45,7 @@
   <div class="start-content">
     <h1>The Caucasus<br>Incident</h1>
     <p class="intro">Some paths are better left undiscovered.</p>
-    <nav class="menu" aria-label="Main menu"><button id="play" type="button">Enter the mountains</button><button id="new-game" type="button" class="hidden">New expedition</button><button id="replay-intro" type="button" class="hidden">Intro and controls</button></nav>
+    <nav class="menu" aria-label="Main menu"><button id="play" type="button">Enter the mountains</button><button id="new-game" type="button" class="hidden">New expedition</button><button id="replay-intro" type="button" class="hidden">Intro and controls</button><button id="start-settings" type="button">Settings</button></nav>
     <p id="save-status" class="save-status" aria-live="polite"></p>
   </div>
   <p class="start-footer">Best played in the dark, with headphones. <span id="input-status">Keyboard and mouse</span></p>
@@ -68,7 +68,7 @@
 
 <div id="pause-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
   <div class="pause-menu"><h2 id="pause-title">Paused</h2>
-    <nav class="menu" aria-label="Pause menu"><button id="resume" type="button">Continue</button><button id="skip-intro" type="button" class="hidden">Skip the intro</button><button id="pause-journal" type="button">Journal</button><button id="pause-map" type="button">Map</button><button id="pause-phone" type="button" class="hidden">Phone</button><button id="hud-toggle" type="button">On-screen information<small id="hud-setting">Only when needed</small></button><label class="flash-setting"><input id="reduce-flashes" type="checkbox"><span>Softer lightning<small class="when-on">On</small><small class="when-off">Off</small></span></label></nav>
+    <nav class="menu" aria-label="Pause menu"><button id="resume" type="button">Continue</button><button id="skip-intro" type="button" class="hidden">Skip the intro</button><button id="pause-journal" type="button">Journal</button><button id="pause-map" type="button">Map</button><button id="pause-phone" type="button" class="hidden">Phone</button><button id="pause-settings" type="button">Settings</button></nav>
   </div>
   <dl class="controls">
     <div><dt><kbd class="key">W A S D</kbd><kbd class="pad-key">Left stick</kbd></dt><dd>Walk</dd></div>
@@ -87,6 +87,23 @@
     <div><dt><kbd class="key">M</kbd><kbd class="pad-key">D-pad up</kbd></dt><dd>Map</dd></div>
     <div><dt><kbd class="key">Esc</kbd><kbd class="pad-key">R3</kbd></dt><dd>Pause</dd></div>
   </dl>
+</div>
+
+<div id="settings-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="settings-menu"><h2 id="settings-title">Settings</h2>
+   <div class="menu">
+    <button id="set-prompts" type="button" class="setting"><span>Buttons shown</span><b id="set-prompts-value"></b></button>
+    <label class="setting"><span>Look speed</span><input id="set-look" type="range" min="30" max="200" step="10"><output id="set-look-value"></output></label>
+    <label class="setting"><span>Sound</span><input id="set-sound" type="range" min="0" max="100" step="10"><output id="set-sound-value"></output></label>
+    <label class="setting"><span>Wind, rain and night</span><input id="set-nature" type="range" min="0" max="100" step="10"><output id="set-nature-value"></output></label>
+    <label class="setting"><span>Brightness</span><input id="set-brightness" type="range" min="60" max="160" step="10"><output id="set-brightness-value"></output></label>
+    <button id="hud-toggle" type="button" class="setting"><span>On-screen information</span><b id="hud-setting">Only when needed</b></button>
+    <label class="setting flash-setting"><input id="reduce-flashes" type="checkbox"><span>Softer lightning</span><b class="when-on">On</b><b class="when-off">Off</b></label>
+    <button id="settings-back" type="button">Back</button>
+   </div>
+   <p class="hints settings-hints"><span><kbd class="key">Arrows</kbd><kbd class="pad-key">D-pad</kbd> Choose and change</span><span><kbd class="key">Esc</kbd><kbd class="pad-key">B</kbd> Back</span></p>
+  </div>
+  <div id="settings-controls"></div>
 </div>
 
 <div id="journal-screen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="journal-title">

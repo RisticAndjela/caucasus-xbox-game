@@ -33,22 +33,28 @@ const EVENTS={
  engine_dies:[['engine_dies',-22,{exact:true}]],
  phone_buzz:[['phone_buzz',-23,{exact:true}]]
 };
+// Weather and the night have their own slider in the settings.
+const NATURE=new Set(['wind','rain','night','gust','thunder']);
 const FILE_LEVEL=-17,gainOf=db=>10**((db-FILE_LEVEL)/20);
 export function createAudio(){
- let ctx=null,out=null,echo=null,lastBreath=-10,nextGrowl=0,nextGust=0;const clips={},loops={},lastTake={},busy={};
+ let ctx=null,out=null,nature=null,end=null,levels=[1,1],echo=null,lastBreath=-10,nextGrowl=0,nextGust=0;const clips={},loops={},lastTake={},busy={};
  function init(){
   if(ctx){ctx.resume?.().catch(()=>{});return;}
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
   try{
-   ctx=new Audio();out=ctx.createGain();let end=out;
+   ctx=new Audio();end=out=ctx.createGain();nature=ctx.createGain();nature.connect(out);
    // Holds back the loudest moments when many things happen at once.
    if(ctx.createDynamicsCompressor){const c=ctx.createDynamicsCompressor();c.threshold.value=-14;c.knee.value=10;c.ratio.value=5;c.attack.value=.004;c.release.value=.22;end=end.connect(c);}
-   end.connect(ctx.destination);
+   // The player's volume comes last, so quiet play keeps the same balance.
+   {const all=ctx.createGain();end.connect(all).connect(ctx.destination);end=all;}applyLevels();
    if(ctx.createConvolver)valley();
    ctx.resume?.().catch(()=>{});
    if(typeof fetch==='function')for(const name of Object.keys(SOUND_LIST))fetch('./assets/sounds/'+name+'.mp3').then(r=>{if(!r.ok)throw Error('sound unavailable');return r.arrayBuffer();}).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{clips[name]=buffer;}).catch(()=>{});
   }catch{ctx=null;}
  }
+ function applyLevels(){if(ctx&&nature){end.gain.value=levels[0];nature.gain.value=levels[1];}}
+ /** How loud everything is, and the weather and night within it (0 to 1). */
+ function setLevels(all,weather){levels=[all,weather];applyLevels();}
  // The forest and the slopes answer: soft, dark, and a little late.
  function valley(){const n=Math.floor(ctx.sampleRate*2.2),b=ctx.createBuffer(2,n,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let dark=0;for(let i=0;i<n;i++){const t=i/ctx.sampleRate;dark+=(Math.random()*2-1-dark)*.16;d[i]=t<.03?0:dark*Math.exp(-t*3.1);}}echo=ctx.createConvolver();echo.buffer=b;const g=ctx.createGain();g.gain.value=.8;echo.connect(g).connect(out);}
  function pickTake(name){const n=SOUND_LIST[name].takes.length;let i=Math.floor(Math.random()*n);if(n>1&&i===lastTake[name])i=(i+1)%n;return lastTake[name]=i;}
@@ -60,7 +66,7 @@ export function createAudio(){
    const source=ctx.createBufferSource(),gain=ctx.createGain(),speed=rate*(exact?1:.95+Math.random()*.1);source.buffer=clips[name];source.playbackRate.value=speed;gain.gain.value=gainOf(db)*volume;
    let end=source;if(low){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=low;end=end.connect(f);}end=end.connect(gain);
    if(pan&&ctx.createStereoPanner){const side=ctx.createStereoPanner();side.pan.value=Math.max(-1,Math.min(1,pan));end=end.connect(side);}
-   end.connect(out);if(far&&echo){const send=ctx.createGain();send.gain.value=far;end.connect(send).connect(echo);}
+   end.connect(NATURE.has(name)?nature:out);if(far&&echo){const send=ctx.createGain();send.gain.value=far*(NATURE.has(name)?levels[1]:1);end.connect(send).connect(echo);}
    source.start(now,start,long);if(solo)busy[name]=now+long/speed;return true;
   }catch{return false;}
  }
@@ -73,7 +79,7 @@ export function createAudio(){
  }
  /** A step of Filip's on dirt, snow or stone. */
  function step(ground,running,soft=false){event((running?'run_':'walk_')+ground,{volume:soft?.45:1});}
- function loop(name){if(loops[name]||!clips[name])return loops[name];const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),[a,b]=SOUND_LIST[name].loop;source.buffer=clips[name];source.loop=true;source.loopStart=a;source.loopEnd=b;filter.type='lowpass';filter.frequency.value=8000;gain.gain.value=0;source.connect(filter).connect(gain).connect(out);source.start(0,a);return loops[name]={source,filter,gain};}
+ function loop(name){if(loops[name]||!clips[name])return loops[name];const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),[a,b]=SOUND_LIST[name].loop;source.buffer=clips[name];source.loop=true;source.loopStart=a;source.loopEnd=b;filter.type='lowpass';filter.frequency.value=8000;gain.gain.value=0;source.connect(filter).connect(gain).connect(NATURE.has(name)?nature:out);source.start(0,a);return loops[name]={source,filter,gain};}
  /** Moves a loop towards a loudness (none: silent) over some seconds. */
  function set(name,db,seconds,{low=8000,rate=1}={}){const l=loop(name);if(!l)return;const t=ctx.currentTime;l.gain.gain.setTargetAtTime(db===null?0:gainOf(db),t,seconds);l.filter.frequency.setTargetAtTime(low,t,seconds);l.source.playbackRate.setTargetAtTime?.(rate,t,seconds);}
  // The engines of the plane, and air tearing at everything loose.
@@ -95,7 +101,7 @@ export function createAudio(){
    if(nearest<50&&now>nextGrowl){if(nextGrowl)event('growl',{pan:pan*.8,volume:Math.min(1.6,18/Math.max(9,nearest))});nextGrowl=now+7+Math.random()*9;}
   }catch{}
  }
- return {init,event,step,update,setFlight,endFlight};
+ return {init,setLevels,event,step,update,setFlight,endFlight};
 }
 /** For the tests: every recording an event can ask for. */
 export const EVENT_SOUNDS=EVENTS;

@@ -1,5 +1,6 @@
 // Screen behaviour. The rule: nothing is on screen unless it is needed right now,
 // and the interface never tells the player what is out there.
+import {padName} from './settings.js';
 const HUD_KEY='caucasus-hud';
 const recent=(until,now)=>until>now;
 // The trailer's own words.
@@ -16,7 +17,7 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
  function applyHud(){$('ui').classList.toggle('full-hud',full);$('hud-setting').textContent=full?'Always visible':'Only when needed';}
  function setFull(value){full=!!value;applyHud();try{store?.setItem(HUD_KEY,full?'full':'quiet');}catch{}}
  function select(index){if(!menu)return;const items=visibleItems();if(!items.length)return;menuIndex=(index+items.length)%items.length;$(items[menuIndex]).focus?.({preventScroll:true});}
- const MENUS={start:['play','new-game','replay-intro'],pause:['resume','skip-intro','pause-journal','pause-map','pause-phone','hud-toggle','reduce-flashes']};
+ const MENUS={start:['play','new-game','replay-intro','start-settings'],pause:['resume','skip-intro','pause-journal','pause-map','pause-phone','pause-settings'],settings:['set-prompts','set-look','set-sound','set-nature','set-brightness','hud-toggle','reduce-flashes','settings-back']};
  const visibleItems=()=>(MENUS[menu]||[]).filter(id=>!$(id).classList.contains?.('hidden')&&!$(id).disabled);
  // White words on black while the world waits underneath. Any key lifts it.
  function lift(){if(veil&&now()-veil.start>500)veil.end=Math.min(veil.end,now());}
@@ -26,15 +27,24 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
  }
  function touch(event){if(event?.type!=='mousemove')lift();lastTouch=now();if(stage){stage=0;show('doorway-a',false);show('doorway-b',false);}}
  for(const type of ['mousemove','keydown','pointerdown'])globalThis.addEventListener?.(type,touch);
- for(const [name,ids] of Object.entries(MENUS))for(const id of ids){$(id).addEventListener('focus',()=>{if(menu===name)menuIndex=Math.max(0,visibleItems().indexOf(id));});$(id).addEventListener('mouseenter',()=>$(id).focus?.({preventScroll:true}));}
+ for(const [name,ids] of Object.entries(MENUS))for(const id of ids){$(id).addEventListener('focus',()=>{if(menu===name)menuIndex=Math.max(0,visibleItems().indexOf(id));});
+  // Only a mouse that really moves marks a line, not a menu that opens under a resting one.
+  ($(id).closest?.('.setting')||$(id)).addEventListener('mousemove',e=>{if((e.movementX||e.movementY)&&globalThis.document?.activeElement!==$(id))$(id).focus?.({preventScroll:true});});}
  $('hud-toggle').addEventListener('click',()=>setFull(!full));
+ // Every controller button in the page, under the names of the chosen controller.
+ let style='keyboard',named=null;const pad=()=>style!=='keyboard';
+ function nameButtons(){named??=[...(globalThis.document?.querySelectorAll?.('.pad-key,.pad-only kbd')||[])].map(el=>[el,el.textContent]);for(const [el,text] of named)el.textContent=padName(text,style);}
  applyHud();$('skip-intro').classList.toggle('hidden',true);$('pause-phone').classList.toggle('hidden',true);$('replay-intro').classList.toggle('hidden',true);
  return {
   get full(){return full;},setFull,lift,
+  /** Which names the buttons get, and whether a controller is in the player's hands. */
+  prompts(next,held){if(next!==style){style=next;nameButtons();}$('ui').classList.toggle('pad',pad());$('ui').classList.toggle('holds-pad',held);},
+  // The marked line of a menu.
+  get marked(){return visibleItems()[menuIndex]||null;},
   get veiled(){return !!veil;},
   cards(lines,{hold=3,delay=.7}={}){const start=now();veil={lines,hold,delay,start,shown:-1,end:start+(delay+lines.length*hold)*1000};$('veil-text').textContent='';show('veil-text',false);show('veil',true);},
   // The control being learned; the words stay in place while they fade.
-  lesson(l,pad){if(l){$('lesson-key').textContent=pad?l.pad:l.key;$('lesson-text').textContent=l.text;}show('lesson',!!l);},
+  lesson(l){if(l){$('lesson-key').textContent=pad()?padName(l.pad,style):l.key;$('lesson-text').textContent=l.text;}show('lesson',!!l);},
   // A voice, or something read, under the picture for a few seconds.
   say(text,hold=3){sayUntil=text?now()+hold*1000:0;if(text)$('caption').textContent=text;show('caption',!!text);},
   notice(text){if(text)$('pad-notice').textContent=text;show('pad-notice',!!text);},
@@ -48,11 +58,11 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
   // The first press only arms the button, so progress is never erased by one slip.
   confirmErase(){if(recent(armedUntil,now())){armedUntil=0;return true;}armedUntil=now()+6000;return false;},
   voice(on){$('inspect-screen').classList.toggle('voice',!!on);$('inspect-text').scrollTop=0;},
-  action(keyText,padText,label,pad){$('action-key').textContent=pad?padText:keyText;$('action-key').classList.toggle('hidden',!(pad?padText:keyText));$('action-hint').textContent=label;show('action',!!label);},
+  action(keyText,padText,label){const key=pad()?padName(padText,style):keyText;$('action-key').textContent=key;$('action-key').classList.toggle('hidden',!key);$('action-hint').textContent=label;show('action',!!label);},
   // Left and right pages of the notebook are CSS columns; turning moves by one spread.
   turnPage(step,reset=false){const el=$('journal-pages'),width=el.clientWidth||1,gap=el.children?parseFloat(globalThis.getComputedStyle?.(el).columnGap)||0:0,last=Math.max(0,Math.ceil((el.scrollWidth-width)/(width+gap)-.02)||0);page=reset?0:Math.max(0,Math.min(last,page+step));el.scrollLeft=page*(width+gap);$('journal-page').textContent=last?`${page+1} / ${last+1}`:'';show('journal-turn',last>0);},
-  update(game,{threat=Infinity,missionId='',zone='',lookingAt=false,pad=false}={}){
-   const t=now(),s=game.survival;advanceVeil(t);if(sayUntil&&t>sayUntil)this.say('');$('ui').classList.toggle('pad',pad);
+  update(game,{threat=Infinity,missionId='',zone='',lookingAt=false}={}){
+   const t=now(),s=game.survival;advanceVeil(t);if(sayUntil&&t>sayUntil)this.say('');
    if(game.mode==='start'){
     // Leave the title alone long enough and the tower is not empty any more.
     const idle=(t-lastTouch)/1000,next=idle>75?2:idle>38?1:0;if(next!==stage){stage=next;show('doorway-a',stage===1);show('doorway-b',stage===2);}

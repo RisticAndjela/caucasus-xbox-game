@@ -71,6 +71,13 @@ test('storm lightning reveals a temporary silhouette, adds thunder flash and can
 test('pausing the game freezes its day-night clock and weather',()=>{const g=__caucasus;g.mode='playing';g.weather.hour=16;const before=g.weather.hour;key('Escape');assert.equal(g.mode,'pause');const paused=g.weather.hour;tick(120);assert.equal(g.weather.hour,paused);key('Escape');tick(10);assert.ok(g.weather.hour>before);});
 test('3D rain and snow volumes follow weather independently of black fog',()=>{const g=__caucasus;Object.assign(g.weather,{type:'rain',index:1,remaining:60,rain:.9,snow:0,flashAge:-1,flash:0});tick();assert.ok(g.weatherRender.rain>0);assert.equal(g.weatherRender.snow,0);Object.assign(g.weather,{type:'snow',index:3,remaining:60,rain:0,snow:.9});tick();assert.ok(g.weatherRender.snow>0);});
 
+test('settings open from the pause menu, are changed with either device and return there',()=>{
+ const g=__caucasus,kept=()=>JSON.parse(stored.get('caucasus-settings'));g.mode='playing';key('Escape');fire('pause-settings:click');assert.equal(g.mode,'settings');
+ button(15);assert.equal(kept().prompts,'keyboard');button(15);button(15);assert.equal(kept().prompts,'playstation');key('ArrowRight');assert.equal(kept().prompts,'auto');
+ button(13);button(13);button(14);assert.equal(kept().sound,90);key('ArrowRight');assert.equal(kept().sound,100);
+ const yaw=g.yaw;pad.axes[2]=1;tick(5);pad.axes[2]=0;assert.equal(g.yaw,yaw,'nothing moves behind the settings');button(1);assert.equal(g.mode,'pause');button(1);assert.equal(g.mode,'playing');
+});
+
 test('Xbox Y in the pause menu toggles reduced lightning flashes',()=>{const g=__caucasus;g.mode='playing';key('Escape');assert.equal(g.mode,'pause');const before=nodes.get('reduce-flashes').checked;button(3);assert.equal(nodes.get('reduce-flashes').checked,!before);button(3);assert.equal(nodes.get('reduce-flashes').checked,before);button(1);assert.equal(g.mode,'playing');});
 
 test('real keyboard motion steps onto a scanned rock and lands after walking off',()=>{
