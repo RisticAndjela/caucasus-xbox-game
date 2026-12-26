@@ -40,6 +40,7 @@ import {OTHER_HAND,createBonds,bondView,chooseBond,bondJournal,syncPresence,rais
 import {createWatcher,advanceWatcher,findWatcherSpot,placeWatcher,startFollowing,advanceFollower,bellInterval} from './watcher.js';
 import {createPhone,openPhone,choosePhone,movePhone,backPhone,advancePhone,renderPhone,markPhone,takePicture,phoneGlow,BUZZ_EVERY,VIDEO} from './phone.js';
 import {readSave,clearSave,applySnapshot} from './save.js';
+import {getLocationPreview,findLocation,standAt} from './arrival.js';
 import {getPreviewMode,getScarePreview,prepareScarePreview,applyWeatherPreview,saveProgress} from './preview.js';
 import {playerPose,modelHeadingForMovement} from './animation.js';
 import {makeFoliage,resolveTreeMotion,treeWithin} from './foliage.js';
@@ -63,7 +64,8 @@ import {ENVIRONMENT_ASSETS,makeEnvironmentProps,makeScannedSceneryRocks,loadEnvi
 import {createRockCollision,surfaceHeightAt,rockSurfaceAt,moveAcrossSurface,findRockLedge,steepTrailSpeedFactor} from './climbing.js';
 
 const $ = id => document.getElementById(id);
-const previewMode=getScarePreview(globalThis.location?.search)?'scare':getPreviewMode(globalThis.location?.search);
+const weatherMode=getPreviewMode(globalThis.location?.search),wantedLocation=getScarePreview(globalThis.location?.search)?null:getLocationPreview(globalThis.location?.search);
+const previewMode=getScarePreview(globalThis.location?.search)?'scare':wantedLocation?'location':weatherMode;
 const ui=createUi($);
 // Titles are stored in capitals; on screen they are spoken quietly.
 const calmTitle=t=>['LUKA','ANA','NINO','DATO','ELENE','MAIA','TAMAR','VAKHO','GRAN PARADISO'].includes(t)?t.split(' ').map(w=>w[0]+w.slice(1).toLowerCase()).join(' '):t[0]+t.slice(1).toLowerCase().replace(/\bsvan\b/g,'Svan').replace(/\belene\b/g,'Elene');
@@ -127,12 +129,13 @@ const environmentProps=[...makeEnvironmentProps(),...makeScannedSceneryRocks(sce
 let rockCollision=createRockCollision([]);
 const walkableHeight=(x,z)=>surfaceHeightAt(x,z,groundHeightAt,rockCollision);
 const isScrambleRoute=(x,z)=>distanceToTrail(x,z)<12;
+let rocksLoading=false;
 if(typeof Image!=='undefined' && typeof fetch==='function') {
- for(const name of Object.keys(ENVIRONMENT_ASSETS))loadEnvironmentMesh(gl,name).then(mesh=>{
+ rocksLoading=true;Promise.all(Object.keys(ENVIRONMENT_ASSETS).map(name=>loadEnvironmentMesh(gl,name).then(mesh=>{
   environmentMeshes[name]=mesh;
   // Never leave invisible blockers behind if a model or its texture failed to load.
   rockCollision=createRockCollision(environmentProps.filter(p=>environmentMeshes[p.asset]));
- }).catch(err=>console.warn('Environment asset unavailable:',name,err.message));
+ }).catch(err=>console.warn('Environment asset unavailable:',name,err.message)))).then(()=>{rocksLoading=false;if(wantedLocation&&game.mode==='start')updateStartMenu();});
 }
 const foliage=makeFoliage();
 const collisionTrees=[...foliage,...sceneryColliders.trees];
@@ -287,8 +290,15 @@ $('phone-page').addEventListener('click',e=>{const at=e.target?.closest?.('[data
 $('phone-back').addEventListener('click',()=>{if(game.mode==='phone')phoneDid(backPhone(phone));});$('pause-phone').addEventListener('click',()=>openThePhone('pause'));
 function openJournal(from){journalReturn=from;const known=MISSIONS.filter(m=>missionKnown(m,game.missions)),people=[Object.keys(game.story).length||!game.talk.heard.length?storyJournal(game.story):'',talkJournal(game),bondJournal(game)].filter(Boolean).join('\n');const entries=game.objects.filter(o=>game.clues.includes(o.id)||(o.kind==='trace'&&(o.id==='plane_door'||FIND_IDS.includes(o.id)||o.id.startsWith('memory'))&&game.missions.flags.includes(o.id)));const notes=entries.length?entries.map(o=>o.title+'\n'+o.text).join('\n\n'):'No traces discovered yet.';$('journal-text').textContent='MISSIONS\n\n'+missionLines(game.missions)+'\n\nPEOPLE AND ENCOUNTERS\n\n'+people+'\n\nTRAIL NOTES\n\n'+notes;renderJournal($('journal-text'),{missions:known,state:game.missions,people:people.split('\n').filter(line=>line&&!OTHER_HAND.includes(line)),foreign:people.split('\n').filter(line=>OTHER_HAND.includes(line)),traces:entries});setMode('journal');}
 function closeJournal(){setMode(journalReturn);}
-function updateStartMenu(){if(previewMode){$('play').disabled=previewMode==='scare'&&actorAssetsLoading;$('play').textContent=previewMode==='scare'?(actorAssetsLoading?'LOADING 3D MODELS…':'START SCARE PREVIEW'):'START WEATHER PREVIEW';$('new-game').classList.toggle('hidden',true);$('save-status').textContent='Preview mode: saved progress is not loaded or changed.';return;}const saved=readSave(game.objects);$('play').textContent=saved?'Continue':'Enter the mountains';$('new-game').textContent='New expedition';$('new-game').classList.toggle('hidden',!saved);$('replay-intro').classList.toggle('hidden',!saved);$('save-status').textContent=saved?'Your last checkpoint is saved on this device.':'Progress is saved on this device at checkpoints and discoveries.';}
-function startGame(){if(game.mode!=='start'||(previewMode==='scare'&&actorAssetsLoading))return;mouseWanted=true;if(!previewMode&&!readSave(game.objects)){startIntro();return;}enterWorld();}
+// Where the address asks to begin (arrival.js). Pins come from the save, which is only read.
+const savedPins=wantedLocation?readSave(game.objects)?.pins||[]:[],startPlace=wantedLocation?findLocation(wantedLocation,game.objects,savedPins):null;
+function arrive(){game.pins=savedPins.map(p=>({...p}));if(!startPlace)return;const spot=standAt(startPlace,(x,z)=>!treeWithin(collisionTrees,x,z,1.55)&&!game.objects.some(o=>o.kind==='cover'&&Math.hypot(o.x-x,o.z-z)<2.6)&&(!startPlace.back||walkableHeight(x,z)<groundHeightAt(x,z)+.6));
+ Object.assign(game,{x:spot.x,z:spot.z,y:walkableHeight(spot.x,spot.z)+1.75,vy:0,grounded:true,yaw:spot.yaw,playerHeading:spot.yaw,checkpoint:{x:spot.x,z:spot.z}});}
+// Under the map: the point below the mouse, or the light once it is moved with keys or a stick.
+let mapPoint=null,lightAt='';
+function showCoordinates(){const light=mapCursor.x+','+mapCursor.z;if(light!==lightAt){lightAt=light;mapPoint=null;}const at=mapPoint||mapCursor;$('pin-status').textContent=`This point: ${Math.round(at.x)},${Math.round(at.z)}. Filip: ${Math.round(game.x)},${Math.round(game.z)}`;}
+function updateStartMenu(){if(wantedLocation){$('play').disabled=rocksLoading;$('play').textContent=rocksLoading?'Loading':'Start at '+(startPlace?.name||'the beginning');$('new-game').classList.toggle('hidden',true);$('save-status').textContent=(startPlace?'':`There is no place called "${wantedLocation}". `)+'Preview mode: saved progress is not changed.';return;}if(previewMode){$('play').disabled=previewMode==='scare'&&actorAssetsLoading;$('play').textContent=previewMode==='scare'?(actorAssetsLoading?'LOADING 3D MODELS…':'START SCARE PREVIEW'):'START WEATHER PREVIEW';$('new-game').classList.toggle('hidden',true);$('save-status').textContent='Preview mode: saved progress is not loaded or changed.';return;}const saved=readSave(game.objects);$('play').textContent=saved?'Continue':'Enter the mountains';$('new-game').textContent='New expedition';$('new-game').classList.toggle('hidden',!saved);$('replay-intro').classList.toggle('hidden',!saved);$('save-status').textContent=saved?'Your last checkpoint is saved on this device.':'Progress is saved on this device at checkpoints and discoveries.';}
+function startGame(){if(game.mode!=='start'||(previewMode==='scare'&&actorAssetsLoading)||(wantedLocation&&rocksLoading))return;mouseWanted=true;if(!previewMode&&!readSave(game.objects)){startIntro();return;}enterWorld();}
 // A new expedition begins in the plane. The intro never touches saved progress,
 // so it can also be watched again before continuing.
 function startIntro(){if(game.mode!=='start'||previewMode)return;mouseWanted=true;sounds.init();beginPrologue(prologue);endLessons(lessons);game.camera='first';game.yaw=0;game.pitch=-.04;game.survival.lightMode=0;placeInPlane();setMode('intro');ui.cards(OPENING_CARDS.slice(0,1),{hold:3,delay:.7});}
@@ -322,7 +332,7 @@ function updateLessons(dt){let lesson=null;
  else if(!previewMode&&game.mode!=='start'){if(lessonsActive(lessons))encounterDirector.remaining=Math.max(encounterDirector.remaining,30);lesson=advanceLessons(lessons,game,dt,{quiet:ui.veiled||nearestThreat<90||!!game.grab||!!game.climb});}
  ui.lesson(lesson,padShown());updateSkip(readPad()?.buttons||[],dt,lesson);}
 $('replay-intro').addEventListener('click',startIntro);$('skip-intro').addEventListener('click',skipLessons);
-function enterWorld(intro=''){leaveHideout(hiding,game);const saved=previewMode?null:readSave(game.objects);if(saved)applySnapshot(game,saved,groundHeightAt);if(previewMode)applyWeatherPreview(game.weather,previewMode==='scare'?'sunset':previewMode);game.camera='third';if(previewMode==='scare')prepareScarePreview(game,groundHeightAt,createEnemy);const restoredRewards=syncMissions(game);if(restoredRewards.length)saveProgress(game,previewMode);sounds.init();setMode('playing');if(previewMode==='scare'){sounds.event('transform');message('Preview. Progress is not saved',2);}else if(intro==='played'){ui.hideHints();beginLessons(lessons);ui.cards(['You had no parachute',...OPENING_CARDS.slice(1)],{hold:3,delay:1.8});}else{if(intro)ui.cards([],{delay:.4});if(previewMode||saved)message(previewMode?'Preview. Progress is not saved':'You are back where you last stopped',5);}}
+function enterWorld(intro=''){leaveHideout(hiding,game);const saved=previewMode?null:readSave(game.objects);if(saved)applySnapshot(game,saved,groundHeightAt);if(previewMode)applyWeatherPreview(game.weather,previewMode==='scare'?'sunset':weatherMode);game.camera='third';if(wantedLocation)arrive();if(previewMode==='scare')prepareScarePreview(game,groundHeightAt,createEnemy);const restoredRewards=syncMissions(game);if(restoredRewards.length)saveProgress(game,previewMode);sounds.init();setMode('playing');if(previewMode==='scare'){sounds.event('transform');message('Preview. Progress is not saved',2);}else if(intro==='played'){ui.hideHints();beginLessons(lessons);ui.cards(['You had no parachute',...OPENING_CARDS.slice(1)],{hold:3,delay:1.8});}else{if(intro)ui.cards([],{delay:.4});if(previewMode||saved)message(previewMode?'Preview. Progress is not saved':'You are back where you last stopped',5);}}
 function startFresh(){if(game.mode!=='start'||previewMode)return;if(!ui.confirmErase()){$('new-game').textContent='Erase progress and start over?';$('save-status').textContent='Choose it again to erase the saved expedition. This cannot be undone.';return;}if(!clearSave()){ $('save-status').textContent='Could not clear the saved progress in this browser.';return;}updateStartMenu();startGame();}
 $('play').addEventListener('click',startGame);$('new-game').addEventListener('click',startFresh);$('close-map').addEventListener('click',()=>setMode('playing'));$('resume').addEventListener('click',()=>setMode('playing'));$('close-inspect').addEventListener('click',()=>setMode('playing'));$('close-journal').addEventListener('click',closeJournal);$('pause-journal').addEventListener('click',()=>openJournal('pause'));$('pause-map').addEventListener('click',()=>{edges.delete('Enter');setMode('map');});$('journal-prev').addEventListener('click',()=>ui.turnPage(-1));$('journal-next').addEventListener('click',()=>ui.turnPage(1));updateStartMenu();ui.mode('start');
 window.addEventListener('keydown',e=>{if(isPadKey(e)){e.preventDefault();return;}if(pinEditing&&e.target?.id==='pin-name'){if(e.code==='Enter'){e.preventDefault();commitPin();}else if(e.code==='Escape'){e.preventDefault();closePinEditor();}return;}const newButtonFocused=['new-game','replay-intro','skip-intro','reduce-flashes','resume','pause-journal','pause-map','pause-phone','hud-toggle'].includes(e.target?.id);if((['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)||(e.code==='Space'&&!newButtonFocused))||(e.code==='Tab'&&game.mode!=='start'&&game.mode!=='pause'))e.preventDefault();if(!keys.has(e.code)&&!(e.code==='Escape'&&performance.now()-lockLostAt<250))edges.add(e.code);keys.add(e.code);if(game.mode==='start'&&!newButtonFocused&&(e.code==='Enter'||e.code==='Space')){startGame();edges.delete(e.code);}});
@@ -342,6 +352,7 @@ function updatePinEditor(p,a,dt){pinRepeat=Math.max(0,pinRepeat-dt);let dx=(btnE
 }
 $('pin-save').addEventListener('click',commitPin);$('pin-delete').addEventListener('click',removeSelectedPin);$('pin-cancel').addEventListener('click',closePinEditor);
 $('full-map').addEventListener('click',event=>{if(game.mode!=='map'||pinEditing)return;const c=$('full-map'),point=clientToMap(event.clientX,event.clientY,c.getBoundingClientRect(),1000,720);if(!point)return;mapCursor.x=point.x;mapCursor.z=point.z;openPinEditor();drawMap();});
+if(wantedLocation)$('full-map').addEventListener('mousemove',event=>{if(game.mode!=='map'||pinEditing)return;const point=clientToMap(event.clientX,event.clientY,$('full-map').getBoundingClientRect(),1000,720);if(point){mapPoint=point;showCoordinates();}});
 function readPad(){try{const pads=navigator.getGamepads?.();return pads&&Array.from(pads).find(p=>p&&p.connected)||null;}catch{return null;}}
 function deadzone(v){return Math.abs(v||0)<.18?0:Math.sign(v)*(Math.abs(v)-.18)/.82;}
 function btnEdge(p,i){return !!p?.buttons?.[i]?.pressed&&!prevButtons[i];}
@@ -747,7 +758,7 @@ function drawFirstPersonSabre(projection){
 }
 const mapCache=makeMapCache(()=>document.createElement('canvas')),mapPaper=new Image();mapPaper.onload=()=>{if(game.mode==='map')drawMap();};mapPaper.src='./assets/ui/paper.jpg';
 let airInside=1,nearestThreat=Infinity,raised=0,deaths=0;const trail=[];game.trail=trail;
-function drawMap(){drawPaperMap({steps:followingSteps(trail,game),canvas:$('full-map'),cache:mapCache,paper:mapPaper,game,cursor:mapCursor});}
+function drawMap(){drawPaperMap({steps:followingSteps(trail,game),canvas:$('full-map'),cache:mapCache,paper:mapPaper,game,cursor:mapCursor});if(wantedLocation)showCoordinates();}
 function drawMiniMap(){drawSmallMap($('mini-map'),mapCache,game,game.monsters.filter(m=>chasingBehind(m,game)));}
 // Under a roof the black fog stays outside.
 function darkBank(){const f=game.blackFog,look=blackFogLook(f,groundHeightAt(f.x,f.z));look.thick*=airInside;return look;}
