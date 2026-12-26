@@ -19,10 +19,17 @@ export function chunkTerrain(data){
 }
 /** Neighbouring visible chunks as single ranges of vertices. */
 export function visibleRanges(chunks,sees,part='count'){const out=[];for(const c of chunks){if(!c[part]||!sees(c.x,c.y,c.z,c.r))continue;const last=out[out.length-1];if(last&&last.first+last.count===c.first)last.count+=c[part];else out.push({first:c.first,count:c[part]});}return out;}
-/** Trees in sight, nearest first, sorted by how finely they are drawn. */
-export function treesInSight(sorted,x,z,near,sees,most=Infinity){
+/** From this share of its reach outward a real fir gives way to its picture, grain by grain. */
+export const BLEND=.78;
+/** How far real firs can be drawn when only so many are allowed: `most` is wished for, `limit` is never passed. */
+export function firReach(sorted,x,z,near,sees,most,limit=Math.ceil(most*1.6)){
+ let seen=0,wish=near;for(const t of sorted){const d=Math.hypot(t.x-x,t.z-z);if(d>=near)break;if(isBare(t.kind)||!inSight(t,sees))continue;if(seen===most)wish=d;if(seen++===limit)return {wish,limit:d};}
+ return {wish,limit:near};}
+const inSight=(t,sees)=>sees(t.x,t.y+t.height*.5,t.z,t.height*.62);
+/** Trees in sight, nearest first, sorted by how finely they are drawn. Firs near the edge are in both lists. */
+export function treesInSight(sorted,x,z,near,sees,edge=near){
  const out=Object.fromEntries([...CONIFERS,'bareA','bareB'].flatMap(k=>[[k,[]],[k+'Far',[]]]));
- for(const t of sorted){if(!sees(t.x,t.y+t.height*.5,t.z,t.height*.62))continue;const close=(t.x-x)**2+(t.z-z)**2<near*near&&(isBare(t.kind)||most-->0);out[close?t.kind:t.kind+'Far'].push(...t.place);}
+ for(const t of sorted){if(!inSight(t,sees))continue;const d=Math.hypot(t.x-x,t.z-z),bare=isBare(t.kind),reach=bare?near:edge;if(d<reach)out[t.kind].push(...t.place);if(d>=(bare?reach:reach*BLEND))out[t.kind+'Far'].push(...t.place);}
  return out;
 }
 /** Grass and stones in square tiles that are grown once, a few per frame, before they are needed. */

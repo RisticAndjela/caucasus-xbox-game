@@ -69,9 +69,11 @@ precision mediump float;
 // Shared by the world and its shadow maps. Instances carry x,y,z,scale and
 // cos,sin of the heading, a tint and a sway phase.
 const VERTEX_CORE=`attribute vec3 a_position;attribute vec3 a_normal;attribute vec3 a_nextPosition;attribute vec3 a_nextNormal;attribute vec3 a_color;attribute vec2 a_uv;attribute vec4 a_place;attribute vec4 a_turn;
-varying vec2 v_uv;varying vec3 v_color;varying vec3 v_normal;varying vec3 v_world;varying mediump vec3 v_local;
-uniform float u_frameBlend;uniform mat4 u_viewproj;uniform mat4 u_model;uniform float u_sway;uniform float u_swayTime;uniform float u_fadeRadius;uniform vec3 u_fadeCenter;uniform vec3 u_neck;uniform float u_gaze;
+varying vec2 v_uv;varying vec3 v_color;varying vec3 v_normal;varying vec3 v_world;varying mediump vec3 v_local;varying mediump float v_pictured;
+uniform vec3 u_edge;uniform float u_frameBlend;uniform mat4 u_viewproj;uniform mat4 u_model;uniform float u_sway;uniform float u_swayTime;uniform float u_fadeRadius;uniform vec3 u_fadeCenter;uniform vec3 u_neck;uniform float u_gaze;
 vec4 placeVertex(){
+ // How much of a fir is its picture: x and z of the eye, and how far real ones reach.
+ v_pictured=u_edge.z>0.0?smoothstep(.78,1.0,distance(a_place.xz,u_edge.xy)/u_edge.z):0.0;
  v_uv=a_uv;vec3 pos=mix(a_position,a_nextPosition,u_frameBlend),norm=mix(a_normal,a_nextNormal,u_frameBlend);v_local=pos;
  // Somebody's head turned to look: the higher above the neck, the further round.
  if(u_gaze!=0.0){float a=u_gaze*smoothstep(u_neck.x,u_neck.y,pos.y),co=cos(a),si=sin(a);pos.z-=u_neck.z;pos.xz=vec2(pos.x*co+pos.z*si,pos.z*co-pos.x*si);pos.z+=u_neck.z;norm.xz=vec2(norm.x*co+norm.z*si,norm.z*co-norm.x*si);}
@@ -98,7 +100,7 @@ void main(){if(u_hairCut>.5&&texture2D(u_assetTexture,v_uv).a<.4)discard;if(u_ma
 export const WORLD_FS=`#ifdef GL_OES_standard_derivatives
 #extension GL_OES_standard_derivatives : enable
 #endif
-`+PRECISION+`varying vec3 v_color;varying vec3 v_normal;varying vec3 v_world;varying mediump vec3 v_local;varying vec2 v_uv;
+`+PRECISION+`varying vec3 v_color;varying vec3 v_normal;varying vec3 v_world;varying mediump vec3 v_local;varying vec2 v_uv;varying mediump float v_pictured;
 `+COMMON+`
 uniform sampler2D u_assetTexture;uniform float u_assetMode;uniform sampler2D u_assetNormal;uniform float u_assetNormalOn;
 uniform float u_opacity;uniform float u_smoke;uniform float u_wetSkin;uniform float u_groundMist;uniform float u_vision;
@@ -159,6 +161,8 @@ void wound(float state,vec3 r,vec3 at,vec3 reach,vec3 along,vec3 across,vec3 axi
  if(state>1.5){float b=dot(d,axis)+(rag-.5)*.010,tie=step(abs(b),wide)*step(near*step(.5,axis.y)+max(q.x,q.y)*step(.5,axis.z),1.25);mark.w=max(mark.w,tie*(.72+.28*smoothstep(-.6,.3,sin((b+(r.x-at.x)*.22)*210.0))));mark.z=max(mark.z,mix(soak*.55,smoothstep(.55,.85,rag*.7+.55-length(d)/length(reach)*.75),tie));return;}
  mark=max(mark,vec4(cut,torn,soak,0.0));}
 void main(){
+ // Walking closer, the real tree comes in behind its picture first and only then the picture goes, so it never turns thin.
+ float sift=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(u_material>10.5&&u_material<11.5?v_pictured*2.0<=sift:v_pictured*2.0-1.0>sift)discard;
  vec3 n=normalize(v_normal),ray=v_world-u_eye;float dist=length(ray);vec3 rayDir=ray/max(dist,.001),toEye=-rayDir;
  if(u_hairCut>.5&&texture2D(u_assetTexture,v_uv).a*(1.0+dist*.02)<.4)discard;
  if(u_material<8.5||u_material>9.5)if(u_assetMode>.5&&dot(n,toEye)<-.25)n=-n;

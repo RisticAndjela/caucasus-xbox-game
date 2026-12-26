@@ -9,8 +9,8 @@ const UNITS={rock:0,surface:1,hiker:2,creature:3,assetTexture:4,surfaceNormal:5,
 export const QUALITY=[
  {scale:1,corners:2,far:190,bloom:6,air:1,puffs:520,sun:2048,lamp:1024,grass:42,meadow:170,mist:22,every:2,near:95,firs:34,scan:60,shades:64,litter:100},
  {scale:.84,corners:2,far:190,bloom:5,air:.7,puffs:360,sun:1024,lamp:1024,grass:34,meadow:150,mist:13,every:2,near:65,firs:18,scan:40,shades:44,litter:70},
- {scale:.66,bloom:4,air:.4,puffs:200,sun:1024,lamp:512,grass:22,meadow:110,mist:8,every:3,near:45,firs:8,scan:26,shades:22,litter:38,light:true},
- {scale:.52,bloom:3,air:.25,puffs:130,sun:512,lamp:512,grass:16,meadow:85,mist:5,every:4,near:30,firs:5,scan:18,shades:12,litter:24,light:true}];
+ {scale:.66,bloom:4,air:.4,puffs:200,sun:1024,lamp:512,grass:22,meadow:110,mist:8,every:3,near:45,firs:12,scan:26,shades:22,litter:38,light:true},
+ {scale:.52,bloom:3,air:.25,puffs:130,sun:512,lamp:512,grass:16,meadow:85,mist:5,every:4,near:30,firs:7,scan:18,shades:12,litter:24,light:true}];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m);};
 function multiply(a,b){const out=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)out[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return out;}
 /** Box of shadow around focus, moved in whole texels so edges do not crawl. */
@@ -96,8 +96,8 @@ export function createRenderer(gl,{level=0,locked=false}={}){
   each(fn){for(const l of [programs.ground,programs.leaf,programs.picture,world])fn(use(l));},
   fill(list,data){list.count=data.length/8;list.data=data;gl.bindBuffer(gl.ARRAY_BUFFER,list.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);},
   /** skin: the mesh's own picture and relief, as on the trunks. */
-  drawInstances(mesh,list,{sway=0,fade=0,skin=null,share=1}={}){if(!list?.count||!instancing||!mesh)return;bindMesh(mesh);if(skin&&pass===world){texture(UNITS.assetTexture,skin.color.texture);texture(UNITS.assetNormal,skin.normal.texture);gl.uniform1f(pass.assetMode,1);gl.uniform1f(pass.assetNormalOn,skin.normal.ready?1:0);}gl.uniformMatrix4fv(pass.model,false,identity);gl.uniform1f(pass.sway,sway);gl.uniform1f(pass.swayTime,view.swayTime);gl.uniform1f(pass.fadeRadius,fade);gl.uniform3fv(pass.fadeCenter,view.focus);gl.bindBuffer(gl.ARRAY_BUFFER,list.buffer);
-   for(const i of [6,7]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-6)*16);instancing.vertexAttribDivisorANGLE(i,1);}instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,mesh.count,Math.ceil(list.count*share));for(const i of [6,7])instancing.vertexAttribDivisorANGLE(i,0);resetInstance();gl.uniform1f(pass.sway,0);gl.uniform1f(pass.fadeRadius,0);},
+  drawInstances(mesh,list,{sway=0,fade=0,skin=null,share=1,edge=null}={}){if(!list?.count||!instancing||!mesh)return;bindMesh(mesh);if(skin&&pass===world){texture(UNITS.assetTexture,skin.color.texture);texture(UNITS.assetNormal,skin.normal.texture);gl.uniform1f(pass.assetMode,1);gl.uniform1f(pass.assetNormalOn,skin.normal.ready?1:0);}gl.uniformMatrix4fv(pass.model,false,identity);gl.uniform1f(pass.sway,sway);gl.uniform1f(pass.swayTime,view.swayTime);gl.uniform1f(pass.fadeRadius,fade);if(edge)gl.uniform3fv(pass.edge,edge);gl.uniform3fv(pass.fadeCenter,view.focus);gl.bindBuffer(gl.ARRAY_BUFFER,list.buffer);
+   for(const i of [6,7]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-6)*16);instancing.vertexAttribDivisorANGLE(i,1);}instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,mesh.count,Math.ceil(list.count*share));for(const i of [6,7])instancing.vertexAttribDivisorANGLE(i,0);resetInstance();gl.uniform1f(pass.sway,0);gl.uniform1f(pass.fadeRadius,0);if(edge)gl.uniform3f(pass.edge,0,0,0);},
   /** state: eye, right, up, forward, lens, focus, viewproj, time, ground, lamp, dread, flash, vision, sheltered */
   begin(state,atmosphere,width,height,drawCasters){
    view={boost:1,swayTime:state.time,...state};air=atmosphere;frames++;prepareTargets(width,height);const q=QUALITY[governor.level];gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);

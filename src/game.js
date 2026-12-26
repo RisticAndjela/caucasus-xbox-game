@@ -55,7 +55,7 @@ import {WINTER_VISUALS,makeHearth} from './winter-geometry.js';
 import {createBlackness,panOf,beginVisit,advanceVisit,createClaps,advanceClaps,answerClaps} from './blackness.js';
 import {createBlackFog,callBlackFog,releaseBlackFog,advanceBlackFog,blackFogAt,blackFogLook} from './black-fog.js';
 import {CONIFERS,LITTER,isBare,unpackTrees,makeBareTree,makeGrass,makeDryGrass,makeBents,makeFern,makeShrub,makeNettles,makeClump,makeFirPicture,makeShadeFir,makePebble,prepareTrees,treesNear} from './nature.js';
-import {frustum,chunkTerrain,visibleRanges,treesInSight,createMeadow} from './view.js';
+import {frustum,chunkTerrain,visibleRanges,treesInSight,firReach,createMeadow} from './view.js';
 import {createUnease,advanceUnease,flockTriangles,mistCards} from './unease.js';
 import {buildLightning} from './weather-geometry.js';
 import {createWeather,advanceWeather,dayLighting,clockText} from './weather.js';
@@ -138,10 +138,12 @@ const foliage=makeFoliage();
 const collisionTrees=[...foliage,...sceneryColliders.trees];
 const forest=prepareTrees(collisionTrees),forestMeshes={bareA:upload(makeBareTree(3)),bareB:upload(makeBareTree(12)),...Object.fromEntries(Object.entries({grass:makeGrass,dry:makeDryGrass,bents:makeBents,fern:makeFern,shrub:makeShrub,nettle:makeNettles}).map(([k,make])=>[k,scene.leafMesh(make())])),clump:scene.leafMesh(makeClump()),...Object.fromEntries(Object.entries({grass:makeGrass,dry:makeDryGrass,bents:makeBents,clump:makeClump}).map(([k,make])=>[k+'_lite',scene.leafMesh(make(true))])),firPicture:scene.leafMesh(makeFirPicture()),...Object.fromEntries(CONIFERS.map((k,row)=>[k+'_broad',scene.leafMesh(makeShadeFir(row))])),stone:upload(makePebble(2,47)),bareAFar:upload(makeBareTree(3,3,true)),bareBFar:upload(makeBareTree(12,3,true)),pebble:upload(makePebble())};
 if(typeof fetch==='function')for(const file of ['trees','litter'])fetch(`./assets/nature/${file}.bin`).then(r=>{if(!r.ok)throw Error(file+' unavailable');return r.arrayBuffer();}).then(b=>{for(const [name,g] of Object.entries(unpackTrees(b)))forestMeshes[name]=scene.leafMesh(g);}).catch(e=>console.warn(e.message));
-const SHADES=[...CONIFERS,'bare'],planted=Object.fromEntries([...CONIFERS,'bareA','bareB'].flatMap(k=>[k,k+'Far']).concat(SHADES.map(k=>'shade_'+k),CONIFERS.map(k=>'broad_'+k)).map(k=>[k,scene.instances()])),meadows={near:createMeadow('near',scene.planted),far:createMeadow('far',scene.planted)};let forestAt=null,undergrowth={near:[],far:[]},sees=()=>true;
+const SHADES=[...CONIFERS,'bare'],planted=Object.fromEntries([...CONIFERS,'bareA','bareB'].flatMap(k=>[k,k+'Far']).concat(SHADES.map(k=>'shade_'+k),CONIFERS.map(k=>'broad_'+k)).map(k=>[k,scene.instances()])),meadows={near:createMeadow('near',scene.planted),far:createMeadow('far',scene.planted)};let forestAt=null,undergrowth={near:[],far:[]},sees=()=>true,firEdge=[0,0,0];
 function plantAround(x,z,vp){sees=frustum(vp);if(!scene.instanced)return;const q=scene.quality;
  if(!forestAt||Math.hypot(x-forestAt.x,z-forestAt.z)>8){forestAt={x,z,trees:treesNear(forest,x,z,2600)};const close=forestAt.trees.filter(t=>Math.hypot(t.x-x,t.z-z)<75).slice(0,q.shades);for(const k of SHADES)scene.fill(planted['shade_'+k],close.filter(t=>k==='bare'?isBare(t.kind):t.kind===k).flatMap(t=>t.place));if(q.far)for(const k of CONIFERS)scene.fill(planted['broad_'+k],forestAt.trees.filter(t=>t.kind===k&&Math.hypot(t.x-x,t.z-z)<q.far*1.35).flatMap(t=>t.place));}
- for(const [kind,list] of Object.entries(treesInSight(forestAt.trees,x,z,q.near,sees,q.firs)))scene.fill(planted[kind],list);
+ // The edge moves softly, so that no fir changes at once when he turns round.
+ const {wish,limit}=firReach(forestAt.trees,x,z,q.near,sees,q.firs);firEdge=[x,z,Math.min(limit,firEdge[2]?firEdge[2]+(wish-firEdge[2])*.05:wish)];
+ for(const [kind,list] of Object.entries(treesInSight(forestAt.trees,x,z,q.near,sees,firEdge[2])))scene.fill(planted[kind],list);
  undergrowth={near:meadows.near.update(x,z,q.grass),far:meadows.far.update(x,z,q.meadow,1)};}
 // Things in the houses' yards, in the shelters, and those that can be picked up.
 const things={color:loadSurfaceImage('./assets/things/things.webp',4),normal:loadSurfaceImage('./assets/things/things_n.webp',9,true)},thingMeshes={},thingLists=new Map();
@@ -821,13 +823,13 @@ function drawScene({shadow='',showPlayer,x,z,title,now,inView=sees}){
  useSurface('concrete');draw(bunkerMesh);useSurface('bark');
  if(main){
   for(const kind of ['bareA','bareB']){scene.drawInstances(forestMeshes[kind],planted[kind],{sway:.5});scene.drawInstances(forestMeshes[kind+'Far'],planted[kind+'Far']);}
-  gl.uniform1f(loc.material,13);for(const k of CONIFERS)scene.drawInstances(forestMeshes[k+(scene.quality.light?'_trunk_lite':'_trunk')],planted[k],{sway:1,skin:barks[k]});gl.uniform1f(loc.assetMode,0);gl.uniform1f(loc.assetNormalOn,0);
+  gl.uniform1f(loc.material,13);for(const k of CONIFERS)scene.drawInstances(forestMeshes[k+(scene.quality.light?'_trunk_lite':'_trunk')],planted[k],{sway:1,skin:barks[k],edge:firEdge});gl.uniform1f(loc.assetMode,0);gl.uniform1f(loc.assetNormalOn,0);
   const {grass,meadow,light}=scene.quality,sprouts=(layer,name,options)=>{for(const t of undergrowth[layer])if(t.lists[name]&&Math.hypot(t.x-x,t.z-z)<options.fade+t.r&&sees(t.x,t.y,t.z,t.r))scene.drawInstances(forestMeshes[options.mesh||(light&&forestMeshes[name+'_lite']?name+'_lite':name)],t.lists[name],options);};
   gl.uniform1f(loc.material,2);sprouts('near','pebble',{fade:grass,share:light?.4:1});gl.uniform1f(loc.material,13);for(let i=0;i<4;i++)sprouts('near','stone'+i,{fade:grass,share:light?.45:1,skin:litterSkins.stones});sprouts('far','stone',{fade:meadow,skin:litterSkins.stones,mesh:'boulderA'});for(const name of LITTER)sprouts('far',name,{fade:scene.quality.litter,skin:skinOf(name)});gl.uniform1f(loc.assetMode,0);gl.uniform1f(loc.assetNormalOn,0);
   // Nearest first and the ground after what stands on it, so little is painted twice.
-  loc=scene.enter('leaf');bindPair(limbs,12,5);gl.uniform3fv(loc.tint,NEEDLES);for(const k of CONIFERS)scene.drawInstances(forestMeshes[k+(light?'_lite':'')],planted[k],{sway:1});
+  loc=scene.enter('leaf');bindPair(limbs,12,5);gl.uniform3fv(loc.tint,NEEDLES);for(const k of CONIFERS)scene.drawInstances(forestMeshes[k+(light?'_mid':'')],planted[k],{sway:1,edge:firEdge});
   bindPair(under,12,5);gl.uniform3fv(loc.tint,HERBS);for(const name of ['fern','grass','dry','bents','shrub','nettle'])sprouts('near',name,{sway:name==='fern'||name==='shrub'?1:3,fade:grass,share:light?.45:1});sprouts('far','clump',{sway:2,fade:meadow});
-  if(farTrees.color.ready){loc=scene.enter('picture');bindPair(farTrees,4,9);gl.uniform3fv(loc.tint,NEEDLES);CONIFERS.forEach((k,row)=>{gl.uniform1f(loc.row,row);scene.drawInstances(forestMeshes.firPicture,planted[k+'Far']);});}
+  if(farTrees.color.ready){loc=scene.enter('picture');bindPair(farTrees,4,9);gl.uniform3fv(loc.tint,NEEDLES);CONIFERS.forEach((k,row)=>{gl.uniform1f(loc.row,row);scene.drawInstances(forestMeshes.firPicture,planted[k+'Far'],{edge:firEdge});});}
   bindPair(forestFloor,1,5);
   loc=scene.enter('ground');const fine=scene.governor.level===0&&peaks;for(const range of visibleRanges(ground.chunks,sees,fine?'plain':'count'))draw({...staticMeshes[0],...range});if(fine)for(const range of visibleRanges(peaks.chunks,sees))draw({...peaks,...range});
   loc=scene.enter('world');scene.drawSky();

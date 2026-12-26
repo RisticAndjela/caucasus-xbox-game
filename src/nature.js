@@ -24,7 +24,18 @@ export function unpackTrees(buffer){
  for(const [name,m] of Object.entries(head)){const data=new Float32Array(m.count*11),mix=(a,b,v)=>a+(b-a)*v/65535;
   for(let i=0,at=4+size+m.at,k=0;i<m.count;i++,at+=16){for(let a=0;a<3;a++)data[k+a]=mix(m.lo[a],m.hi[a],view.getUint16(at+a*2,true));for(let a=0;a<3;a++)data[k+3+a]=view.getInt8(at+12+a)/127;for(let a=0;a<2;a++)data[k+6+a]=mix(m.uv0[a],m.uv1[a],view.getUint16(at+8+a*2,true));data[k+8]=data[k+9]=data[k+10]=view.getUint16(at+6,true)/65535;k+=11;}
   out[name]={data};}
+ for(const k of CONIFERS)if(out[k])out[k+'_mid']=thinLimbs(out[k]);
  return out;}
+// Every limb is three cards (tools/forest/trees.py): the bough, its hanging twigs, and one
+// on edge. A computer with less strength keeps all three, or the tree turns bare from the
+// side, and only bends them less. Quads are written as two triangles, six corners each.
+const LIMB=[[6,2,[0,3,6]],[3,1,[0,3]],[2,1,[0,2]]],LIMB_CORNERS=LIMB.reduce((n,[rows,columns])=>n+rows*columns*6,0);
+export function thinLimbs({data}){
+ const out=[],corner=(at,i)=>{for(let k=0;k<11;k++)out.push(data[(at+i)*11+k]);};
+ for(let at=0;at<data.length/11;at+=LIMB_CORNERS){let from=at;for(const [rows,columns,keep] of LIMB){
+  for(let r=0;r<keep.length-1;r++)for(let c=0;c<columns;c++){const low=from+(keep[r]*columns+c)*6,high=from+((keep[r+1]-1)*columns+c)*6;corner(low,0);corner(high,1);corner(high,2);corner(low,3);corner(high,4);corner(low,5);}
+  from+=rows*columns*6;}}
+ return {data:new Float32Array(out)};}
 /** One upright card; its picture of the fir turns with the direction it is seen from. */
 export function makeFirPicture(){const g=new Leaves();g.spray([[0,IMPOSTOR.low,0],[0,IMPOSTOR.high,0]],[1,0,0],IMPOSTOR.half*2,[0,0,1,1],[0,1,0],[1,1]);return g;}
 /** What a distant fir needs to cast a shadow: two crossed pictures of it. */
