@@ -1,6 +1,7 @@
 import {consoleHint,isConsole,isPadKey,keepPageOpen} from './console.js';
 import {RAVE,GROVE} from './dread-world.js';
 import {makeRaveGeometry} from './rave.js';
+import {layFallen,makeDebris,makeRemains,stainMesh} from './aftermath.js';
 import {loseLeftArm,applyClimbGrip,takeWound,woundLook} from './injury.js';
 import {CLOSE,closeUps,loadCloseUp,freeCloseUp} from './close-up.js';
 import {loadPackedActor,freeActor,packed,actorPart,actorFrame,layPose,posedArm,posedPart} from './actor-assets.js';
@@ -206,7 +207,7 @@ const shadowMesh=boxMesh([.035,.039,.037]),jacketMesh=boxMesh([.16,.19,.18]),ski
 const stoneMesh=boxMesh([.37,.40,.38]),supplyMesh=boxMesh([.49,.40,.25]),medicalMesh=boxMesh([.68,.72,.65]),redMesh=boxMesh([.65,.20,.17]),waterMesh=boxMesh([.18,.36,.42]),paperMesh=boxMesh([.72,.68,.54]),gearMesh=boxMesh([.27,.30,.25]),batteryMesh=boxMesh([.60,.62,.48]),screenMesh=boxMesh([1,1,1]);
 // Rounded, articulated placeholders preserve a humanoid silhouette instead of boxes.
 function roundedMesh(color){const g=new Geometry(),N=12,R=8;for(let j=0;j<R;j++){const a=-Math.PI/2+j*Math.PI/R,b=-Math.PI/2+(j+1)*Math.PI/R;for(let i=0;i<N;i++){const u=2*Math.PI*i/N,v=2*Math.PI*(i+1)/N;const pt=(p,t)=>[.5*Math.cos(p)*Math.cos(t),.5+.5*Math.sin(p),.5*Math.cos(p)*Math.sin(t)];g.quad(pt(a,u),pt(a,v),pt(b,v),pt(b,u),color);}}return upload(g);}
-const fleshRound=roundedMesh([.53,.40,.32]),hairRound=roundedMesh([.12,.085,.065]),jacketRound=roundedMesh([.13,.16,.15]),pantsRound=roundedMesh([.10,.12,.12]),packRound=roundedMesh([.08,.09,.085]),darkRound=roundedMesh([.025,.027,.025]),bootsRound=roundedMesh([.09,.085,.075]),bloodRound=roundedMesh([.22,.035,.025]);
+const fleshRound=roundedMesh([.53,.40,.32]),hairRound=roundedMesh([.12,.085,.065]),jacketRound=roundedMesh([.13,.16,.15]),pantsRound=roundedMesh([.10,.12,.12]),packRound=roundedMesh([.08,.09,.085]),darkRound=roundedMesh([.025,.027,.025]),bootsRound=roundedMesh([.09,.085,.075]);
 const jacketSegment=upload(makeSegment([.19,.21,.20])),pantsSegment=upload(makeSegment([.15,.16,.15])),skinSegment=upload(makeSegment([.62,.48,.39])),creatureSegment=upload(makeSegment([.09,.09,.085])),blackSegment=upload(makeSegment([.018,.021,.02]));
 // Dark panes on the cabins; one may show a light far away (see unease.js).
 const paneGeometry=new Geometry(),frameGeometry=new Geometry();
@@ -594,7 +595,7 @@ function leadHorse(n,dt){const lead=horseLeadStep(game,n,dt);if(!lead)return fal
  const to=resolvePursuerMotion(n.x,n.z,lead.dx,lead.dz,{terrain:groundHeightAt,collision:rockCollision,trees:collisionTrees,covers:game.objects});m.walking=Math.hypot(to.x-n.x,to.z-n.z)>.0001;m.heading=Math.atan2(to.x-n.x,to.z-n.z);n.x=to.x;n.z=to.z;return true;}
 let neighbourCheck=0;
 function updateWorld(dt){
- if((neighbourCheck-=dt)<0){neighbourCheck=1;loadNeighbours();loadCloseUps();wantPeaks();}
+ if((neighbourCheck-=dt)<0){neighbourCheck=1;loadNeighbours();loadCloseUps();wantPeaks();wantFallen();}
  for(const n of game.objects){if(n.predatorId&&!game.monsters.some(m=>m.id===n.predatorId&&m.state==='prey_feed'&&m.preyId===n.id))n.predatorId=null;}
  for(const n of game.objects)if(n.kind==='npc'&&visibleNpc(n,game.story)&&!game.victims.includes(n.id)&&!n.predatorId&&!(n.id==='trail_horse'&&leadHorse(n,dt))&&!keepsWatching(n,dt)){advanceNpcMotion(n,dt,(x,z,dx,dz)=>resolvePursuerMotion(x,z,dx,dz,{terrain:groundHeightAt,collision:rockCollision,trees:collisionTrees,covers:game.objects,bodies:[{x:game.x,z:game.z,radius:.75}]}));if(n.role!=='cow'&&n.role!=='horse')attend(n,game,dt);}
  if(game.climb){const c=game.climb;if(c.type==='rock')c.elapsed=Math.min(c.targetElapsed||0,c.elapsed+dt*2.8);else if(c.advancing)c.elapsed+=dt;const t=Math.min(1,c.elapsed/c.duration);
@@ -701,7 +702,17 @@ function drawNpc(n,transform=0){const asset=actorAssets[actorAssetName(n)];if(!a
  gl.uniform1f(loc.material,0);actorMaterial(0);gl.uniform1f(loc.silhouette,transform>0?Math.max(0,transform-.12)*.8:n.shade||0);gl.uniform1f(loc.outfit,0);if(asset.neck){gl.uniform3fv(loc.neck,asset.neck);gl.uniform1f(loc.gaze,transform||n.predatorId?0:n.motion?.gaze||0);}
  const tilt=transform>0?Math.sin(transform*45)*transform*.22:0;drawActor(asset,actorFrame(asset,walking,n.motion?.phase||worldTime),n,multiply(multiply(model(x+twitch,y,z,q,sx,sy,sz),rotateZ(tilt)),rotateX(n.predatorId?1.45:0)));gl.uniform1f(loc.silhouette,0);gl.uniform1f(loc.gaze,0);
 }
-function drawRaveDJ(){if(Math.hypot(game.x-RAVE.x,game.z-RAVE.z)>180)return;const asset=actorAssets.stranger,y=groundHeightAt(RAVE.x+8,RAVE.z+8);actorMaterial(0);gl.uniform1f(loc.material,0);if(!asset){draw(jacketSegment,model(RAVE.x+8,y+.15,RAVE.z+8,0,.7,.3,1.1));draw(skinSegment,model(RAVE.x+8,y+.15,RAVE.z+7.3,0,.3,.25,.3));return;}draw(actorFrame(asset,false,0),multiply(model(RAVE.x+8,y+.20,RAVE.z+8,1.1,1,1,1),rotateX(Math.PI/2)));}
+// Those who lie at the stage, and the blood under them (src/aftermath.js). The file is fetched only on the way there.
+const debrisMesh=upload(makeDebris());let fallen=null,bloodLoaded=null;const remains=new Map();
+const bloodSkin=()=>bloodLoaded||={color:loadSurfaceImage('./assets/dead/blood.webp',4),normal:{ready:false}};
+// Where somebody was taken in this game, and beside the bag of the missing hiker.
+function drawRemains(){for(const o of game.objects){if(o.id!=='abandoned_bag'&&!game.victims.includes(o.id)||Math.hypot(o.x-game.x,o.z-game.z)>120||!sees(o.x,groundHeightAt(o.x,o.z),o.z,12))continue;const skin=bloodSkin();if(!skin.color.ready)continue;let r=remains.get(o.id);if(!r||r.x!==o.x||r.z!==o.z)remains.set(o.id,r={x:o.x,z:o.z,mesh:scene.leafMesh(stainMesh(makeRemains(o.x,o.z)))});scene.drawLaid(r.mesh,skin,18);}}
+function wantFallen(){if(fallen||typeof fetch!=='function'||typeof Image==='undefined'||Math.hypot(game.x-RAVE.x,game.z-RAVE.z)>420)return;
+ const skin={color:loadSurfaceImage('./assets/dead/fallen.webp',4),normal:loadSurfaceImage('./assets/dead/fallen_n.webp',9,true)},blood=bloodSkin();fallen={skin,blood,stains:scene.leafMesh(stainMesh())};
+ fetch('./assets/dead/fallen.bin').then(r=>{if(!r.ok)throw Error('fallen unavailable');return r.arrayBuffer();}).then(b=>{const parts=unpackTrees(b);fallen.full=scene.leafMesh(layFallen(parts));fallen.lite=scene.leafMesh(layFallen(parts,true));}).catch(e=>console.warn(e.message));}
+function drawRaveDJ(){if(Math.hypot(game.x-RAVE.x,game.z-RAVE.z)>260||!fallen?.full||!fallen.skin.color.ready)return;scene.drawLaid(scene.quality.light||loc!==scene.world?fallen.lite:fallen.full,fallen.skin,19);gl.uniform1f(loc.material,0);}
+/** After the ground, laid over it. */
+function drawStains(){const stage=fallen?.blood.color.ready&&Math.hypot(game.x-RAVE.x,game.z-RAVE.z)<220;gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-8);if(stage)scene.drawLaid(fallen.stains,fallen.blood,18);drawRemains();gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(loc.material,0);}
 // Filip wears a backpack and holds the sabre; without his left arm the sleeve is tied shut.
 // Filip's body in motion: src/filip-moves.js decides the pose, once per step; it is laid over his skin only when he is drawn.
 let filipMoves=null,filipLaid=false,lastStep=0;
@@ -782,14 +793,14 @@ function drawWinter(o){if(o.kind==='hideout'){if(hiding.spot!==o&&scene.instance
  if(seats){let t=objectLooks.get(o.id);if(!t){const c=Math.cos(turn),k=Math.sin(turn);t=[-1,1].flatMap(side=>[-1.1,0,1.1].map(a=>{const b=side*.86;return {name:'chair',scale:.98,x:x+a*c+b*k,z:z-a*k+b*c,y:floor-.02,turn:turn+(side>0?Math.PI:0)+a*.04};}));objectLooks.set(o.id,t);}withThings(()=>t.forEach(drawThing));}
  if(o.visual==='wreck'){const hx=o.x+p.dx,hz=o.z+p.dz;draw(hullMesh,multiply(model(hx,groundHeightAt(hx,hz)+.25,hz),multiply(rotateX(.06),rotateZ(-.09))));}}
 function drawObject(o){if(winterMeshes[o.visual]&&!o.hidden){drawWinter(o);return;}if(o.kind==='npc'){if(!o.hidden&&visibleNpc(o,game.story)&&!game.victims.includes(o.id)&&Math.hypot(o.x-game.x,o.z-game.z)<360){drawNpc(o);if(o.id==='nino'&&thingMeshes.lantern&&scene.instanced){const h=handLamp();if(h){let t=objectLooks.get('hand');if(!t)objectLooks.set('hand',t={name:'lantern',scale:.9,turn:.3});Object.assign(t,{x:h.x,y:h.y-.17,z:h.z});thingLists.delete(t);withThings(()=>{gl.uniform1f(loc.metal,.7);drawThing(t);gl.uniform1f(loc.metal,0);});}}if(o.id==='tamar'){const fx=o.x+1.4,fz=o.z+.4,fy=groundHeightAt(fx,fz);const stones=hearthStones(fx,fy,fz);gl.uniform1f(loc.material,2);if(forestMeshes.stone0)scene.drawInstances(forestMeshes.stone,stones);crafted();draw(hearthMesh,model(fx,fy,fz,.6));plainMaterial();}}return;}if(o.hidden)return;if(o.collected)return;const y=groundHeightAt(o.x,o.z),x=o.x,z=o.z;let mesh=supplyMesh,w=.9,h=.55,d=.65;
- if(LOOKS[o.visual]&&drawLook(o,LOOKS[o.visual])){if(o.visual==='bag')draw(bloodRound,model(x+.9,y-.01,z+.35,.2,.9,.03,.45));return;}
+ if(LOOKS[o.visual]&&drawLook(o,LOOKS[o.visual])){return;}
  if(o.visual==='cover'){const big=environmentMeshes.boulder_01;if(big){gl.uniform1f(loc.material,2);draw(big,model(x,y-.35,z,x,5.2,5.2,5.2));gl.uniform1f(loc.material,0);return;}gl.uniform1f(loc.material,2);draw(stoneMesh,model(x,y,z,.3,5,3.4,3));gl.uniform1f(loc.material,0);return;}
  if(o.visual==='climb'){useSurface('wood');draw(gearMesh,model(x,y+1.5,z,0,.3,3,.3));draw(paperMesh,model(x,y+2.8,z,0,1,.28,.3));gl.uniform1f(loc.material,0);return;}
  if(o.visual==='camp')return;
  if(o.visual==='door'){const lean=multiply(model(x,y-.18,z,-.22),multiply(rotateX(-.30),rotateZ(.13)));crafted();draw(oldDoorMesh,lean);gl.uniform1f(loc.material,0);return;}
  if(o.visual==='bag'){mesh=packRound;w=1.0;h=.8;d=.6;}else if(o.visual==='medical')mesh=medicalMesh;else if(o.visual==='water'){mesh=waterMesh;w=.35;h=.8;d=.35;}else if(o.visual==='battery')mesh=batteryMesh;else if(['map','photo','note'].includes(o.visual)){mesh=paperMesh;w=1.1;h=.15;d=.8;}else if(['gear','camera','lamp','radio'].includes(o.visual))mesh=gearMesh;else if(o.visual==='stone'){mesh=stoneMesh;w=.4;h=.35;d=.4;}
  if(o.visual==='phone'){draw(gearMesh,model(x,y+.03,z,.5,.42,.05,.8));const lit=.10+.75*phoneGlow(worldTime);gl.uniform1f(loc.material,10);gl.uniform3fv(loc.tint,[lit*.62,lit*.78,lit]);draw(screenMesh,model(x,y+.08,z,.5,.36,.02,.72));gl.uniform3fv(loc.tint,NO_TINT);gl.uniform1f(loc.material,0);return;}
- draw(mesh,model(x,y+.05,z,.22,w,h,d));if(o.visual==='bag')draw(bloodRound,model(x+1.2,y+.025,z+.4,.2,1.4,.04,.7));if(o.visual==='medical'){draw(redMesh,model(x,y+h+.06,z,0,.55,.08,.15));draw(redMesh,model(x,y+h+.07,z,0,.15,.08,.55));}
+ draw(mesh,model(x,y+.05,z,.22,w,h,d));if(o.visual==='medical'){draw(redMesh,model(x,y+h+.06,z,0,.55,.08,.15));draw(redMesh,model(x,y+h+.07,z,0,.15,.08,.55));}
 }
 // Label and the key for whichever device is in use.
 function actionPrompt(near,ledge){const s=game.survival;
@@ -815,7 +826,7 @@ function drawScene({shadow='',showPlayer,x,z,title,now,inView=sees}){
  const near=(o,d)=>Math.hypot(o.x-x,o.z-z)<d,main=!shadow,plain=()=>{gl.uniform1f(loc.material,0);};actorMaterial(0);plain();
  if(shadow==='far'){if(prologue.active)return;for(const name of ['wall','tower','roof'])draw(sceneryLayerMeshes[name]);drawRocks('far',x,z,inView);bindPair(farTrees,12,5);gl.uniform1f(loc.material,9);if(farTrees.color.ready)for(const k of CONIFERS)scene.drawInstances(forestMeshes[k+'_broad'],planted['broad_'+k]);plain();return;}
  if(prologue.active){drawPlane(shadow);if(prologue.stage!=='fall'){if(main)scene.drawSky();return;}}
- draw(staticMeshes[1]);if(near(RAVE,main?700:120)){draw(raveMesh);useSurface('wood');draw(raveDeckMesh);plain();drawRaveDJ();}
+ draw(staticMeshes[1]);if(near(RAVE,main?700:120)){crafted();draw(raveMesh);draw(debrisMesh);useSurface('wood');draw(raveDeckMesh);plain();drawRaveDJ();}
  for(const name of ['wall','tower','roof','wood']){useSurface(name);draw(sceneryLayerMeshes[name]);}draw(frameMesh);plain();draw(paneMesh);
  if(main&&unease.window&&!title){const w=unease.window,flicker=.86+.09*Math.sin(now*.0021)+.05*Math.sin(now*.0117);gl.uniform1f(loc.material,10);gl.uniform3fv(loc.tint,NO_TINT.map(()=>.30*w.level*flicker));for(const face of [-1,1])draw(litPane,model(w.x+5.6,groundHeightAt(w.x,w.z)+PANE.y+.03,w.z+face*6.5,0,PANE.w-.06,PANE.h-.06,.08));gl.uniform3fv(loc.tint,NO_TINT);plain();}
  drawRocks(shadow,x,z,inView);
@@ -832,7 +843,7 @@ function drawScene({shadow='',showPlayer,x,z,title,now,inView=sees}){
   if(farTrees.color.ready){loc=scene.enter('picture');bindPair(farTrees,4,9);gl.uniform3fv(loc.tint,NEEDLES);CONIFERS.forEach((k,row)=>{gl.uniform1f(loc.row,row);scene.drawInstances(forestMeshes.firPicture,planted[k+'Far'],{edge:firEdge});});}
   bindPair(forestFloor,1,5);
   loc=scene.enter('ground');const fine=scene.governor.level===0&&peaks;for(const range of visibleRanges(ground.chunks,sees,fine?'plain':'count'))draw({...staticMeshes[0],...range});if(fine)for(const range of visibleRanges(peaks.chunks,sees))draw({...peaks,...range});
-  loc=scene.enter('world');scene.drawSky();
+  loc=scene.enter('world');drawStains();scene.drawSky();
  }else{scene.drawInstances(forestMeshes.bareAFar,planted.shade_bare);for(const k of CONIFERS)scene.drawInstances(forestMeshes[k+'_trunk_lite'],planted['shade_'+k]);bindPair(limbs,12,5);gl.uniform1f(loc.material,9);for(const k of CONIFERS)scene.drawInstances(forestMeshes[k+'_lite'],planted['shade_'+k]);}
  plain();
  if(prologue.active){if(!shadow)drawFalling();return;}

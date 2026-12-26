@@ -1,3 +1,4 @@
+import {onStage,trodden} from './dread-world.js';
 import {rng,Geometry,groundHeightAt,distanceToTrail,fogStrengthAt,woodland} from './world.js';
 import {inGroveLayout} from './dread-world.js';
 import {insideLandmark} from './landmarks.js';
@@ -83,9 +84,9 @@ export const LITTER=['branch_a','branch_b','branch_c','stump','stump2','roots','
 const NEAR_STEP=.72,FAR_STEP=2.3,CELLS=24;
 export const TILE={near:{size:NEAR_STEP*CELLS,step:NEAR_STEP},far:{size:FAR_STEP*CELLS,step:FAR_STEP}};
 const patchAt=(x,z)=>.5+.5*Math.sin(x*.19+Math.sin(z*.13)*2)*Math.cos(z*.17+Math.sin(x*.11)*2);
-function growsHere(x,z,plant){if(insideLandmark(x,z,.6)||nearBunker(x,z))return null;const y=groundHeightAt(x,z);return plant&&(y>135||Math.abs(groundHeightAt(x+1,z)-y)>.75)?null:y;}
+function growsHere(x,z,plant){if(onStage(x,z)||insideLandmark(x,z,.6)||nearBunker(x,z))return null;const y=groundHeightAt(x,z);return plant&&(y>135||Math.abs(groundHeightAt(x+1,z)-y)>.75)?null:y;}
 function sprout(cx,cz,lists){
- const a=chance(cx,cz,5),x=(cx+a)*NEAR_STEP,z=(cz+chance(cx,cz,6))*NEAR_STEP,patch=patchAt(x,z),pick=chance(cx,cz,7),way=distanceToTrail(x,z),onTrail=way<4.5+2*patch,edge=way<12,wood=woodland(x,z),which=chance(cx,cz,10);
+ const a=chance(cx,cz,5),x=(cx+a)*NEAR_STEP,z=(cz+chance(cx,cz,6))*NEAR_STEP,patch=patchAt(x,z),pick=chance(cx,cz,7),worn=trodden(x,z),way=worn>.35+.4*patch?0:distanceToTrail(x,z),onTrail=way<4.5+2*patch,edge=way<12,wood=woodland(x,z),which=chance(cx,cz,10);
  // Under the trees ferns and bare needles, in the open grass; stones wherever people walk.
  const grassy=(.50+.40*patch)*(1.15-.75*wood);
  const kind=onTrail?(pick<.24?'pebble':null):pick<grassy?(which<.40?'grass':which<.74?'dry':'bents'):pick>.985-.09*wood*(1-patch*.5)?'fern':pick>.955-.09*wood?(which<.35?'nettle':which<.6?'shrub':null):pick>(edge?.80:.88)?'pebble':null;
@@ -94,7 +95,7 @@ function sprout(cx,cz,lists){
  lists[kind].push(x,y-(kind==='pebble'?size*.06:0),z,size,Math.cos(q),Math.sin(q),.7+.5*chance(cx,cz,9),q*3);
 }
 function clump(cx,cz,lists){
- const a=chance(cx,cz,15),x=(cx+a)*FAR_STEP,z=(cz+chance(cx,cz,16))*FAR_STEP,patch=patchAt(x,z);if(distanceToTrail(x,z)<7+2*patch)return;
+ const a=chance(cx,cz,15),x=(cx+a)*FAR_STEP,z=(cz+chance(cx,cz,16))*FAR_STEP,patch=patchAt(x,z);if(distanceToTrail(x,z)<7+2*patch||trodden(x,z)>.3+.3*patch)return;
  const still=chance(cx,cz,17),wood=woodland(x,z);
  // What the forest drops: branches, now and then a stump or bared roots.
  const fallen=chance(cx,cz,20);if(wood>.35&&fallen<.17*wood){const y=growsHere(x,z,true),kind=fallen<.004?'stump':fallen<.008?'stump2':fallen<.014?'roots':fallen<.019?'roots2':'branch_'+'abc'[Math.floor(chance(cx,cz,21)*3)],size={stump:1.5,stump2:1.6,roots:2.4,roots2:3.4}[kind]*(.8+.5*a)||.8+1.3*a;if(y!==null)lists[kind].push(x,y-(kind[0]==='b'?-.01:size*(kind==='roots2'?.10:.035)),z,size,Math.cos(a*61),Math.sin(a*61),.8+.35*chance(cx,cz,22),0);return;}if(still>.965){const y=growsHere(x,z,false),size=.45+.75*chance(cx,cz,18)**2;if(y!==null)lists.stone.push(x,y-size*.07,z,size,Math.cos(a*6.283),Math.sin(a*6.283),.75+.35*chance(cx,cz,19),0);return;}

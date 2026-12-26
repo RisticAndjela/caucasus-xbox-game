@@ -1,3 +1,4 @@
+import {RAVE} from './dread-world.js';
 // Every shader of the 3D world. Lighting is computed in linear light. With HDR the
 // picture keeps it, brighter than white included, and the last pass turns it into
 // what a camera would show; without, every shader does that itself for an 8-bit target.
@@ -123,6 +124,8 @@ uniform sampler2D u_sunShadow;uniform mat4 u_sunMatrix;uniform float u_sunShadow
 #define RAISE(x) x
 #define TWICE(map,a,b,k) mix(texture2D(map,a).rgb,texture2D(map,b).rgb,k)
 #endif
+// The water stands off the ground under the stage and where the crowd stood.
+float atStage(vec2 p){vec2 q=(p-vec2(${RAVE.x}.0,${RAVE.z+8}.0))/vec2(38.0,25.0);return 1.0-smoothstep(.75,1.0,dot(q,q));}
 vec3 blendWeights(vec3 n){vec3 w=pow(abs(n),vec3(5.0));return w/max(w.x+w.y+w.z,.001);}
 vec3 triplanar(sampler2D map,vec3 p,vec3 w){return texture2D(map,p.zy).rgb*w.x+texture2D(map,p.xz).rgb*w.y+texture2D(map,p.xy).rgb*w.z;}
 vec3 triplanarNormal(sampler2D map,vec3 p,vec3 w,vec3 n,float k){vec3 a=texture2D(map,p.zy).rgb*2.0-1.0,b=texture2D(map,p.xz).rgb*2.0-1.0,c=texture2D(map,p.xy).rgb*2.0-1.0;return normalize(n+k*(w.x*vec3(0.0,-a.y,a.x)+w.y*vec3(b.x,0.0,-b.y)+w.z*vec3(c.x,-c.y,0.0)));}
@@ -212,6 +215,10 @@ void main(){
    if(wood>.001){vec2 at=turned*.33;vec3 h=texture2D(u_surfaceNormal,at).xyz;RAISE(at+=mat2(.83,.56,-.56,.83)*slide*.33*(h.z-.6)*1.6;h=texture2D(u_surfaceNormal,at).xyz;)vec3 c=toLinear(TWICE(u_surface,at,p*.063,.25+.35*far));float k=wood*(.35+h.z);k*=k*k;c=mix(vec3(dot(c,vec3(.33))),c,.62)*vec3(.50,.50,.44);sum+=c*k;up+=h*k;total+=k;}
    float open=(1.0-trail)*(1.0-wood);if(open>.001||total<=0.0){vec2 at=p*.30;vec3 h=texture2D(u_meadowNormal,at).xyz;vec3 c=toLinear(TWICE(u_meadow,at,turned*.049,.30+.35*far));float k=max(open,.001)*(.35+h.z);k*=k*k;c=mix(vec3(dot(c,vec3(.33))),c,.50)*mix(vec3(.50,.43,.33),vec3(.36,.37,.25),clamp(v_color.g*1.3*(.4+broad),0.0,1.0));sum+=c*k;up+=h*k;total+=k;}
    soil=sum/total;relief=up/total;}
+  // Trodden to mud where the crowd was; boards on the stage, laid over the ground as it lies.
+  {float mire=atStage(p)*trail;if(mire>0.0){float churned=noise(p*5.3)*.5+noise(p*17.0)*.3+noise(p*43.0)*.2;soil=mix(soil,mix(vec3(.034,.026,.018),vec3(.090,.070,.050),churned)*(.6+.8*relief.z),mire*.88);relief=mix(relief,vec3(.5+(noise(p*6.1)-.5)*.35,.5+(noise(p*6.1+9.0)-.5)*.35,.35+.5*churned),mire*.62);
+   vec2 q=p-vec2(${RAVE.x}.0,${RAVE.z}.0);if(abs(q.x)<29.0&&abs(q.y)<11.0){float row=q.y/.19,id=floor(row),gap=abs(fract(row)-.5)*2.0,joint=abs(fract(q.x/3.7+hash(vec2(id,3.0)))-.5)*2.0,grain=noise(vec2(q.x*2.3+id*7.0,q.y*61.0))*.6+noise(vec2(q.x*9.0,q.y*190.0+id))*.4,dirt=noise(p*.8)*.6+noise(p*4.1)*.4,cut=max(smoothstep(.93,.985,gap),smoothstep(.994,.998,joint))*(1.0-.85*smoothstep(7.0,30.0,dist));
+    soil=mix(vec3(.105,.086,.066)*(.55+.9*grain)*(.75+.5*hash(vec2(id,11.0))),vec3(.045,.036,.026),smoothstep(.42,.72,dirt)*.75)*(1.0-.85*cut);relief=vec3(.5,.5+(grain-.5)*.12,.85-.5*cut);}}}
   if(cliff>0.0){rock=rockColor(toLinear(mix(triplanar(u_rock,v_world*.11,w),triplanar(u_rock,v_world*.019,w),.3+.45*far)));
   float carved=dot(triplanar(u_rock,v_world*.0061,w),vec3(.33))+dot(triplanar(u_rock,v_world*vec3(.021,.010,.021),w),vec3(.33));rock*=clamp(pow(carved*1.9,2.2),.22,2.2);}
   color=mix(soil*(.62+.55*broad)*mix(1.0,.55+.75*relief.z,1.0-.7*far),rock*(.42+.35*broad),cliff);
@@ -220,7 +227,7 @@ void main(){
   occlusion=mix(mix(.45+.6*relief.z,1.0,far*.6),1.0,cliff);
   float wetness=clamp(u_wet+trail*.40+wood*.15,0.0,1.0);color*=1.0-.42*wetness;rough=mix(.90,.40,wetness*(.55+.45*fine));shine=(.20+.75*wetness)*(1.0-.6*far);
   // Rain water fills the trail from its lowest hollows up, and the stones stand clear of it.
-  float flood=trail<=0.0?0.0:(1.0-cliff)*trail*smoothstep(.44,.74,noise(p*.16+7.0)*.65+noise(p*.55)*.35+u_wet*.10-.04),pool=smoothstep(.0,.10,flood*1.05-relief.z-.02);
+  float flood=trail<=0.0?0.0:(1.0-cliff)*trail*smoothstep(.44,.74,noise(p*.16+7.0)*.65+noise(p*.55)*.35+u_wet*.10-.04)*(1.0-.9*atStage(p)),pool=smoothstep(.0,.10,flood*1.05-relief.z-.02);
   if(pool>0.0){n=normalize(mix(n,normalize(v_normal)+vec3(noise(p*3.0+u_time*.6)-.5,0.0,noise(p*3.0-u_time*.5)-.5)*(.02+.10*u_wet),pool));color*=1.0-.72*pool;rough=mix(rough,.10,pool);shine=mix(shine,1.8,pool);occlusion=mix(occlusion,1.0,pool);}
   float white=max(smoothstep(135.0,240.0,v_world.y+(broad-.5)*90.0)*smoothstep(.62,.80,n.y)*smoothstep(.35,.6,fine*.5+broad*.5+.12),u_snow*smoothstep(.45,.85,n.y)*(.35+.65*fine)*1.1);color=mix(color,vec3(.36,.40,.45),clamp(white,0.0,.90));rough=mix(rough,.8,white);
  }else if(u_material>1.5&&u_material<2.5){
@@ -284,7 +291,7 @@ if(u_material>15.5&&u_material<16.5){vec3 p=v_local;float away_=length(u_eye-v_w
  if(flat_>.5){vec2 g_=abs(fract(vec2(p.x+p.z,p.x-p.z)*11.0)-.5);float tread=smoothstep(.40,.46,max(g_.x,g_.y))*near_;color*=1.0+.35*tread*(1.0-dirt);n=normalize(n+vec3(fine_-.5,0.0,patch_-.5)*.10);}
  vec3 around_=normalize(cross(vec3(0.0,0.0,1.0),n)+vec3(1e-4));n=normalize(n+(around_*dot_.x+vec3(0.0,0.0,1.0)*dot_.y)*rivet*90.0+(around_*(noise(at*3.3)-.5)+vec3(0.0,0.0,1.0)*(noise(at*2.9+7.0)-.5))*.16);
  rough=mix(.62,.34,worn_)+.2*dirt;shine=.55*(1.0-.6*dirt);metal=worn_*.85*(1.0-dirt);occlusion=.62+.38*(1.0-seam);}
-if(u_material>16.5){vec3 p=v_local;float weave=(sin(p.x*900.0)*sin(p.z*900.0+p.y*900.0))*(1.0-smoothstep(.8,2.2,length(u_eye-v_world))),stain_=noise(p.xz*5.0+p.y*3.0)*.6+noise(p.zy*17.0+p.x*9.0)*.4;color*=(.62+.62*stain_)*(1.0+.16*weave);color=mix(color,vec3(dot(color,vec3(.33)))*.6,smoothstep(.62,.80,stain_)*.6);rough=.92;shine=.12;}
+if(u_material>16.5&&u_material<17.5){vec3 p=v_local;float weave=(sin(p.x*900.0)*sin(p.z*900.0+p.y*900.0))*(1.0-smoothstep(.8,2.2,length(u_eye-v_world))),stain_=noise(p.xz*5.0+p.y*3.0)*.6+noise(p.zy*17.0+p.x*9.0)*.4;color*=(.62+.62*stain_)*(1.0+.16*weave);color=mix(color,vec3(dot(color,vec3(.33)))*.6,smoothstep(.62,.80,stain_)*.6);rough=.92;shine=.12;}
 if(u_material>14.5&&u_material<15.5){color=mix(vec3(dot(color,vec3(.33))),color,.72);float grime=smoothstep(.30,.75,noise(v_world.xy*3.1+v_world.z*2.3)*.6+noise(v_world.zx*11.0)*.4);color*=v_color*(.44+.30*grime);rough=.55;shine=.35+.4*u_wet;occlusion=.55+.45*smoothstep(-.02,.35,v_local.y);}
  else if(u_material>12.5&&u_material<13.5){color*=v_color*.72;occlusion=v_color.g;float green=smoothstep(.50,.80,noise(v_world.xz*1.7+v_world.y*.9)*.5+noise(v_world.zy*5.0)*.25+.22*n.x+.45*exp(-max(v_local.y,0.0)*22.0));color=mix(color,vec3(.034,.046,.016)*(.6+.8*noise(v_world.xy*13.0+v_world.z*9.0)),green*.70);
   float wetness=clamp(.25+u_wet,0.0,1.0);color*=1.0-.40*wetness;rough=mix(.85,.45,wetness);shine=.3+.6*wetness;}
@@ -292,6 +299,11 @@ if(u_material>14.5&&u_material<15.5){color=mix(vec3(dot(color,vec3(.33))),color,
  if(u_wetSkin>.5){float slick=smoothstep(.35,.75,noise(vec2(v_uv.x*46.0,v_uv.y*17.0))*.6+noise(v_uv*130.0)*.4);color=color*.75+vec3(.0008);rough=mix(.50,.24,slick);shine=.28+.75*slick;}
  // Steel, worn bright where hands and stones have been. The leather of the grip is not steel.
  if(u_material>11.5&&u_material<12.5){metal=smoothstep(.45,.55,v_color.r);float worn=noise(vec2(v_local.x*90.0,v_local.y*14.0))*.6+noise(vec2(v_local.x*31.0+v_local.y*70.0,v_local.y*5.0))*.4;color=mix(color,v_color*(.55+.55*worn),metal);rough=mix(.72,.46-.26*worn,metal);shine=.5;}
+ // 18: blood, by how thick it lies: a brown film at the edge, nearly black and still wet where it stood. 19: those who lie in it.
+ float stain=1.0;
+ if(u_material>17.5&&u_material<18.5){float thick=texture2D(u_assetTexture,v_uv).r*mix(.55,1.0,v_color.r),crust=noise(v_world.xz*31.0+v_world.y*23.0)*.6+noise(v_world.zx*97.0)*.4;stain=smoothstep(.07,.24,thick)*mix(.55,1.0,v_color.r)*mix(.72,1.0,crust);if(stain<.02)discard;
+  color=mix(vec3(.050,.0062,.0042),vec3(.017,.0012,.0011),smoothstep(.25,.80,thick))*(.7+.6*crust);float standing=smoothstep(.55,.9,thick);rough=mix(.66,.24,max(standing,.6*u_wet));shine=mix(.22,.62,standing);occlusion=mix(.8,.45,standing);n=normalize(n+vec3(noise(v_world.xz*47.0)-.5,0.0,noise(v_world.zx*43.0)-.5)*mix(.35,.10,standing));}
+ else if(u_material>18.5){float bloody=smoothstep(2.2,4.5,color.r/max(color.g+color.b,.001)*2.0)*smoothstep(.001,.004,color.r),weave=noise(v_uv*1900.0);vec2 q=vec2(v_world.x+v_world.y,v_world.z-v_world.y);color*=v_color.r*mix(.72+.5*weave,.9,bloody*.6);n=normalize(n+vec3(noise(q*11.0)-.5,0.0,noise(q*11.0+5.0)-.5)*.55+vec3(noise(q*31.0)-.5,0.0,noise(q*31.0+5.0)-.5)*.30);rough=mix(.82-.25*u_wet,.55,bloody);shine=mix(.22+.4*u_wet,.38,bloody);occlusion=.70;}
  if(u_metal>0.0){float dull=smoothstep(.35,.75,noise(v_world.xy*9.0+v_world.z*7.0)*.6+noise(v_world.zx*31.0)*.4);metal*=1.0-.75*dull;rough=mix(rough,.34+.3*dull,u_metal);}
  // Lights: sun or moon with its shadow, the sky, bounce, lightning, fires, the torch.
 #if defined(GL_OES_standard_derivatives)&&!defined(PLAIN)
@@ -319,7 +331,7 @@ if(u_material>14.5&&u_material<15.5){color=mix(vec3(dot(color,vec3(.33))),color,
  if(u_material>9.5&&u_material<10.5)result=color;
  float fog=fogAmount(v_world);result=mix(result,fogTint(rayDir),fog);result=mix(result,fogTint(rayDir)*.05,u_silhouette*(1.0-fog*.75));
  result+=lampMist(rayDir,dist)+glowMist(rayDir,dist);{float black=blackAmount(rayDir,dist);result=mix(result,u_fogColor*mix(.16,.018,black),black);}
- float alpha=u_opacity;
+ float alpha=u_opacity*stain;
  if(u_smoke>0.0){float smokeEdge=pow(clamp(abs(dot(normalize(v_normal),toEye)),0.0,1.0),1.8),smokeNoise=noise(v_world.xz*2.6+v_world.y*.45+u_time*.7)*.65+noise(v_world.zy*3.5-u_time*.4)*.35;alpha=mix(u_opacity,u_opacity*smokeEdge*smokeNoise,u_smoke);result=mix(result,fogTint(rayDir)*.03,u_smoke);}
  if(u_groundMist>0.0){float shape=1.0-smoothstep(.08,.5,length(v_local.xz)),drift=noise(v_world.xz*.24+vec2(u_time*.15,-u_time*.1));alpha=mix(alpha,u_opacity*shape*(.22+.78*drift),u_groundMist);result=mix(result,fogTint(rayDir)*.03,u_groundMist);}
  gl_FragColor=vec4(toneMap(result),alpha);

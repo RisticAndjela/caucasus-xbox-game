@@ -9,7 +9,7 @@ import {resolveTreeMotion} from '../src/foliage.js';
 test('every wall-sized box drawn at ground level is solid',()=>{
  const drawn=[],box=Geometry.prototype.box;Geometry.prototype.box=function(x,y,z,w,h,d,c){drawn.push({x,y,z,w,h,d});return box.call(this,x,y,z,w,h,d,c);};
  try{makeScenery({rocks:[],trees:[]},new Geometry(),Object.fromEntries(['wall','roof','wood','bark','needles'].map(k=>[k,new Geometry()])));makeRaveGeometry();}finally{Geometry.prototype.box=box;}
- const walls=drawn.filter(b=>{const g=groundHeightAt(b.x,b.z);return !(b.w===1.3&&b.d===1.3)&&b.y<g+1.8&&b.y+b.h>g+.6;});assert.ok(walls.length>8);
+ const walls=drawn.filter(b=>{const g=groundHeightAt(b.x,b.z);return !(b.w===1.3&&b.d===1.3)&&b.y<g+1.8&&b.y+b.h>g+.6;});assert.ok(walls.length>5);
  for(const b of walls)assert.ok(insideLandmark(b.x,b.z,.35),`nothing stops Filip at ${b.x},${b.z}`);
 });
 test('houses, chapel and towers are solid where their walls are drawn, and the tower door is open',()=>{

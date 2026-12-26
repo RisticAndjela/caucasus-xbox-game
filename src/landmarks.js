@@ -1,4 +1,4 @@
-import {RAVE} from './dread-world.js';
+import {RAVE,FALLEN_SPEAKER} from './dread-world.js';
 import {groundHeightAt,LANDMARKS} from './world.js';
 import {HIDEOUT_SOLIDS} from './hiding.js';
 import {WINTER_SOLIDS} from './winter.js';
@@ -12,6 +12,8 @@ export const LANDMARK_SOLIDS=[{x:-1085,z:205,halfX:6,halfZ:6,height:29},{x:-925,
  {x:RAVE.x,z:RAVE.z-10,halfX:29,halfZ:.275,height:12},{x:RAVE.x,z:RAVE.z+1,halfX:4.5,halfZ:1.25,height:1.35},
  ...[-1,1].map(side=>({x:RAVE.x+side*23,z:RAVE.z+1,halfX:2,halfZ:1.5,height:5.8})),
  ...[-28,-20,20,28].flatMap(dx=>[-9,9].map(dz=>({x:RAVE.x+dx,z:RAVE.z+dz,halfX:.35,halfZ:.35,height:15}))),
+ // The box that fell from the left stack, and the two lengths of rail that still stand.
+ {x:FALLEN_SPEAKER.x,z:FALLEN_SPEAKER.z,halfX:1.8,halfZ:.85,height:1.4},{x:RAVE.x-19.2,z:RAVE.z+13.75,halfX:2.5,halfZ:.12,height:1.1},
  // Cabins at the camp, village and weather station: the footprints of the houses in buildings.js.
  ...HOUSES.map(h=>({x:h.x,z:h.z,halfX:9,halfZ:6.5,height:10})),
  // Old tower: four walls around an open floor, with its doorway to the south.
