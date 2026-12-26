@@ -1,3 +1,4 @@
+import {roughCells} from './peaks.js';
 import {TERRAIN_CELLS} from './world.js';
 import {CONIFERS,TILE,isBare,tileSprouts} from './nature.js';
 // What the camera can see, and the parts of the world kept ready for it.
@@ -6,17 +7,18 @@ export function frustum(m){
  const planes=[[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2]].map(([s,row])=>{const p=[0,1,2,3].map(c=>m[c*4+3]+s*m[c*4+row]),n=Math.hypot(p[0],p[1],p[2])||1;return p.map(v=>v/n);});
  return (x,y,z,r)=>{for(const p of planes)if(p[0]*x+p[1]*y+p[2]*z+p[3]<-r)return false;return true;};
 }
-const CHUNK=20;
+export const CHUNK=20;
 /** Puts the triangles of the ground in square chunks, each with its own bounds. */
 export function chunkTerrain(data){
- const cell=54,n=TERRAIN_CELLS,out=new Float32Array(data.length),chunks=[];let at=0;
- for(let ci=0;ci<n;ci+=CHUNK)for(let cj=0;cj<n;cj+=CHUNK){const first=at/9,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
-  for(let i=ci;i<ci+CHUNK;i++)for(let j=cj;j<cj+CHUNK;j++){const from=(i*n+j)*cell;for(let k=0;k<cell;k++){const v=data[from+k],axis=k%9;out[at++]=v;if(axis<3){if(v<lo[axis])lo[axis]=v;if(v>hi[axis])hi[axis]=v;}}}
-  const c=lo.map((v,k)=>(v+hi[k])/2);chunks.push({first,count:at/9-first,x:c[0],y:c[1],z:c[2],r:Math.hypot(...hi.map((v,k)=>v-c[k]))});}
- return {data:out,chunks};
+ const cell=54,n=TERRAIN_CELLS,out=new Float32Array(data.length),chunks=[],rough=roughCells(data);let at=0;
+ for(let ci=0;ci<n;ci+=CHUNK)for(let cj=0;cj<n;cj+=CHUNK){const first=at/9,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];let plain=0;
+  // The steep rock of the peaks goes last, because the best level draws it finer (src/peaks.js).
+  for(const last of [0,1]){for(let i=ci;i<ci+CHUNK;i++)for(let j=cj;j<cj+CHUNK;j++){if(rough[i*n+j]!==last)continue;const from=(i*n+j)*cell;for(let k=0;k<cell;k++){const v=data[from+k],axis=k%9;out[at++]=v;if(axis<3){if(v<lo[axis])lo[axis]=v;if(v>hi[axis])hi[axis]=v;}}}if(!last)plain=at/9-first;}
+  const c=lo.map((v,k)=>(v+hi[k])/2);chunks.push({first,count:at/9-first,plain,x:c[0],y:c[1],z:c[2],r:Math.hypot(...hi.map((v,k)=>v-c[k]))});}
+ return {data:out,chunks,rough};
 }
 /** Neighbouring visible chunks as single ranges of vertices. */
-export function visibleRanges(chunks,sees){const out=[];for(const c of chunks){if(!sees(c.x,c.y,c.z,c.r))continue;const last=out[out.length-1];if(last&&last.first+last.count===c.first)last.count+=c.count;else out.push({first:c.first,count:c.count});}return out;}
+export function visibleRanges(chunks,sees,part='count'){const out=[];for(const c of chunks){if(!c[part]||!sees(c.x,c.y,c.z,c.r))continue;const last=out[out.length-1];if(last&&last.first+last.count===c.first)last.count+=c[part];else out.push({first:c.first,count:c[part]});}return out;}
 /** Trees in sight, nearest first, sorted by how finely they are drawn. */
 export function treesInSight(sorted,x,z,near,sees,most=Infinity){
  const out=Object.fromEntries([...CONIFERS,'bareA','bareB'].flatMap(k=>[[k,[]],[k+'Far',[]]]));

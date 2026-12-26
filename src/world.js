@@ -55,7 +55,7 @@ export function distanceToTrail(x,z) {
   for (const line of ROUTES) for(let i=1;i<line.length;i++) d=Math.min(d,segDistance(x,z,...line[i-1],...line[i]));
   return d;
 }
-function terrainNoise(x,z){const f=(a,b)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor(n);},ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);return (f(ix,iz)*(1-u)+f(ix+1,iz)*u)*(1-v)+(f(ix,iz+1)*(1-u)+f(ix+1,iz+1)*u)*v;}
+export function terrainNoise(x,z){const f=(a,b)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor(n);},ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);return (f(ix,iz)*(1-u)+f(ix+1,iz)*u)*(1-v)+(f(ix,iz+1)*(1-u)+f(ix+1,iz+1)*u)*v;}
 function hill(x,z,cx,cz,width,height){return height*Math.exp(-((x-cx)**2+(z-cz)**2)/(width*width));}
 export function heightAt(x,z){
   let h=8 + 6*Math.sin(x*.004)*Math.cos(z*.0033) + 3.0*Math.sin(x*.012+z*.006) + 1.8*Math.cos(x*.019-z*.014);
@@ -70,10 +70,12 @@ export function heightAt(x,z){
   // High ground away from the trails breaks up into sharp rock, as in the trailer.
   return h+cragAt(x,z,h);
 }
+const awayFromPeople=(x,z)=>Math.min(1,Math.max(0,(distanceToTrail(x,z)-38)/60),Math.max(0,(Math.min(...LANDMARKS.map(p=>Math.hypot(p.x-x,p.z-z)))-80)/70));
+/** Where a peak may be drawn finer than it is walked on (src/peaks.js): high, away from trails and too steep to stand on. rise: metres up per metre. */
+export function wildRock(x,z,h,rise){return h<=100||rise<=1.25?0:Math.min(1,(h-100)/45)*Math.min(1,(rise-1.25)/.6)*awayFromPeople(x,z);}
 /** How much sharp rock is added to a height; none near trails and landmarks. */
 export function cragAt(x,z,h){
-  if(h<=62)return 0;
-  const open=Math.min(1,Math.max(0,(distanceToTrail(x,z)-38)/60),Math.max(0,(Math.min(...LANDMARKS.map(p=>Math.hypot(p.x-x,p.z-z)))-80)/70)),high=Math.min(1,(h-62)/70)*open;
+  const high=h<=62?0:Math.min(1,(h-62)/70)*awayFromPeople(x,z);
   if(high<=0)return 0;
   const edge=(f,k)=>{const n=1-Math.abs(terrainNoise(x*f+k,z*f-k)*2-1);return n*n;},broad=edge(.0125,3),mid=edge(.027,17);
   return high*(44*(broad-.35)+22*(mid-.4)*(.4+broad)+9*(edge(.058,31)-.4));
