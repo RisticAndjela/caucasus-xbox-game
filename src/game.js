@@ -41,7 +41,7 @@ import {OTHER_HAND,createBonds,bondView,chooseBond,bondJournal,syncPresence,rais
 import {createWatcher,advanceWatcher,findWatcherSpot,placeWatcher,startFollowing,advanceFollower,bellInterval} from './watcher.js';
 import {createPhone,openPhone,choosePhone,movePhone,backPhone,advancePhone,renderPhone,markPhone,takePicture,phoneGlow,BUZZ_EVERY,VIDEO} from './phone.js';
 import {readSave,clearSave,applySnapshot} from './save.js';
-import {getLocationPreview,findLocation,standAt} from './arrival.js';
+import {getLocationPreview,withoutLocation,findLocation,standAt} from './arrival.js';
 import {getPreviewMode,getScarePreview,prepareScarePreview,applyWeatherPreview,saveProgress} from './preview.js';
 import {playerPose,modelHeadingForMovement} from './animation.js';
 import {makeFoliage,resolveTreeMotion,treeWithin} from './foliage.js';
@@ -65,7 +65,8 @@ import {ENVIRONMENT_ASSETS,makeEnvironmentProps,makeScannedSceneryRocks,loadEnvi
 import {createRockCollision,surfaceHeightAt,rockSurfaceAt,moveAcrossSurface,findRockLedge,steepTrailSpeedFactor} from './climbing.js';
 
 const $ = id => document.getElementById(id);
-const weatherMode=getPreviewMode(globalThis.location?.search),wantedLocation=getScarePreview(globalThis.location?.search)?null:getLocationPreview(globalThis.location?.search);
+const weatherMode=getPreviewMode(globalThis.location?.search),wantedLocation=getScarePreview(globalThis.location?.search)?null:getLocationPreview(globalThis.location?.search,globalThis.location?.hostname);
+if(wantedLocation)try{history.replaceState(null,'',withoutLocation(globalThis.location.href));}catch{}
 const previewMode=getScarePreview(globalThis.location?.search)?'scare':wantedLocation?'location':weatherMode;
 const ui=createUi($);
 // Titles are stored in capitals; on screen they are spoken quietly.

@@ -1,14 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {getLocationPreview,findLocation,standAt,namedPlaces,ASIDE} from '../src/arrival.js';
+import {getLocationPreview,withoutLocation,findLocation,standAt,namedPlaces,ASIDE} from '../src/arrival.js';
 import {makeObjects} from '../src/objects.js';
 import {insideLandmark} from '../src/landmarks.js';
 import {BUNKERS} from '../src/bunkers.js';
 import {START} from '../src/world.js';
 const objects=makeObjects(),pins=[{id:'p1',x:120,z:-340,name:'Čudna šuma'}];
 test('the address names a place under either spelling, and nothing else does',()=>{
- assert.equal(getLocationPreview('?location=120,-340'),'120,-340');assert.equal(getLocationPreview('?weather=night&exact-location=nino'),'nino');
- assert.equal(getLocationPreview('?weather=night'),null);assert.equal(getLocationPreview('?location='),null);assert.equal(getLocationPreview(''),null);
+ assert.equal(getLocationPreview('?location=120,-340','localhost'),'120,-340');assert.equal(getLocationPreview('?weather=night&exact-location=nino','127.0.0.1'),'nino');
+ assert.equal(getLocationPreview('?weather=night','localhost'),null);assert.equal(getLocationPreview('?location=','localhost'),null);assert.equal(getLocationPreview('','localhost'),null);
+});
+test('a public address does not listen, and the place does not stay in the address',()=>{
+ for(const host of ['risticandjela.github.io','localhost.example.com','',undefined])assert.equal(getLocationPreview('?location=nino',host),null);
+ assert.equal(withoutLocation('http://localhost:8000/?weather=night&location=43,-109&quality=low'),'/?weather=night&quality=low');assert.equal(withoutLocation('http://localhost:8000/?exact-location=nino'),'/');
 });
 test('coordinates, pins, places, people and things are all found',()=>{
  const at=text=>{const p=findLocation(text,objects,pins);return p&&[p.x,p.z];};

@@ -5,7 +5,11 @@ import {BUNKERS,bunkerWalls,bunkerFurniture} from './bunkers.js';
 import {insideLandmark} from './landmarks.js';
 const simple=text=>String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d').replace(/[^a-z0-9]/g,'');
 /** What the address asks for, or null. */
-export function getLocationPreview(search){try{const q=new URLSearchParams(search||'');return (q.get('location')??q.get('exact-location'))?.trim()||null;}catch{return null;}}
+// Only a game served from this same computer listens; on a public address it is an ordinary unknown word.
+const OWN_COMPUTER=new Set(['localhost','127.0.0.1','[::1]']);
+export function getLocationPreview(search,host){if(!OWN_COMPUTER.has(host))return null;try{const q=new URLSearchParams(search||'');return (q.get('location')??q.get('exact-location'))?.trim()||null;}catch{return null;}}
+/** The address without the place: it is a drop-off point, used once and kept nowhere. */
+export function withoutLocation(href){const url=new URL(href);url.searchParams.delete('location');url.searchParams.delete('exact-location');return url.pathname+url.search+url.hash;}
 // How far to stand from what was asked for, so that it is in the picture.
 const BACK={npc:3.5,passage:1.5,hideout:2.5,climb:2.5};
 /** Everything that can be named: the player's own pins first, then the map, then things and people. */
