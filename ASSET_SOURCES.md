@@ -156,3 +156,17 @@ Everything in `assets/nature/` except `rock_nor.jpg` is made from Poly Haven sca
 | [Strong Wind](https://freesound.org/people/florianreichelt/sounds/459981/) | florianreichelt | night air |
 | [Male Breathing Slow](https://freesound.org/people/Kodack/sounds/271045/) | Kodack | breathing |
 | [Barefoot_walking_footsteps_wooden_floor.wav](https://freesound.org/people/EricsSoundschmiede/sounds/396055/) | EricsSoundschmiede | bare feet on the stage |
+
+## The film at the end
+
+`assets/ending/film.webm` was made for this game: filmed inside the game with its own models (`tools/film_ending.mjs`), then given sound by `tools/score_ending.py`. Most of what is heard is already listed among the game's sounds. These recordings and pieces of music are its own, all [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (checked on each page, 2026-12-27); the MP3 previews were used, and the tool fetches them again when needed.
+
+| Recording | Author | Heard as |
+| --- | --- | --- |
+| [Dark Strings Music 01](https://freesound.org/people/Magmi.Soundtracks/sounds/448216/) | Magmi.Soundtracks | music of the first winter, and of the table |
+| [Dark Strings Music 02](https://freesound.org/people/Magmi.Soundtracks/sounds/507741/) | Magmi.Soundtracks | music of the fall and of the autumns |
+| [Ceramic Plate Sounds.wav](https://freesound.org/people/bbrocer/sounds/382648/) | bbrocer | plates |
+| [sled inuit drag across snow.wav](https://freesound.org/people/kyles/sounds/450847/) | kyles | the sledge |
+| [Kids Playing](https://freesound.org/people/brunoboselli/sounds/469613/) | brunoboselli | children in the spring |
+| [children distant.wav](https://freesound.org/people/cognito%20perceptu/sounds/84359/) | cognito perceptu | children in the spring |
+| [Digging a Hole and Shovelling Soil/Dirt 2](https://freesound.org/people/Ali_6868/sounds/384362/) | Ali_6868 | the graves |
