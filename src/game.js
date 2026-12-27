@@ -40,6 +40,7 @@ import {recordTrail,followingSteps,makeMapCache,drawPaperMap,drawSmallMap,drawCo
 import {createTalk,talkTopics,askTopic,talkJournal} from './talk.js';
 import {OTHER_HAND,createBonds,bondView,chooseBond,nodeFor,moreToSay,bondJournal,syncPresence,raiseWatched,cowTakesPlace,createWalk,advanceWalk,createKnock,advanceKnock,answerKnock,horseLeadStep} from './bonds.js';
 import {createWatcher,advanceWatcher,findWatcherSpot,placeWatcher,startFollowing,advanceFollower,bellInterval} from './watcher.js';
+import {FILM,FILM_SECONDS,lineAt} from './film.js';
 import {createPhone,openPhone,choosePhone,movePhone,backPhone,advancePhone,renderPhone,markPhone,takePicture,phoneGlow,BUZZ_EVERY,VIDEO} from './phone.js';
 import {readSave,clearSave,applySnapshot} from './save.js';
 import {getLocationPreview,withoutLocation,findLocation,standAt} from './arrival.js';
@@ -299,7 +300,7 @@ function stickPause(p,dt){if(btnEdge(p,11))stickPress=0;else if(p?.buttons?.[11]
 function grabMouse(){if(padShown()||!mouseWanted||!canvas.requestPointerLock||document.pointerLockElement===canvas)return;try{canvas.requestPointerLock()?.catch?.(()=>{});}catch{}}
 // The browser keeps the first Esc for itself and only frees the mouse; treat that as a pause.
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas){mouseWanted=true;return;}if(['playing','intro','ending'].includes(game.mode)&&mouseWanted){lockLostAt=performance.now();edges.delete('Escape');setMode('pause');}});
-function setMode(mode){const previous=game.mode;if(mode==='playing'&&ending.active)mode='ending';else if(mode==='playing'&&prologue.active)mode='intro';skipArmed=false;skipHeld=0;if(mode==='pause'){$('skip-intro').classList.toggle('hidden',!prologue.active&&!lessonsActive(lessons));$('skip-intro').textContent=prologue.active?'Skip the intro':'Skip the lessons';}if(mode==='pause')$('pause-phone').classList.toggle('hidden',!hasPhone());if(mode!=='phone')stopFilm();if(pinEditing&&mode!=='map')closePinEditor();if(game.mode!==mode){chargePending=false;attackHeld=false;if(mode==='playing')suppressAttackUntilRelease=true;}game.mode=mode;$('start').classList.toggle('hidden',!onTitle());$('settings-screen').classList.toggle('hidden',mode!=='settings');$('hud').classList.toggle('hidden',mode!=='playing');$('map-screen').classList.toggle('hidden',mode!=='map');$('pause-screen').classList.toggle('hidden',mode!=='pause');$('inspect-screen').classList.toggle('hidden',mode!=='inspect');$('journal-screen').classList.toggle('hidden',mode!=='journal');$('phone-screen').classList.toggle('hidden',mode!=='phone');ui.mode(mode);if(mode==='playing'||mode==='intro'||mode==='ending'){document.activeElement?.blur?.();document.body.focus();grabMouse();}if(mode==='map'){document.exitPointerLock?.();if(previous!=='journal'){mapCursor.x=game.x;mapCursor.z=game.z;}drawMap();}if(['pause','inspect','journal','phone','settings'].includes(mode))document.exitPointerLock?.();}
+function setMode(mode){const previous=game.mode;if(mode==='playing'&&ending.active)mode='ending';else if(mode==='playing'&&prologue.active)mode='intro';skipArmed=false;skipHeld=0;if(mode==='pause'){$('skip-intro').classList.toggle('hidden',!filming()&&!prologue.active&&!lessonsActive(lessons));$('skip-intro').textContent=filming()?'Skip the film':prologue.active?'Skip the intro':'Skip the lessons';}if(mode==='pause')$('pause-phone').classList.toggle('hidden',!hasPhone());if(mode!=='phone')stopFilm();if(filming())holdLastFilm(mode!=='ending');if(pinEditing&&mode!=='map')closePinEditor();if(game.mode!==mode){chargePending=false;attackHeld=false;if(mode==='playing')suppressAttackUntilRelease=true;}game.mode=mode;$('start').classList.toggle('hidden',!onTitle());$('settings-screen').classList.toggle('hidden',mode!=='settings');$('hud').classList.toggle('hidden',mode!=='playing');$('map-screen').classList.toggle('hidden',mode!=='map');$('pause-screen').classList.toggle('hidden',mode!=='pause');$('inspect-screen').classList.toggle('hidden',mode!=='inspect');$('journal-screen').classList.toggle('hidden',mode!=='journal');$('phone-screen').classList.toggle('hidden',mode!=='phone');ui.mode(mode);if(mode==='playing'||mode==='intro'||mode==='ending'){document.activeElement?.blur?.();document.body.focus();grabMouse();}if(mode==='map'){document.exitPointerLock?.();if(previous!=='journal'){mapCursor.x=game.x;mapCursor.z=game.z;}drawMap();}if(['pause','inspect','journal','phone','settings'].includes(mode))document.exitPointerLock?.();}
 let journalReturn='playing';
 // The phone: what is on it is in phone.js, this is only how it is held.
 const phone=createPhone();let phoneReturn='playing',pictureDue=false,film=null;game.phone=phone;
@@ -339,7 +340,7 @@ function startIntro(){if(game.mode!=='start'||previewMode)return;mouseWanted=tru
 // He wakes looking toward the first thing worth finding.
 function wakeFacing(){const o=game.objects.find(o=>o.id==='plane_door');return o?Math.atan2(o.x-START.x,START.z-o.z)-.2:0;}
 function finishIntro(skipped){leaveHideout(hiding,game);endPrologue(prologue);sounds.endFlight();ui.say('');Object.assign(game,{x:START.x,z:START.z,y:groundHeightAt(START.x,START.z)+1.75,vy:0,yaw:wakeFacing(),pitch:-.08,grounded:true,playerHeading:0,moving:false});game.survival.lightMode=0;enterWorld(skipped?'skipped':'played');}
-function skipLessons(){if(prologue.active)finishIntro(true);else{endLessons(lessons);if(game.mode!=='playing')setMode('playing');}}
+function skipLessons(){if(filming()){lastFilm.over=true;return;}if(prologue.active)finishIntro(true);else{endLessons(lessons);if(game.mode!=='playing')setMode('playing');}}
 const planeBase={x:START.x,y:groundHeightAt(START.x,START.z)+ALTITUDE,z:START.z};
 function placeInPlane(){if(prologue.stage==='fall'){game.x=planeBase.x+prologue.startX+prologue.driftX;game.z=planeBase.z+prologue.startZ+prologue.driftZ;game.y=planeBase.y+1.1-prologue.fallen;return;}const e=cabinEye(prologue);game.x=planeBase.x+e.x;game.y=planeBase.y+e.y;game.z=planeBase.z+e.z;}
 function updateIntro(p,a,b,dt){
@@ -360,9 +361,9 @@ function updateIntro(p,a,b,dt){
  placeInPlane();
 }
 // Enter or a press of the right stick, held for a moment, leaves the intro or the lessons.
-function updateSkip(b,dt,lesson){const can=game.mode==='intro'||(game.mode==='playing'&&lessonsActive(lessons)),held=can&&(keys.has('Enter')||!!b[11]?.pressed);if(!held)skipArmed=can;skipHeld=held&&skipArmed?skipHeld+dt:0;ui.skipHint(can&&!ui.veiled&&(game.mode==='intro'||!!lesson),Math.min(1,skipHeld/.8));if(skipHeld>=.8)skipLessons();}
+function updateSkip(b,dt,lesson){const can=game.mode==='intro'||(game.mode==='ending'&&filming())||(game.mode==='playing'&&lessonsActive(lessons)),held=can&&(keys.has('Enter')||!!b[11]?.pressed);if(!held)skipArmed=can;skipHeld=held&&skipArmed?skipHeld+dt:0;ui.skipHint(can&&!ui.veiled&&(game.mode==='intro'||!!lesson||filming()&&(ending.time<6||skipHeld>0)),Math.min(1,skipHeld/.8));if(skipHeld>=.8)skipLessons();}
 function updateLessons(dt){let lesson=null;
- if(game.mode==='ending'){ui.lesson(ui.veiled?null:endingLesson(ending));return;}
+ if(game.mode==='ending'){ui.lesson(ui.veiled?null:endingLesson(ending));updateSkip(readPad()?.buttons||[],dt,null);return;}
  if(game.mode==='intro'){lesson=ui.veiled?null:currentLesson(prologue);if(lesson?.key==='Mouse'&&!padShown()&&document.pointerLockElement!==canvas)lesson={...lesson,key:'Click',text:'Click, then move the mouse to look around'};}
  else if(!previewMode&&game.mode!=='start'){if(lessonsActive(lessons))encounterDirector.remaining=Math.max(encounterDirector.remaining,30);lesson=advanceLessons(lessons,game,dt,{quiet:ui.veiled||nearestThreat<90||!!game.grab||!!game.climb});}
  ui.lesson(lesson);updateSkip(readPad()?.buttons||[],dt,lesson);}
@@ -522,7 +523,7 @@ function applyInput(dt){const opening=readPad();if(ui.veiled&&opening?.buttons.s
   else if(btnEdge(p,1)||btnEdge(p,8)||btnEdge(p,12)||edges.has('KeyM')||edges.has('Tab')||edges.has('Escape'))setMode('playing');
   else{const mx=deadzone(a[0])+(keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0),mz=deadzone(a[1])+(keys.has('ArrowDown')?1:0)-(keys.has('ArrowUp')?1:0);mapCursor.x=Math.max(-HALF,Math.min(HALF,mapCursor.x+mx*650*dt));mapCursor.z=Math.max(-HALF,Math.min(HALF,mapCursor.z+mz*650*dt));if(btnEdge(p,0)||edges.has('Enter'))openPinEditor();}
  }
- else if(initial==='pause'){if(btnEdge(p,3))setReducedFlashes(!reduceFlashes);else if(btnEdge(p,1)||btnEdge(p,9)||btnEdge(p,11)||edges.has('Escape'))setMode('playing');else{const choice=ui.menuInput(menuStep,btnEdge(p,0));if(choice==='pause-journal')openJournal('pause');else if(choice==='pause-map')setMode('map');else if(choice==='pause-phone')openThePhone('pause');else if(choice==='skip-intro')skipLessons();else if(choice==='pause-settings')openSettings('pause');else if(choice||btnEdge(p,0))setMode('playing');}}
+ else if(initial==='pause'){if(btnEdge(p,3))setReducedFlashes(!reduceFlashes);else if(btnEdge(p,1)||btnEdge(p,9)||btnEdge(p,11)||edges.has('Escape'))setMode('playing');else{const choice=ui.menuInput(menuStep,btnEdge(p,0));if(choice==='pause-journal')openJournal('pause');else if(choice==='pause-map')setMode('map');else if(choice==='pause-phone')openThePhone('pause');else if(choice==='skip-intro'){const film=filming();skipLessons();if(film)setMode('playing');}else if(choice==='pause-settings')openSettings('pause');else if(choice||btnEdge(p,0))setMode('playing');}}
  else if(initial==='intro'){if(btnEdge(p,9)||pauseTap||edges.has('Escape'))setMode('pause');else updateIntro(p,a,b,dt);}
  else if(initial==='ending'){if(btnEdge(p,9)||pauseTap||edges.has('Escape'))setMode('pause');else updateEnding(p,a,b,dt);}
  else if(initial==='playing'){
@@ -628,10 +629,22 @@ function sitDown(){
  Object.assign(game,{x:o.x+SEAT.x,z:o.z+SEAT.z,vy:0,grounded:true,yaw:-Math.PI/2,pitch:-.12,moving:false,sprinting:false,crouched:false,camera:'first'});game.y=stands(game.x,game.z)+1.36;game.survival.lightMode=0;
  guests=GUESTS.map(([dx,dz],i)=>({id:'guest_'+i,x:o.x+dx,z:o.z+dz,heading:Math.atan2(game.x-o.x-dx,-(game.z-o.z-dz)),phase:i*1.7,state:'watch',health:100}));
  ui.cards([],{delay:1.2});setMode('ending');}
+// The film that tells everything (src/film.js). If it cannot be shown, its words still come, over black.
+const lastFilm={video:$('last-film'),source:null,playing:false,over:false,time:0};
+function filming(){return ending.active&&ending.stage==='film';}
+function fetchLastFilm(){return lastFilm.source||=fetch(FILM).then(r=>{if(!r.ok)throw Error('Film unavailable');return r.arrayBuffer();}).then(b=>URL.createObjectURL(new Blob([b],{type:'video/webm'}))).catch(e=>{lastFilm.source=null;throw e;});}
+function runLastFilm(){const v=lastFilm.video;v.volume=loudness(settings.sound);return v.play().catch(()=>{if(!filming()||game.mode!=='ending')return;v.muted=true;return v.play();});}
+function beginLastFilm(){const v=lastFilm.video;Object.assign(lastFilm,{playing:false,over:false,time:0,waiting:true});$('ui').classList.toggle('film',true);v.classList.toggle('hidden',false);v.onended=()=>{if(filming())lastFilm.over=true;};
+ fetchLastFilm().then(url=>{if(!filming()||lastFilm.time>0)return;v.src=url;v.muted=false;v.currentTime=0;lastFilm.playing=true;lastFilm.waiting=false;if(game.mode==='ending')return runLastFilm();}).catch(e=>{lastFilm.playing=lastFilm.waiting=false;console.warn(e.message);});}
+function holdLastFilm(still){if(!lastFilm.playing)return;if(still)lastFilm.video.pause();else runLastFilm()?.catch?.(()=>{lastFilm.playing=false;});}
+function endLastFilm(){const v=lastFilm.video;lastFilm.playing=lastFilm.waiting=false;v.pause?.();v.removeAttribute?.('src');v.load?.();v.classList.toggle('hidden',true);$('ui').classList.toggle('film',false);ui.say('');ui.skipHint(false);lastFilm.source?.then(URL.revokeObjectURL,()=>{});lastFilm.source=null;}
+function advanceLastFilm(dt){const f=lastFilm;
+ // A slow connection gets a few seconds of darkness before the words begin without the pictures.
+ if(f.waiting&&ending.time<20)return;f.waiting=false;f.time=f.playing?f.video.currentTime:f.time+dt;if(f.time>=FILM_SECONDS)f.over=true;const line=lineAt(f.time);ui.say(line,1);}
 function hisLamp(now){const f=ending.filip,dx=Math.sin(f.heading),dz=-Math.cos(f.heading),shake=ending.calls?Math.sin(now*.019)*.035+Math.sin(now*.031)*.02:0,m=Math.hypot(1,.07);return {power:1.35,dir:[(dx-dz*shake)/m,-.07/m,(dz+dx*shake)/m],pos:[f.x+dx*.6-dz*.34,stands(f.x,f.z)+1.32,f.z+dz*.6+dx*.34]};}
 function walkOther(who,x,z,speed,dt,route=true){const way=route&&steer(who,x,z,dt)||{x,z},dx=way.x-who.x,dz=way.z-who.z,d=Math.hypot(dx,dz);if(d<.01)return;const s=Math.min(d,speed*dt),to=resolvePursuerMotion(who.x,who.z,dx/d*s,dz/d*s,{terrain:groundHeightAt,collision:rockCollision,trees:collisionTrees,covers:game.objects});who.heading=Math.atan2(dx,-dz);who.x=to.x;who.z=to.z;}
 function updateEnding(p,a,b,dt){
- const e=ending;if(e.stage!=='plane')turnEyes(a,dt);
+ const e=ending;if(e.stage==='film')advanceLastFilm(dt);else if(e.stage!=='plane')turnEyes(a,dt);
  if(e.stage==='table'){const home=-Math.PI/2,turn=Math.atan2(Math.sin(game.yaw-home),Math.cos(game.yaw-home));game.yaw=home+Math.max(-1.25,Math.min(1.25,turn));game.pitch=Math.max(-.5,Math.min(.45,game.pitch));for(const m of guests){m.phase+=dt;advanceCreature(m,dt);}
   // The light goes up from the cloth to their faces, once; after that he may look wherever he likes.
   if(e.step==='seen'&&e.time<2.4)game.pitch+=(.2-game.pitch)*Math.min(1,dt*1.6);}
@@ -641,20 +654,22 @@ function updateEnding(p,a,b,dt){
   if(mag>.05){const k=Math.min(1,mag)/mag,fx=(Math.sin(game.yaw)*forward+Math.cos(game.yaw)*side)*k,fz=(-Math.cos(game.yaw)*forward+Math.sin(game.yaw)*side)*k,x=me.x,z=me.z,speed=e.stage==='chase'?9.6:6.4;walkOther(me,x+fx*4,z+fz*4,speed*Math.min(1,mag),dt,false);moved=Math.hypot(me.x-x,me.z-z);}
   if(moved>0&&(endStep-=moved)<=0){endStep=1.5;sounds.event('bare_step',{pan:0,volume:.9});}
  }
- const events=advanceEnding(e,{use:btnEdge(p,5)||edges.has('KeyE'),light:btnEdge(p,7)||edges.has('KeyR'),moved,veiled:ui.veiled},dt,(who,x,z,speed)=>walkOther(who,x,z,speed,dt));
+ const events=advanceEnding(e,{use:btnEdge(p,5)||edges.has('KeyE'),light:btnEdge(p,7)||edges.has('KeyR'),moved,veiled:ui.veiled,filmOver:lastFilm.over},dt,(who,x,z,speed)=>walkOther(who,x,z,speed,dt));
  for(const v of events){
   if(v.type==='say')ui.say(v.text,v.hold);if(v.type==='sound')sounds.event(v.name,v);if(v.type==='roar')sounds.event('roar',{pan:0,volume:1});
   if(v.type==='torch')sounds.event('pickup');
   if(v.type==='cards'){ui.say('');ui.cards(v.lines,{hold:v.hold,delay:1.2});}
   if(v.type==='become'){game.camera='third';game.yaw=e.me.heading;game.pitch=-.02;otherFilip.vy=0;}
-  if(v.type==='plane'){beginPrologue(prologue);prologue.step='empty';prologue.stepTime=0;prologue.z=-2.4;game.camera='first';game.yaw=0;game.pitch=-.04;}
+  if(v.type==='chase')fetchLastFilm().catch(()=>{});
+  if(v.type==='film')beginLastFilm();
+  if(v.type==='plane'){endLastFilm();beginPrologue(prologue);prologue.step='empty';prologue.stepTime=0;prologue.z=-2.4;game.camera='first';game.yaw=0;game.pitch=-.04;}
   if(v.type==='done'){finishEnding();return;}
  }
  if(e.filip&&e.stage!=='plane'){const f=e.filip;Object.assign(otherFilip,{x:f.x,z:f.z,y:stands(f.x,f.z)+1.75,moving:f.moving,sprinting:f.sprinting,playerHeading:f.heading,yaw:f.heading,pitch:0});if(actorAssets.filip){filipMoves||=createFilipMoves(actorAssets.filip.skeleton);advanceFilipMoves(filipMoves,otherFilip,dt,underFoot);filipLaid=false;}}
  if(e.me&&e.stage!=='plane'){e.me.phase+=dt;advanceCreature(e.me,dt);Object.assign(game,{x:e.me.x,z:e.me.z,y:stands(e.me.x,e.me.z)+1.75});}
  if(e.stage==='plane'&&prologue.active){for(const v of advancePrologue(prologue,{forward:0,side:0,yaw:0,turned:0},dt)){if(v.type==='sound')sounds.event(v.name);if(v.type==='say')ui.say(v.text,v.hold);}sounds.setFlight(prologue.engine,.1);placeInPlane();}
  else sounds.setFlight(e.stage==='woods'?Math.max(0,1-e.time/7)*.6:0,0);
- worldTime+=dt;sounds.update(worldTime,100,100,Infinity,.3,0,{inside:e.stage==='plane'||e.stage==='title'?1:0,night:1,black:0,pan:0});updateAir(dt);
+ worldTime+=dt;sounds.update(worldTime,100,100,Infinity,.3,0,{inside:e.stage==='plane'||e.stage==='title'?1:0,night:1,black:e.stage==='film'?1:0,pan:0});updateAir(dt);
 }
 function finishEnding(){
  endPrologue(prologue);sounds.endFlight();ui.say('');ui.lesson(null);endEnding(ending);guests=[];recordMissionFlag(game,'ended');announceMissions();
@@ -1009,6 +1024,7 @@ function step(dt){applyInput(dt);updateLessons(dt);const wasInside=game.inBunker
 function frame(now){const rawDelta=now-last,elapsed=Math.min(rawDelta/1000||0,.2),steps=Math.max(1,Math.ceil(elapsed/.05-1e-6));last=now;
  // On a slow computer several steps run per picture, so Filip keeps his real speed.
  for(let i=0;i<steps;i++)step(elapsed/steps);if(now>messageUntil)$('message').classList.remove('show');
+ if(filming()&&game.mode!=='settings'){ui.update(game,{});game.frame++;requestAnimationFrame(frame);return;}
  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(window.devicePixelRatio||1,1.25);if(canvas.width!==Math.floor(w*dpr)||canvas.height!==Math.floor(h*dpr)){canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);}
  let yaw=game.yaw,pitch=game.pitch,x=game.x,y=game.y-(game.crouched?.5:0),z=game.z;if(filipMoves&&game.mode==='playing'&&!hiding.spot){const m=eyeMotion(filipMoves),own=game.camera==='first';y=game.y-(own?m.down-m.breath:.5*filipMoves.crouch);if(own){x+=Math.cos(yaw)*m.side;z+=Math.sin(yaw)*m.side;if(filipMoves.climb>0){const e=climbingEyes(filipMoves);x+=(e.x-x)*e.share;y+=(e.y-y)*e.share;z+=(e.z-z)*e.share;}}}const title=onTitle();if(ending.active&&ending.stage!=='table'&&!prologue.active)y-=.35;if(title){yaw=-.10+Math.sin(now*.00006)*.16;x=START.x+5;z=START.z-8;y=groundHeightAt(x,z)+2.1;pitch=.07;}
  const dir=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];const shot=pictureDue&&game.mode==='phone',outside=shot||(game.camera==='third'&&!hiding.spot),far=shot?6.6:4.4;let eye=[x,y,z];if(outside&&!title){eye=[x-dir[0]*far,y+.8-dir[1]*2.4,z-dir[2]*far];const reach=firstSolidHit({x,y,z},{x:eye[0],y:eye[1],z:eye[2]},undefined,.22);if(reach<1)eye=eye.map((v,i)=>[x,y,z][i]+(v-[x,y,z][i])*reach);eye[1]=Math.max(eye[1],walkableHeight(eye[0],eye[2])+1);}

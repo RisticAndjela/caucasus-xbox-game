@@ -224,3 +224,8 @@ h1{font:700 clamp(34px,5vw,84px)/1.06 var(--title);text-transform:uppercase;lett
 @media(max-width:760px){.top-left{max-width:60vw}#compass{display:none}.controls{display:none}.notebook{width:100%}#journal-pages{columns:1}.notebook{background:#a9a99b url(./assets/ui/page.jpg) center/cover}.start-footer{flex-direction:column;gap:2px}.hint-bar{flex-wrap:wrap;gap:4px 20px}}
 @media(max-height:640px){.controls{gap:3px;font-size:14px}.menu button,.menu .setting{padding:6px 0}#pause-screen h2,#settings-screen h2{margin-bottom:12px}}
 @media(prefers-reduced-motion:reduce){.picture-frame,.mist,.phone-face.ringing{animation:none}}
+
+/* The film at the end. Its words stand in the dark strip under the picture. */
+#last-film{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#ui.film #caption{bottom:max(2.6vh,calc((100vh - 100vw / 2.4) / 4 - 1.4em));font-size:clamp(20px,2.4vh,34px);max-width:min(58ch,90vw);transition-duration:.25s}
+#ui.film .vignette{display:none}

@@ -34,7 +34,7 @@ const put=(x,z,yaw=0)=>{const s=g();Object.assign(s,{x,z,yaw,pitch:0,vy:0,ground
 const quiet=()=>{const s=g();s.monsters.length=0;s.horrorDirector.active=null;s.horrorDirector.remaining=1000;s.watcher.cooldown=1000;s.watcher.figure=null;};
 const at=id=>{const o=g().objects.find(o=>o.id===id);put(o.x,o.z);return o;};
 const text=id=>nodes.get(id).textContent;
-import {YEARS,YEAR_NEEDS} from '../src/years.js';import {DOORS,ROOMS} from '../src/doors.js';import {WARNINGS} from '../src/ending.js';
+import {YEARS,YEAR_NEEDS} from '../src/years.js';import {DOORS,ROOMS} from '../src/doors.js';import {WARNINGS} from '../src/ending.js';import {LINES} from '../src/film.js';
 const flags=()=>g().missions.flags,until=(done,n=4000)=>{for(let i=0;i<n;i++){if(done())return true;tick();}return false;};
 const hold=(code,done,n)=>{fire('keydown',{code});const ok=until(done,n);fire('keyup',{code});return ok;};
 test('starting the game, the first call comes once, from something that does not attack',()=>{
@@ -63,6 +63,9 @@ test('the book is opened, the table is laid, and the end can be played to the ti
  for(let i=0;i<WARNINGS.length;i++){assert.ok(until(()=>e.wait<=0&&e.time>3,600));assert.equal(e.stage,'woods');key('KeyE');assert.equal(e.calls,i+1);assert.equal(text('caption'),WARNINGS[i]);}
  assert.ok(until(()=>e.stage==='chase',400));assert.ok(until(()=>e.stage==='wardrobe',3000),'he hides');assert.ok(e.time<1);
  assert.ok(until(()=>{const o=s.objects.find(o=>o.id==='wardrobe_15');s.yaw=Math.atan2(o.x-e.me.x,-(o.z-e.me.z));if(!e.near)fire('keydown',{code:'KeyW'});return e.near;},2500),'he is found');fire('keyup',{code:'KeyW'});
- tick(200);key('KeyE');assert.equal(e.choice,'opened');assert.ok(until(()=>e.stage==='plane',2500));assert.equal(s.prologue.active,true);assert.ok(until(()=>s.mode==='start',3000));
+ tick(200);key('KeyE');assert.equal(e.choice,'opened');assert.ok(until(()=>e.stage==='film',2500),'the film begins');assert.equal(s.mode,'ending');
+ // Here nothing can be shown, so its words come over black, wait while the game is paused, and can be left.
+ assert.ok(until(()=>text('caption')===LINES[0].text,2500),'it is told');key('Escape');assert.equal(s.mode,'pause');assert.equal(text('skip-intro'),'Skip the film');tick(600);key('Escape');assert.equal(s.mode,'ending');tick();assert.equal(text('caption'),LINES[0].text);
+ assert.ok(until(()=>text('caption')===LINES[2].text,1500));assert.ok(hold('Enter',()=>e.stage==='plane',90),'and can be skipped');assert.equal(s.prologue.active,true);assert.ok(until(()=>s.mode==='start',3000));
  assert.equal(e.active,false);assert.equal(s.prologue.active,false);assert.ok(flags().includes('ended')&&s.missions.completed.includes('supper'));assert.ok(JSON.parse(stored.get('caucasus-incident-save-v1')).missions.flags.includes('ended'));
  key('Enter');assert.equal(s.mode,'playing');tick(20);});

@@ -1,6 +1,7 @@
 // The end. A place has been laid for Filip where he fell. He sits down, turns on his
 // light and understands. A year later a plane passes over, and somebody else wakes up
-// there with a flashlight; now the player is what stands between him and the lamp.
+// there with a flashlight; now the player is what stands between him and the lamp. Then a
+// film (film.js) tells everything, from the first of them to him, and the plane comes again.
 // Pure state: the game supplies input, moves everybody and draws the result.
 import {START} from './world.js';
 import {HIDEOUTS} from './hiding.js';
@@ -70,7 +71,7 @@ export function advanceEnding(e,input,dt,go=()=>{}){
   if(!e.calls){f.moving=e.time>5.5;if(f.moving)go(f,LAMP.x,LAMP.z,2.6);}
   else if(e.calls===1)face();
   else{const back=e.calls===2&&e.wait>1.2;if(back)go(f,f.x*2-me.x,f.z*2-me.z,2);const at=e.calls;face();f.moving=back;if(at===2&&e.wait<=0&&!e.told){e.told=true;say('He does not understand. You did not, either.',3.6);}}
-  if((e.calls>=WARNINGS.length&&e.wait<1.6)||e.reach<11||e.time>75){to(e,'chase');sound('gasp');}
+  if((e.calls>=WARNINGS.length&&e.wait<1.6)||e.reach<11||e.time>75){to(e,'chase');sound('gasp');events.push({type:'chase'});}
  }else if(e.stage==='chase'){
   const f=e.filip,me=e.me;e.reach=Math.hypot(f.x-me.x,f.z-me.z);
   if(between(e,dt,2.2)){say('“Do not run.”',2.4);events.push({type:'roar'});}
@@ -87,7 +88,8 @@ export function advanceEnding(e,input,dt,go=()=>{}){
    else if(d>15||e.time>60)leave();
   }
  }else if(e.stage==='opened'){if(between(e,dt,.5))sound('gasp');if(e.time>1.8)close();}
- else if(e.stage==='after'){if(!input.veiled&&e.time>1){to(e,'plane');events.push({type:'plane'});}}
+ else if(e.stage==='after'){if(!input.veiled&&e.time>1){to(e,'film');events.push({type:'film'});}}
+ else if(e.stage==='film'){if(input.filmOver){to(e,'plane');events.push({type:'plane'});}}
  else if(e.stage==='plane'){if(e.time>10.6){to(e,'title');events.push({type:'cards',lines:TITLE,hold:4.4});}}
  else if(e.stage==='title'&&!input.veiled&&e.time>1){e.stage='done';events.push({type:'done'});}
  return events;
