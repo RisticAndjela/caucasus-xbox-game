@@ -2,6 +2,7 @@ import {GROVE,inGroveLayout,makeGroveTrees} from './dread-world.js';
 import {WORLD_OBJECTS} from './objects.js';
 import {NPCS} from './npcs.js';
 import {insideLandmark} from './landmarks.js';import {BUNKERS} from './bunkers.js';import {WINTER_SOLIDS} from './winter.js';
+import {RUN_HALF,RUN_FIRS,runDistance} from './sled-run.js';
 import {rng,groundHeightAt,distanceToTrail,woodland,START,LANDMARKS} from './world.js';
 const APART=5.0,KEEP_CLEAR=[[WORLD_OBJECTS,9],[NPCS,9],[BUNKERS,15],[LANDMARKS,62],[WINTER_SOLIDS,12]];
 // Lightweight close-range 3D fir placements. Broad paths and landmarks stay open.
@@ -27,7 +28,8 @@ export function makeFoliage(){
   if(pick>.16+.95*glade**.7||crowded(x,z)||Math.hypot(x-START.x,z-START.z)<46)continue;const d=distanceToTrail(x,z);if(d<8.5||d<14&&pick>.6)continue;
   if(inGroveLayout(x,z)||insideLandmark(x,z,8)||KEEP_CLEAR.some(([list,r])=>list.some(o=>Math.hypot(o.x-x,o.z-z)<r)))continue;const h=groundHeightAt(x,z);if(h>118||Math.abs(groundHeightAt(x+3,z)-groundHeightAt(x-3,z))+Math.abs(groundHeightAt(x,z+3)-groundHeightAt(x,z-3))>9)continue;
   const tree={x,z,height:13+size*size*20,y:h};near.set(spot(x,z),tree);result.push(tree);}
- return result.concat(makeGroveTrees(groundHeightAt));
+ // The way the sledge goes is open, with only a few firs left in it. Taken out last, so that no other tree moves.
+ return result.filter(t=>runDistance(t.x,t.z)>RUN_HALF).concat(makeGroveTrees(groundHeightAt),RUN_FIRS.map(f=>({x:f.x,z:f.z,height:f.height,y:groundHeightAt(f.x,f.z)})));
 }
 // Trees by square of the map, so that a thick forest costs no more to walk in.
 const SQUARE=16,squares=new WeakMap();

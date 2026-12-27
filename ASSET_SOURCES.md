@@ -114,6 +114,7 @@ Everything in `assets/sounds/` is cut from real recordings on Freesound by `tool
 | [Radio Interference/Static (Recorded from Ghetto Blaster)](https://freesound.org/people/harveyjnz/sounds/337700/) | harveyjnz | `radio_bed` |
 | [G07-19_4 Engine Prop Steady Int or Ext Amb.wav](https://freesound.org/people/craigsmith/sounds/437863/) | craigsmith | `engine` |
 | [Tent Fabric Blow in Heavy Wind.wav](https://freesound.org/people/bmacphail/sounds/569539/) | bmacphail | `fall` |
+| [2024-01-01-plastic-toy-sled-pulled-002](https://freesound.org/people/ilmari_freesound/sounds/718116/) | ilmari_freesound | `runners` (license checked 2026-12-27) |
 
 ## Forest and ground
 

@@ -46,4 +46,5 @@ export const SOUND_LIST={"step_dirt":{"takes":[[0.08,0.51],[0.67,0.525],[1.275,0
 "night":{"loop":[0.1,40.1]},
 "radio_bed":{"loop":[0.1,9.1]},
 "engine":{"loop":[0.1,15.1]},
-"fall":{"loop":[0.1,14.1]}};
+"fall":{"loop":[0.1,14.1]},
+"runners":{"loop":[0.1,11.1]}};
