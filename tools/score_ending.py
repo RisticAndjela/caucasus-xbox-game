@@ -281,6 +281,6 @@ if "--sound-only" in sys.argv:
     sys.exit()
 OUT.mkdir(parents=True, exist_ok=True)
 subprocess.run(
-    ["ffmpeg", "-y", "-v", "error", "-framerate", "24", "-i", str(FRAMES / "%04d.jpg"), "-i", str(sound), "-af", "acompressor=threshold=-16dB:ratio=2.2:attack=12:release=220:makeup=1.7,alimiter=limit=0.89:level=false", "-c:v", "libvpx-vp9", "-crf", "34", "-b:v", "0", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "3", "-g", "96", "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", "128k", "-shortest", str(OUT / "film.webm")],
+    ["ffmpeg", "-y", "-v", "error", "-framerate", "24", "-i", str(FRAMES / "%04d.jpg"), "-i", str(sound), "-af", "acompressor=threshold=-16dB:ratio=2.2:attack=12:release=220:makeup=1.7,alimiter=limit=0.89:level=false", "-c:v", "libvpx-vp9", "-crf", "34", "-b:v", "0", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "4", "-threads", "8", "-g", "96", "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", "128k", "-shortest", str(OUT / "film.webm")],
     check=True,
 )
