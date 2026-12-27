@@ -23,6 +23,7 @@ A browser-based 3D horror prototype set in a fictional Caucasus region. It has n
 | `previews/` | Pictures of the current graphics and menus |
 | `screenshots/` | Older offscreen renders, not browser captures |
 | `GAME_GUIDE.md`, `UPUTSTVO_SR.md` | Guide in English and in Serbian |
+| `NOVELA_SR.md` | The story of the game as a short novella, in Serbian. **It gives away everything, including the ending** |
 | `ASSET_SOURCES.md`, `IZVORI_ASETA.md` | Where the models, textures, sounds and fonts come from, with licenses |
 | `CLAUDE.md` | Working notes for Claude |
 
