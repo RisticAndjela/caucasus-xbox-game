@@ -25,7 +25,7 @@ The houses, towers and chapel are procedural geometry (`src/buildings.js`). Thei
 
 ## Interface
 
-- Title picture and tower doorway (`assets/ui/title.jpg`, `doorway-a.webp`, `doorway-b.webp`): stills from the game's own trailer.
+- Title picture and tower doorway (`assets/ui/title.webp`, `doorway-a.webp`, `doorway-b.webp`): stills from the game's own trailer, enlarged to 3840 x 2160 with Real-ESRGAN (x4plus, BSD-3-Clause, https://github.com/xinntao/Real-ESRGAN). The fine grain of the stone is from `assets/polyhaven/rock_face_03_diff_1k.jpg`.
 - Shapes of the PlayStation buttons (`assets/ui/pad.woff2`): drawn for this project by `tools/make_pad_font.py`.
 - Browser tab icon (`assets/ui/icon.svg`): drawn for this project.
 - Paper textures (`paper.jpg`, `page.jpg`): generated for this game.
