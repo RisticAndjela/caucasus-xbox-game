@@ -90,6 +90,15 @@ Each mission also has story-related horror beats. For example, the camera may re
 
 Story beats wait until an inspection screen has closed and never interrupt a climb or a grab. Outside threats wait while Filip is inside a bunker, where he remains safe. Pending and completed beats are saved with mission progress. Older completed objectives stay completed; to experience beats tied to already-collected equipment, start a new expedition. Re-examining an old readable clue may also trigger its new beat.
 
+### What the others left
+
+- **Things of his:** some things along the trails are Filip's own, and older than he is. They go into the journal.
+- **Faces:** a creature that has been knocked down lies still for a moment. Stand close and press E or RB to look at its face.
+- **Standing still:** now and then one of them stops and looks. Whoever stands still may be left alone; whoever runs is hunted.
+- **Knocking from inside:** an empty house may knock. Knock back the same number of times (E or RB at the door) and it opens. After a wrong answer it goes quiet, and the knocking waits in another house.
+- **The bed:** after the first visit, a shelter may have a made bed and warm soup in it.
+- **The end:** the journal leads to it. Progress is saved before it starts, and it can be played again.
+
 ### Low doors
 
 Every shelter has a low door in its back wall; the village and the weather station have cellar doors. Below them, passages join all nine places. Once a place is known, walk there underground instead of over the hills: open the door with E / RB and choose. One choice always leads somewhere not yet seen, until everything is known. Each walk takes a little over half an hour of game time.
@@ -122,7 +131,7 @@ Fog scares and dangerous encounters can involve one, two or three creatures. Bef
 
 Use your surroundings to escape:
 
-- **Hide in a wardrobe:** wardrobes stand beside every trail. Press E or RB to get in and again to step out. A creature that saw Filip get in from nearby opens the door. One that lost him comes looking: it walks around, stops and listens. Hold Ctrl or LT to hold Filip's breath whenever it has stopped close by. A breath lasts nine seconds, and running out of air is loud. A burning flashlight makes him easier to find.
+- **Hide in a wardrobe:** wardrobes stand beside every trail. Press E or RB to get in and again to step out. A creature that saw Filip get in from nearby opens the door. One that lost him comes looking: it walks around, stops and listens. Hold Ctrl or LT to hold Filip's breath whenever it has stopped close by. A breath lasts nine seconds, and running out of air is loud. A burning flashlight makes him easier to find. One wardrobe is already taken.
 - **Throw a stone:** press Q or LB to throw it in the direction you face. Once it lands, its sound can draw even a pursuing creature away for several seconds. The trick is unreliable at close range: a creature that gets very close can notice Filip and resume the chase. While it investigates, change direction and break its line of sight.
 - **Break line of sight:** get behind a rock, tree trunk, house, bunker, terrain or cover. If a creature cannot see or hear Filip for a few seconds, it loses his trail and retreats for a while instead of tracking him through the obstacle. A creature that is already on its way around an obstacle keeps going to the last place it saw Filip for up to six seconds, unless he is crouched and hidden in cover. A prolonged continuous chase also ends after about 45 seconds, though a creature can return later. Sprinting close by makes it easier to hear you; crouching behind cover can help.
 - **Watch the rocks:** some encounters begin with a creature disguised as an ordinary stone. It reveals itself if Filip or a thrown stone comes close. Its appearance and reveal are simple prototype graphics.

@@ -53,8 +53,12 @@ import {atmosphere} from './atmosphere.js';
 import {FIND_IDS,PROPS,WAYS,waysFrom,passageLine,wayOut} from './winter.js';
 import {burning,brightest,LAMPS} from './lights.js';
 import {KIND,createParticles,feedFire,breathe,kick,bleed,patter,advanceParticles,packParticles} from './particles.js';
-import {createHiding,enterHideout,leaveHideout,advanceBreath,breathDots,lookOut,LONG_LINE,NEAR} from './hiding.js';
+import {createHiding,enterHideout,leaveHideout,advanceBreath,breathDots,lookOut,LONG_LINE,NEAR,GUEST} from './hiding.js';
 import {WINTER_VISUALS,makeHearth} from './winter-geometry.js';
+import {YEARS,YEAR_IDS,createCall,advanceCall,nextFace,canLookAt,meetsHim,FACE_AGAIN,LOOK_SECONDS} from './years.js';
+import {createDoors,advanceDoors,canKnock,knockBack} from './doors.js';
+import {createBed,enterShelter,lookAtBed} from './bed.js';
+import {createEnding,beginEnding,endEnding,advanceEnding,endingLesson,WAITS,REFUGE,SEAT,GUESTS} from './ending.js';
 import {createBlackness,panOf,beginVisit,advanceVisit,createClaps,advanceClaps,answerClaps} from './blackness.js';
 import {createBlackFog,callBlackFog,releaseBlackFog,advanceBlackFog,blackFogAt,blackFogLook} from './black-fog.js';
 import {CONIFERS,LITTER,isBare,unpackTrees,makeBareTree,makeGrass,makeDryGrass,makeBents,makeFern,makeShrub,makeNettles,makeClump,makeFirPicture,makeShadeFir,makePebble,prepareTrees,treesNear} from './nature.js';
@@ -179,7 +183,12 @@ const windNow=()=>[game.weather.wind*4.6,game.weather.wind*1.7];
 function hearth(){const o=game.objects.find(o=>o.id==='tamar');return o&&!o.hidden&&visibleNpc(o,game.story)&&!game.victims.includes(o.id)?{x:o.x+1.4,z:o.z+.4,y:groundHeightAt(o.x+1.4,o.z+.4)+.10}:null;}
 function handLamp(){const o=game.objects.find(o=>o.id==='nino');if(!o||o.hidden||!visibleNpc(o,game.story)||game.victims.includes(o.id))return null;const q=o.motion?.heading||0;return {x:o.x-Math.cos(q)*.52+Math.sin(q)*.10,z:o.z+Math.sin(q)*.52+Math.cos(q)*.10,y:groundHeightAt(o.x,o.z)+.17};}
 // The two candles on the laid table burn, as they have every time.
-let tableWicks=null;function tableCandles(){if(tableWicks)return tableWicks;const o=game.objects.find(o=>o.id==='winter_table');if(!o)return tableWicks=[];const p=PROPS[o.id],x=o.x+(p?.dx||0),z=o.z+(p?.dz||0),turn=winterTurn(o),y=groundHeightAt(x,z);return tableWicks=[-.75,.75].map((dx,i)=>({x:x+dx*Math.cos(turn),z:z-dx*Math.sin(turn),y:y+1.03,kind:'candle',color:[1,.55,.22],power:.8,reach:7,flame:.034,seed:i*4+1}));}
+let tableWicks=null,feastWicks=null;
+function feastCandles(){const o=game.objects.find(o=>o.id==='supper');if(!o||o.hidden&&!ending.active||ending.active&&(ending.stage!=='table'||ending.step==='said'&&ending.time>2.6))return [];const y=groundHeightAt(o.x,o.z);feastWicks||=[-.75,.75].map((dx,i)=>({x:o.x+dx,z:o.z,y:y+1.03,kind:'candle',color:[1,.55,.22],power:.55,reach:6,flame:.034,seed:i*4+2}));
+ // While they talk he sees little more than the cloth. His own light shows him who has been talking.
+ for(const w of feastWicks){w.power=ending.active?ending.light?.16:.05:.3;w.reach=ending.active&&!ending.light?2.6:6;}return feastWicks;}
+function tableCandles(){return [...winterCandles(),...feastCandles()];}
+function winterCandles(){if(tableWicks)return tableWicks;const o=game.objects.find(o=>o.id==='winter_table');if(!o)return tableWicks=[];const p=PROPS[o.id],x=o.x+(p?.dx||0),z=o.z+(p?.dz||0),turn=winterTurn(o),y=groundHeightAt(x,z);return tableWicks=[-.75,.75].map((dx,i)=>({x:x+dx*Math.cos(turn),z:z-dx*Math.sin(turn),y:y+1.03,kind:'candle',color:[1,.55,.22],power:.8,reach:7,flame:.034,seed:i*4+1}));}
 // Flames sink when the black fog is about. Nothing says so.
 const flameSink=()=>1-.62*Math.min(1,game.blackFog.level)*Math.max(0,1-Math.hypot(game.blackFog.x-game.x,game.blackFog.z-game.z)/130);
 function lightsHere(eye,title){if(prologue.active)return prologue.stage==='fall'?[]:cabinLights();const phoneAt=game.objects.find(o=>o.visual==='phone'&&!o.hidden&&!o.collected),list=burning(eye[0],eye[2],{fire:hearth(),hand:handLamp(),window:title?null:unease.window,phone:phoneAt&&{x:phoneAt.x,z:phoneAt.z,y:groundHeightAt(phoneAt.x,phoneAt.z)+.35,glow:phoneGlow(worldTime)}});
@@ -244,6 +253,7 @@ const game={victims:[],mode:'start',camera:'third',x:START.x,z:START.z,y:groundH
 const sounds=createAudio();let cabinStep=0,worldTime=0,noiseId=0,attackHeld=false,charge=0,chargePending=false,suppressAttackUntilRelease=false,towerSoundPlayed=false,lastStepDistance=0,lastAutosave=0;
 let lastRaveAmbient=-30,lastGroveAmbient=-60;
 let reduceFlashes=false;try{reduceFlashes=localStorage.getItem('caucasus-reduce-flashes')==='1';}catch{}function setReducedFlashes(value){reduceFlashes=!!value;$('reduce-flashes').checked=reduceFlashes;try{localStorage.setItem('caucasus-reduce-flashes',reduceFlashes?'1':'0');}catch{}}$('reduce-flashes').checked=reduceFlashes;$('reduce-flashes').addEventListener('change',()=>setReducedFlashes($('reduce-flashes').checked));
+const ending=createEnding();
 const prologue=createPrologue(),lessons=createLessons();game.prologue=prologue;game.lessons=lessons;
 function visibleFlash(){return (prologue.active?prologue.flash*(prologue.stage==='fall'?.34:.4):game.weather.flash)*(reduceFlashes?.12:1);}
 const encounterDirector=createHorrorDirector(),missionSceneTimer=createSceneTimer();
@@ -282,14 +292,14 @@ $('settings-back').addEventListener('click',()=>setMode(settingsReturn));$('set-
 for(const [id,name] of Object.entries(SLIDERS))$(id).addEventListener('input',()=>{settings[name]=+$(id).value;saveSettings(settings);showSettings();sampleSound(name);});
 {const list=document.querySelector?.('#pause-screen .controls');if(list)$('settings-controls').append(list.cloneNode(true));}
 // A controller that stops answering must not leave Filip standing in the open.
-function pauseWithoutPad(){if(['playing','intro'].includes(game.mode))setMode('pause');}
+function pauseWithoutPad(){if(['playing','intro','ending'].includes(game.mode))setMode('pause');}
 window.addEventListener('blur',()=>{focused=false;if(padShown())pauseWithoutPad();});window.addEventListener('focus',()=>{focused=true;});
 // Pressing the right stick pauses, because on a console the browser can keep Menu for itself. Held, it skips the intro.
 function stickPause(p,dt){if(btnEdge(p,11))stickPress=0;else if(p?.buttons?.[11]?.pressed){if(stickPress>=0)stickPress+=dt;}else{const tap=stickPress>=0&&stickPress<.5;stickPress=-1;return tap;}return false;}
 function grabMouse(){if(padShown()||!mouseWanted||!canvas.requestPointerLock||document.pointerLockElement===canvas)return;try{canvas.requestPointerLock()?.catch?.(()=>{});}catch{}}
 // The browser keeps the first Esc for itself and only frees the mouse; treat that as a pause.
-document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas){mouseWanted=true;return;}if(['playing','intro'].includes(game.mode)&&mouseWanted){lockLostAt=performance.now();edges.delete('Escape');setMode('pause');}});
-function setMode(mode){const previous=game.mode;if(mode==='playing'&&prologue.active)mode='intro';skipArmed=false;skipHeld=0;if(mode==='pause'){$('skip-intro').classList.toggle('hidden',!prologue.active&&!lessonsActive(lessons));$('skip-intro').textContent=prologue.active?'Skip the intro':'Skip the lessons';}if(mode==='pause')$('pause-phone').classList.toggle('hidden',!hasPhone());if(mode!=='phone')stopFilm();if(pinEditing&&mode!=='map')closePinEditor();if(game.mode!==mode){chargePending=false;attackHeld=false;if(mode==='playing')suppressAttackUntilRelease=true;}game.mode=mode;$('start').classList.toggle('hidden',!onTitle());$('settings-screen').classList.toggle('hidden',mode!=='settings');$('hud').classList.toggle('hidden',mode!=='playing');$('map-screen').classList.toggle('hidden',mode!=='map');$('pause-screen').classList.toggle('hidden',mode!=='pause');$('inspect-screen').classList.toggle('hidden',mode!=='inspect');$('journal-screen').classList.toggle('hidden',mode!=='journal');$('phone-screen').classList.toggle('hidden',mode!=='phone');ui.mode(mode);if(mode==='playing'||mode==='intro'){document.activeElement?.blur?.();document.body.focus();grabMouse();}if(mode==='map'){document.exitPointerLock?.();if(previous!=='journal'){mapCursor.x=game.x;mapCursor.z=game.z;}drawMap();}if(['pause','inspect','journal','phone','settings'].includes(mode))document.exitPointerLock?.();}
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas){mouseWanted=true;return;}if(['playing','intro','ending'].includes(game.mode)&&mouseWanted){lockLostAt=performance.now();edges.delete('Escape');setMode('pause');}});
+function setMode(mode){const previous=game.mode;if(mode==='playing'&&ending.active)mode='ending';else if(mode==='playing'&&prologue.active)mode='intro';skipArmed=false;skipHeld=0;if(mode==='pause'){$('skip-intro').classList.toggle('hidden',!prologue.active&&!lessonsActive(lessons));$('skip-intro').textContent=prologue.active?'Skip the intro':'Skip the lessons';}if(mode==='pause')$('pause-phone').classList.toggle('hidden',!hasPhone());if(mode!=='phone')stopFilm();if(pinEditing&&mode!=='map')closePinEditor();if(game.mode!==mode){chargePending=false;attackHeld=false;if(mode==='playing')suppressAttackUntilRelease=true;}game.mode=mode;$('start').classList.toggle('hidden',!onTitle());$('settings-screen').classList.toggle('hidden',mode!=='settings');$('hud').classList.toggle('hidden',mode!=='playing');$('map-screen').classList.toggle('hidden',mode!=='map');$('pause-screen').classList.toggle('hidden',mode!=='pause');$('inspect-screen').classList.toggle('hidden',mode!=='inspect');$('journal-screen').classList.toggle('hidden',mode!=='journal');$('phone-screen').classList.toggle('hidden',mode!=='phone');ui.mode(mode);if(mode==='playing'||mode==='intro'||mode==='ending'){document.activeElement?.blur?.();document.body.focus();grabMouse();}if(mode==='map'){document.exitPointerLock?.();if(previous!=='journal'){mapCursor.x=game.x;mapCursor.z=game.z;}drawMap();}if(['pause','inspect','journal','phone','settings'].includes(mode))document.exitPointerLock?.();}
 let journalReturn='playing';
 // The phone: what is on it is in phone.js, this is only how it is held.
 const phone=createPhone();let phoneReturn='playing',pictureDue=false,film=null;game.phone=phone;
@@ -312,7 +322,7 @@ function updatePhone(p,dt){phoneDid(advancePhone(phone,dt));const dx=(btnEdge(p,
 $('phone-page').addEventListener('mousedown',e=>e.preventDefault());
 $('phone-page').addEventListener('click',e=>{const at=e.target?.closest?.('[data-pick]');if(at&&game.mode==='phone')phoneDid(choosePhone(phone,+at.dataset.pick));});
 $('phone-back').addEventListener('click',()=>{if(game.mode==='phone')phoneDid(backPhone(phone));});$('pause-phone').addEventListener('click',()=>openThePhone('pause'));
-function openJournal(from){journalReturn=from;const known=MISSIONS.filter(m=>missionKnown(m,game.missions)),people=[Object.keys(game.story).length||!game.talk.heard.length?storyJournal(game.story):'',talkJournal(game),bondJournal(game)].filter(Boolean).join('\n');const entries=game.objects.filter(o=>game.clues.includes(o.id)||(o.kind==='trace'&&(o.id==='plane_door'||FIND_IDS.includes(o.id)||o.id.startsWith('memory'))&&game.missions.flags.includes(o.id)));const notes=entries.length?entries.map(o=>o.title+'\n'+o.text).join('\n\n'):'No traces discovered yet.';$('journal-text').textContent='MISSIONS\n\n'+missionLines(game.missions)+'\n\nPEOPLE AND ENCOUNTERS\n\n'+people+'\n\nTRAIL NOTES\n\n'+notes;renderJournal($('journal-text'),{missions:known,state:game.missions,people:people.split('\n').filter(line=>line&&!OTHER_HAND.includes(line)),foreign:people.split('\n').filter(line=>OTHER_HAND.includes(line)),traces:entries});setMode('journal');}
+function openJournal(from){journalReturn=from;const known=MISSIONS.filter(m=>missionKnown(m,game.missions)),people=[Object.keys(game.story).length||!game.talk.heard.length?storyJournal(game.story):'',talkJournal(game),bondJournal(game)].filter(Boolean).join('\n');const entries=game.objects.filter(o=>game.clues.includes(o.id)||(o.kind==='trace'&&(o.id==='plane_door'||FIND_IDS.includes(o.id)||YEAR_IDS.includes(o.id)||o.id.startsWith('memory'))&&game.missions.flags.includes(o.id)));const notes=entries.length?entries.map(o=>o.title+'\n'+o.text).join('\n\n'):'No traces discovered yet.';$('journal-text').textContent='MISSIONS\n\n'+missionLines(game.missions)+'\n\nPEOPLE AND ENCOUNTERS\n\n'+people+'\n\nTRAIL NOTES\n\n'+notes;renderJournal($('journal-text'),{missions:known,state:game.missions,people:people.split('\n').filter(line=>line&&!OTHER_HAND.includes(line)),foreign:people.split('\n').filter(line=>OTHER_HAND.includes(line)),traces:entries});setMode('journal');}
 function closeJournal(){setMode(journalReturn);}
 // Where the address asks to begin (arrival.js). Pins come from the save, which is only read.
 const savedPins=wantedLocation?readSave(game.objects)?.pins||[]:[],startPlace=wantedLocation?findLocation(wantedLocation,game.objects,savedPins):null;
@@ -352,6 +362,7 @@ function updateIntro(p,a,b,dt){
 // Enter or a press of the right stick, held for a moment, leaves the intro or the lessons.
 function updateSkip(b,dt,lesson){const can=game.mode==='intro'||(game.mode==='playing'&&lessonsActive(lessons)),held=can&&(keys.has('Enter')||!!b[11]?.pressed);if(!held)skipArmed=can;skipHeld=held&&skipArmed?skipHeld+dt:0;ui.skipHint(can&&!ui.veiled&&(game.mode==='intro'||!!lesson),Math.min(1,skipHeld/.8));if(skipHeld>=.8)skipLessons();}
 function updateLessons(dt){let lesson=null;
+ if(game.mode==='ending'){ui.lesson(ui.veiled?null:endingLesson(ending));return;}
  if(game.mode==='intro'){lesson=ui.veiled?null:currentLesson(prologue);if(lesson?.key==='Mouse'&&!padShown()&&document.pointerLockElement!==canvas)lesson={...lesson,key:'Click',text:'Click, then move the mouse to look around'};}
  else if(!previewMode&&game.mode!=='start'){if(lessonsActive(lessons))encounterDirector.remaining=Math.max(encounterDirector.remaining,30);lesson=advanceLessons(lessons,game,dt,{quiet:ui.veiled||nearestThreat<90||!!game.grab||!!game.climb});}
  ui.lesson(lesson);updateSkip(readPad()?.buttons||[],dt,lesson);}
@@ -361,8 +372,8 @@ function startFresh(){if(game.mode!=='start'||previewMode)return;if(!ui.confirmE
 $('play').addEventListener('click',startGame);$('new-game').addEventListener('click',startFresh);$('close-map').addEventListener('click',()=>setMode('playing'));$('resume').addEventListener('click',()=>setMode('playing'));$('close-inspect').addEventListener('click',()=>setMode('playing'));$('close-journal').addEventListener('click',closeJournal);$('pause-journal').addEventListener('click',()=>openJournal('pause'));$('pause-map').addEventListener('click',()=>{edges.delete('Enter');setMode('map');});$('journal-prev').addEventListener('click',()=>ui.turnPage(-1));$('journal-next').addEventListener('click',()=>ui.turnPage(1));updateStartMenu();ui.mode('start');
 window.addEventListener('keydown',e=>{if(isPadKey(e)){e.preventDefault();return;}if(pinEditing&&e.target?.id==='pin-name'){if(e.code==='Enter'){e.preventDefault();commitPin();}else if(e.code==='Escape'){e.preventDefault();closePinEditor();}return;}const newButtonFocused=['new-game','replay-intro','skip-intro','reduce-flashes','resume','pause-journal','pause-map','pause-phone','start-settings','pause-settings'].includes(e.target?.id)||game.mode==='settings';if((['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)||(e.code==='Space'&&!newButtonFocused))||(e.code==='Tab'&&game.mode!=='start'&&game.mode!=='pause'&&game.mode!=='settings'))e.preventDefault();if(!keys.has(e.code)&&!(e.code==='Escape'&&performance.now()-lockLostAt<250))edges.add(e.code);keys.add(e.code);if(game.mode==='start'&&!newButtonFocused&&(e.code==='Enter'||e.code==='Space')){startGame();edges.delete(e.code);}});
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();edges.clear();});
-canvas.addEventListener('click',()=>{if((game.mode==='playing'||game.mode==='intro')&&!game.connected&&canvas.requestPointerLock)canvas.requestPointerLock();});
-document.addEventListener('mousemove',e=>{if((game.mode==='playing'||game.mode==='intro')&&document.pointerLockElement===canvas){const speed=settings.look/100;game.yaw+=e.movementX*.0023*speed;game.pitch=Math.max(-1.03,Math.min(1.03,game.pitch-e.movementY*.002*speed));}});
+canvas.addEventListener('click',()=>{if((game.mode==='playing'||game.mode==='intro'||game.mode==='ending')&&!game.connected&&canvas.requestPointerLock)canvas.requestPointerLock();});
+document.addEventListener('mousemove',e=>{if((game.mode==='playing'||game.mode==='intro'||game.mode==='ending')&&document.pointerLockElement===canvas){const speed=settings.look/100;game.yaw+=e.movementX*.0023*speed;game.pitch=Math.max(-1.03,Math.min(1.03,game.pitch-e.movementY*.002*speed));}});
 function renderPinKeyboard(){let rows=[];for(let i=0;i<MAP_KEYBOARD.length;i+=8){rows.push(MAP_KEYBOARD.slice(i,i+8).map((key,j)=>i+j===pinKeyIndex?'['+key+']':' '+key+' ').join(''));}$('pin-keys').textContent=rows.join('\n');}
 function openPinEditor(){if(game.mode!=='map')return;const selected=closestPin(game.pins,mapCursor.x,mapCursor.z);pinSelected=selected?.id||null;pinEditing=true;pinKeyIndex=0;pinRepeat=0;$('pin-title').textContent=selected?'Change this place':'Name this place';$('pin-name').value=selected?.name||'';$('pin-error').textContent='';$('pin-delete').classList.toggle('hidden',!selected);$('pin-editor').classList.remove('hidden');renderPinKeyboard();if(!game.connected)$('pin-name').focus?.();}
 function closePinEditor(){pinEditing=false;pinSelected=null;$('pin-editor').classList.add('hidden');$('pin-name').blur?.();}
@@ -384,7 +395,7 @@ function btnEdge(p,i){return !!p?.buttons?.[i]?.pressed&&!prevButtons[i];}
 function startAttack(kind){const spec=ATTACKS[kind];if(game.grab||game.climb||game.survival.healing>0||game.survival.stamina<spec.cost||!beginSwing(game.combat,kind))return;game.survival.stamina-=spec.cost;sounds.event('swing');}
 function announceMissions(){const completed=syncMissions(game);if(completed.length)message('Crossed out in the journal: '+completed.map(m=>calmTitle(m.title)).join(', '),4);return completed.length>0;}
 function useSupply(id){if(useItem(game.survival,id)){message(id==='medkit'?'Hold still':id==='water'?'You drink':'You eat',2);sounds.event('pickup');if(id!=='medkit')saveProgress(game,previewMode);}else message(id==='medkit'?'No first aid needed, or none left':'Not now',1.4);}
-function availableObjects(){return game.objects.filter(o=>o.kind==='passage'?!o.inside||game.inBunker:o.kind!=='npc'||(visibleNpc(o,game.story)&&!game.victims.includes(o.id)&&!o.predatorId));}
+function availableObjects(){return game.objects.filter(o=>o.kind==='passage'||o.kind==='bed'?!o.inside||game.inBunker:o.kind!=='npc'||(visibleNpc(o,game.story)&&!game.victims.includes(o.id)&&!o.predatorId));}
 let currentStoryNpc=null;
 function storyChoices(npc){return npc.bond?bondView(game,npc.id).choices:canChooseStory(game.story,npc.id)?npc.choices:null;}
 // Consequences of a two-faced character's choice, or of answering a knock.
@@ -450,14 +461,18 @@ const CAMP_LAMP={x:550,z:725,name:'Lamp'};
 function interact(){
  if(game.inBunker&&answerShelterKnock())return;
  if(answerStage())return;
+ if(lookAtFace())return;
+ if(canKnock(doors,game)){knockBack(doors);sounds.event('knock',{volume:.8});return;}
  const o=nearestInteractable(availableObjects(),game.x,game.z);
  if(!o){message('There is nothing here',1);return;}
  if(o.kind==='npc'){openStory(o);return;}
  if(o.kind==='passage'){openPassage(o);return;}
  if(o.kind==='hideout'){hide(o);return;}
+ if(o.kind==='bed'){openBed();return;}
+ if(o.kind==='supper'){sitDown();return;}
  if(o.id==='phone'){o.collected=true;saveProgress(game,previewMode);sounds.event('pickup');openThePhone('playing');return;}
  if(o.kind==='item'){if(addItem(game.survival,o.item)){o.collected=true;if(o.id==='map')queueMissionScene(game.missions,'station_map');if(o.id==='rope')queueMissionScene(game.missions,'station_gear');message(calmTitle(o.title),2);announceMissions();saveProgress(game,previewMode);sounds.event('pickup');}return;}
- if(o.kind==='trace'){currentStoryNpc=null;ui.voice(false);$('story-choices').classList.add('hidden');let reward='';if(o.id==='abandoned_bag'){const loot=game.objects.find(item=>item.id==='bag_supplies');if(loot&&!loot.collected){addItem(game.survival,'medkit');addItem(game.survival,'energy');loot.collected=true;reward='\n\nFOUND: +1 FIRST-AID KIT, +1 ENERGY BAR.';}else reward='\n\nThe supplies have already been collected.';} $('inspect-title').textContent=o.title;$('inspect-text').textContent=o.text+reward;if(['abandoned_bag','camera','tower_note'].includes(o.id)&&!game.clues.includes(o.id))game.clues.push(o.id);if(o.id==='plane_door'||o.id.startsWith('memory')||FIND_IDS.includes(o.id))recordMissionFlag(game,o.id);if(o.winter)recordMissionFlag(game,'winter');if(o.id==='plane_door'&&!game.pins.some(p=>p.name===CAMP_LAMP.name))savePin(game.pins,CAMP_LAMP,CAMP_LAMP.name);if(o.requires==='camera'&&recordMissionFlag(game,o.id)){raiseWatched(game.bonds,1);startFollowing(game.watcher,30);}if(o.id==='rave_deck'){recordMissionFlag(game,'rave');sounds.event('rave_echo');}const sceneForTrace={abandoned_bag:'bag',camera:'camera',tower_note:'tower_log',memory:'memory'}[o.id];if(sceneForTrace)queueMissionScene(game.missions,sceneForTrace);announceMissions();saveProgress(game,previewMode);setMode('inspect');sounds.event('pickup');return;}
+ if(o.kind==='trace'){currentStoryNpc=null;ui.voice(false);$('story-choices').classList.add('hidden');let reward='';if(o.id==='abandoned_bag'){const loot=game.objects.find(item=>item.id==='bag_supplies');if(loot&&!loot.collected){addItem(game.survival,'medkit');addItem(game.survival,'energy');loot.collected=true;reward='\n\nFOUND: +1 FIRST-AID KIT, +1 ENERGY BAR.';}else reward='\n\nThe supplies have already been collected.';} $('inspect-title').textContent=o.title;$('inspect-text').textContent=o.text+reward;if(['abandoned_bag','camera','tower_note'].includes(o.id)&&!game.clues.includes(o.id))game.clues.push(o.id);if(o.id==='plane_door'||o.id.startsWith('memory')||FIND_IDS.includes(o.id)||YEAR_IDS.includes(o.id))recordMissionFlag(game,o.id);if(o.winter)recordMissionFlag(game,'winter');if(o.id==='plane_door'&&!game.pins.some(p=>p.name===CAMP_LAMP.name))savePin(game.pins,CAMP_LAMP,CAMP_LAMP.name);if(o.requires==='camera'&&recordMissionFlag(game,o.id)){raiseWatched(game.bonds,1);startFollowing(game.watcher,30);}if(o.id==='rave_deck'){recordMissionFlag(game,'rave');sounds.event('rave_echo');}const sceneForTrace={abandoned_bag:'bag',camera:'camera',tower_note:'tower_log',memory:'memory'}[o.id];if(sceneForTrace)queueMissionScene(game.missions,sceneForTrace);announceMissions();saveProgress(game,previewMode);setMode('inspect');sounds.event('pickup');return;}
  if(o.kind==='checkpoint'){game.checkpoint={x:o.x,z:o.z};message('If something happens, you will wake up here',3);announceMissions();const saved=saveProgress(game,previewMode);if(!saved&&!previewMode)message('Checkpoint set, but progress could not be saved',3);sounds.event('pickup');return;}
  if(o.kind==='mission'&&o.id==='tower_radio'){if(!game.clues.includes('tower_note')){message('There should be a tower log here. Read it first',3);return;}if(recordMissionFlag(game,'radio')){queueMissionScene(game.missions,'tower_radio');message('Static. A recording mentions the horn',3);sounds.event('radio');announceMissions();saveProgress(game,previewMode);}else message('Only static now',2);return;}
  if(o.kind==='climb'){
@@ -470,9 +485,9 @@ function tryRockClimb(){const ledge=game.grounded?findRockLedge({x:game.x,z:game
 // Standing in a wardrobe. What can be heard from it, and what looks for it, is in hiding.js.
 const hiding=game.hiding=createHiding();
 function hide(o){
- if(game.survival.healing>0)return;const line=enterHideout(hiding,game,o,seesPlayer);
- Object.assign(game,{x:o.inX,z:o.inZ,y:groundHeightAt(o.inX,o.inZ)+1.75,vy:0,grounded:true,yaw:lookOut(o),pitch:0,moving:false,sprinting:false,crouched:false,hidden:true});sounds.event('door_soft');message(line,4);}
-function comeOut(){const o=hiding.spot;if(!o)return;leaveHideout(hiding,game);Object.assign(game,{x:o.x,z:o.z,y:groundHeightAt(o.x,o.z)+1.75,vy:0,grounded:true,hidden:false});sounds.event('door_soft');}
+ if(game.survival.healing>0)return;const line=enterHideout(hiding,game,o,seesPlayer,game.missions.flags.includes('wardrobe_shared'));
+ Object.assign(game,{x:o.inX,z:o.inZ,y:groundHeightAt(o.inX,o.inZ)+1.75,vy:0,grounded:true,yaw:lookOut(o),pitch:0,moving:false,sprinting:false,crouched:false,hidden:true});sounds.event('door_soft');message(line,4);if(hiding.guest){recordMissionFlag(game,'wardrobe_shared');sounds.event('breath_near',{pan:.7});}}
+function comeOut(){const o=hiding.spot;if(!o)return;if(hiding.guest)message(GUEST.out,5);leaveHideout(hiding,game);Object.assign(game,{x:o.x,z:o.z,y:groundHeightAt(o.x,o.z)+1.75,vy:0,grounded:true,hidden:false});sounds.event('door_soft');}
 const searcher=()=>game.monsters.reduce((near,m)=>['search','chase'].includes(m.state)?Math.min(near,Math.hypot(m.x-game.x,m.z-game.z)):near,Infinity);
 let heartIn=0;
 function stayHidden(p,b,a,dt){
@@ -482,6 +497,7 @@ function stayHidden(p,b,a,dt){
  if(btnEdge(p,5)||btnEdge(p,1)||edges.has('KeyE')){comeOut();return;}
  if(btnEdge(p,7)||edges.has('KeyR')){cycleLight(game.survival);message(['Light off','Flashlight','Night vision'][game.survival.lightMode],1.5);}
  const hold=keys.has('ControlLeft')||keys.has('ControlRight')||!!b[6]?.pressed||(b[6]?.value||0)>.35,what=advanceBreath(hiding,dt,hold);
+ if(what==='guest'){if(searcher()>40)message(GUEST.calm,5);else hiding.guest.said=false,hiding.age=0;}
  if(what==='coats'&&searcher()>40)message(LONG_LINE,5);
  if(what==='gasp'){sounds.event('gasp');for(const m of game.monsters)if(m.state==='search'&&Math.hypot(m.x-game.x,m.z-game.z)<9)m.suspicion=Math.min(1,(m.suspicion||0)+.35);}
  const near=searcher();heartIn-=dt;if(near<NEAR&&heartIn<=0){heartIn=hiding.holding?.95:.72;sounds.event('heart',{volume:Math.min(1.2,5/near)});}
@@ -494,7 +510,7 @@ function seesPlayer(m,range=Math.hypot(m.x-game.x,m.z-game.z)){
  return range<150&&hasClearSight({x:m.x,z:m.z,y:walkableHeight(m.x,m.z)+2.3+(m.leapHeight||0)},{x:game.x,z:game.z,y:game.y-(game.crouched?.8:.1)},{terrain:groundHeightAt,rock:(x,z)=>rockSurfaceAt(x,z,rockCollision),trees:collisionTrees,covers:game.objects,blocked:throughBuilding});
 }
 function applyInput(dt){const opening=readPad();if(ui.veiled&&opening?.buttons.some((_,i)=>btnEdge(opening,i)))ui.lift();
- const climbBeforeInput=game.climb,p=readPad(),a=p?.axes||[],b=p?.buttons||[],lostPad=game.connected&&!p;game.connected=!!p;if(p)padId=p.id||'';ui.prompts(promptsNow(),padShown());if(lostPad)pauseWithoutPad();if(game.mode!=='start'){page.hold();if(b.some((_,i)=>btnEdge(p,i)))sounds.init();}const pauseTap=['playing','intro'].includes(game.mode)?stickPause(p,dt):(stickPress=-1,false);ui.notice(consoleHint({onConsole,connected:!!p,focused}));$('input-status').textContent=p?'Controller connected':onConsole?'Waiting for the controller':'Keyboard and mouse';
+ const climbBeforeInput=game.climb,p=readPad(),a=p?.axes||[],b=p?.buttons||[],lostPad=game.connected&&!p;game.connected=!!p;if(p)padId=p.id||'';ui.prompts(promptsNow(),padShown());if(lostPad)pauseWithoutPad();if(game.mode!=='start'){page.hold();if(b.some((_,i)=>btnEdge(p,i)))sounds.init();}const pauseTap=['playing','intro','ending'].includes(game.mode)?stickPause(p,dt):(stickPress=-1,false);ui.notice(consoleHint({onConsole,connected:!!p,focused}));$('input-status').textContent=p?'Controller connected':onConsole?'Waiting for the controller':'Keyboard and mouse';
  const menuStep=(btnEdge(p,13)||edges.has('ArrowDown')?1:0)-(btnEdge(p,12)||edges.has('ArrowUp')?1:0);if(game.mode==='start'&&menuStep)ui.menuInput(menuStep);if(game.mode==='start'&&!previewMode&&btnEdge(p,3)&&readSave(game.objects))startFresh();const pressed=game.mode==='start'&&btnEdge(p,0),picked=pressed?ui.menuInput(0,true):null,wasStart=game.mode==='start';if(pressed){if(picked==='new-game')startFresh();else if(picked==='replay-intro')startIntro();else if(picked==='start-settings')openSettings('start');else startGame();}const started=wasStart&&game.mode!=='start';const initial=game.mode;
  if(initial==='journal'){if(btnEdge(p,1)||btnEdge(p,3)||edges.has('Escape')||edges.has('KeyJ'))closeJournal();else{const turn=(btnEdge(p,15)||btnEdge(p,5)||edges.has('ArrowRight')||edges.has('KeyD')?1:0)-(btnEdge(p,14)||btnEdge(p,4)||edges.has('ArrowLeft')||edges.has('KeyA')?1:0);if(turn)ui.turnPage(turn);}}
  else if(initial==='phone')updatePhone(p,dt);
@@ -508,6 +524,7 @@ function applyInput(dt){const opening=readPad();if(ui.veiled&&opening?.buttons.s
  }
  else if(initial==='pause'){if(btnEdge(p,3))setReducedFlashes(!reduceFlashes);else if(btnEdge(p,1)||btnEdge(p,9)||btnEdge(p,11)||edges.has('Escape'))setMode('playing');else{const choice=ui.menuInput(menuStep,btnEdge(p,0));if(choice==='pause-journal')openJournal('pause');else if(choice==='pause-map')setMode('map');else if(choice==='pause-phone')openThePhone('pause');else if(choice==='skip-intro')skipLessons();else if(choice==='pause-settings')openSettings('pause');else if(choice||btnEdge(p,0))setMode('playing');}}
  else if(initial==='intro'){if(btnEdge(p,9)||pauseTap||edges.has('Escape'))setMode('pause');else updateIntro(p,a,b,dt);}
+ else if(initial==='ending'){if(btnEdge(p,9)||pauseTap||edges.has('Escape'))setMode('pause');else updateEnding(p,a,b,dt);}
  else if(initial==='playing'){
   if(edges.has('KeyJ'))openJournal('playing');
   else if(edges.has('KeyP')&&!game.grab&&hasPhone())openThePhone('playing');
@@ -569,6 +586,80 @@ function applyInput(dt){const opening=readPad();if(ui.veiled&&opening?.buttons.s
  }else {chargePending=false;attackHeld=false;}
  for(let i=0;i<20;i++)prevButtons[i]=!!b[i]?.pressed;edges.clear();
 }
+// --- Those who fell before (src/years.js), the houses (src/doors.js), the bed (src/bed.js) ---
+const doors=game.doors=createDoors(),bed=game.bed=createBed();game.call=createCall();game.ending=ending;let hunts=0,looking=0;
+/** Where a hand in the black fog would lead him: to the nearest thing he has not found. */
+function nextClue(){const flags=game.missions.flags;return YEARS.filter(y=>!flags.includes(y.id)).sort((a,b)=>Math.hypot(a.x-game.x,a.z-game.z)-Math.hypot(b.x-game.x,b.z-game.z))[0]||null;}
+const faceInReach=()=>looking>0||game.grab||game.climb||hiding.spot?null:game.monsters.find(m=>canLookAt(m,game))||null;
+function lookAtFace(){const m=faceInReach();if(!m)return false;const next=nextFace(game);looking=LOOK_SECONDS;ui.say(next?next[1]:FACE_AGAIN,LOOK_SECONDS+.6);sounds.event('breath_near',{pan:0,volume:.7});if(next){recordMissionFlag(game,next[0]);announceMissions();saveProgress(game,previewMode);}return true;}
+function openScene(title,text){currentStoryNpc=null;ui.voice(true);$('inspect-title').textContent=title;$('inspect-text').textContent=text;$('story-choices').classList.add('hidden');}
+const BED={id:'bed'};
+function showChoices(list){questions=list.map((c,i)=>({row:QUESTION_ROWS[i],label:c.label,pick:c.pick}));for(const row of QUESTION_ROWS)$(row).classList.toggle('hidden',!questions.some(q=>q.row===row));for(const q of questions)$(q.row+'-text').textContent=q.label;$('story-choices').classList.toggle('hidden',!questions.length);$('story-choices').classList.toggle('asking',false);questionIndex=-1;document.activeElement?.blur?.();if(game.connected&&questions.length)markQuestion(0);}
+function openBed(){
+ const found=lookAtBed(bed,game);openScene('A bed',found.text);if(found.flag)recordMissionFlag(game,found.flag);
+ setMode('inspect');if(found.choices){currentStoryNpc=BED;showChoices(found.choices.map(c=>({label:c.label,pick(){$('inspect-text').textContent=c.text;applyEffects(c.effects);showChoices([]);saveProgress(game,previewMode);}})));}
+ announceMissions();saveProgress(game,previewMode);}
+// Ahead of him and a little to one side, where he is not looking yet, and in plain sight once he does.
+function findCallerSpot(){for(const dist of [34,40,28])for(const turn of [.75,-.75,1.05,-1.05,1.4,-1.4]){const a=game.yaw+turn,x=clampWorld(game.x+Math.sin(a)*dist),z=clampWorld(game.z-Math.cos(a)*dist);
+  if(nearBunker(x,z)||insideLandmark(x,z,2)||walkableHeight(x,z)>groundHeightAt(x,z)+.4||treeWithin(collisionTrees,x,z,1.6))continue;
+  if(hasClearSight({x:game.x,y:game.y,z:game.z},{x,y:groundHeightAt(x,z)+1.6,z},{terrain:groundHeightAt,rock:(p,q)=>rockSurfaceAt(p,q,rockCollision),trees:collisionTrees,covers:game.objects,blocked:throughBuilding}))return {x,z};}return null;}
+const isHunted=()=>game.monsters.some(m=>!['dead','roam','mimic','investigate','retreat'].includes(m.state)&&Math.hypot(m.x-game.x,m.z-game.z)<90);
+function updateYears(dt){
+ looking=Math.max(0,looking-dt);const hunted=isHunted()||!!game.grab;
+ for(const e of advanceCall(game.call,game,dt,{start:START,busy:hunted||!!blackness.visit||lessonsActive(lessons)&&lessons.queue.length>4,findSpot:findCallerSpot})){
+  if(e.type==='call')sounds.event('roar',{pan:panOf(game,e.x,e.z),volume:.55});
+  if(e.type==='over'){recordMissionFlag(game,'first_call');saveProgress(game,previewMode);}
+ }
+ if(game.call.figure){advanceCreature(game.call.figure,dt);encounterDirector.remaining=Math.max(encounterDirector.remaining,30);}
+ for(const e of advanceDoors(doors,game,dt,{quiet:!hunted&&!blackness.visit})){
+  if(e.type==='knock')sounds.event('knock',{pan:panOf(game,e.x,e.z)*.8,volume:e.volume});
+  if(e.text)message(e.text,4);
+  if(e.type==='open'){sounds.event('hatch');openScene(e.room.title,e.room.text);recordMissionFlag(game,e.room.flag);applyEffects(e.room.effects);announceMissions();saveProgress(game,previewMode);setMode('inspect');}
+ }
+}
+// --- The end (src/ending.js) ---------------------------------------------------
+const FRESH=createSurvival(),ENDING_WEATHER={hour:23.6,type:'cloudy',cloud:.34,rain:0,snow:0,wind:.3,flash:0};
+let guests=[],endStep=0;const otherFilip={grounded:true,vy:0,crouched:false,climb:null,combat:null,survival:FRESH};
+const stands=(x,z)=>groundHeightAt(x,z);
+function sitDown(){
+ if(isHunted()){message('Not while something is after you',2.5);return;}
+ saveProgress(game,previewMode);const o=game.objects.find(o=>o.id==='supper');beginEnding(ending,{ate:game.missions.flags.includes('ate')});
+ blackness.visit=null;game.blackFog.level=0;game.watcher.figure=null;game.call.figure=null;encounterDirector.fogRemaining=0;game.fog.strength=0;
+ Object.assign(game,{x:o.x+SEAT.x,z:o.z+SEAT.z,vy:0,grounded:true,yaw:-Math.PI/2,pitch:-.12,moving:false,sprinting:false,crouched:false,camera:'first'});game.y=stands(game.x,game.z)+1.36;game.survival.lightMode=0;
+ guests=GUESTS.map(([dx,dz],i)=>({id:'guest_'+i,x:o.x+dx,z:o.z+dz,heading:Math.atan2(game.x-o.x-dx,-(game.z-o.z-dz)),phase:i*1.7,state:'watch',health:100}));
+ ui.cards([],{delay:1.2});setMode('ending');}
+function hisLamp(now){const f=ending.filip,dx=Math.sin(f.heading),dz=-Math.cos(f.heading),shake=ending.calls?Math.sin(now*.019)*.035+Math.sin(now*.031)*.02:0,m=Math.hypot(1,.07);return {power:1.35,dir:[(dx-dz*shake)/m,-.07/m,(dz+dx*shake)/m],pos:[f.x+dx*.6-dz*.34,stands(f.x,f.z)+1.32,f.z+dz*.6+dx*.34]};}
+function walkOther(who,x,z,speed,dt,route=true){const way=route&&steer(who,x,z,dt)||{x,z},dx=way.x-who.x,dz=way.z-who.z,d=Math.hypot(dx,dz);if(d<.01)return;const s=Math.min(d,speed*dt),to=resolvePursuerMotion(who.x,who.z,dx/d*s,dz/d*s,{terrain:groundHeightAt,collision:rockCollision,trees:collisionTrees,covers:game.objects});who.heading=Math.atan2(dx,-dz);who.x=to.x;who.z=to.z;}
+function updateEnding(p,a,b,dt){
+ const e=ending;if(e.stage!=='plane')turnEyes(a,dt);
+ if(e.stage==='table'){const home=-Math.PI/2,turn=Math.atan2(Math.sin(game.yaw-home),Math.cos(game.yaw-home));game.yaw=home+Math.max(-1.25,Math.min(1.25,turn));game.pitch=Math.max(-.5,Math.min(.45,game.pitch));for(const m of guests){m.phase+=dt;advanceCreature(m,dt);}
+  // The light goes up from the cloth to their faces, once; after that he may look wherever he likes.
+  if(e.step==='seen'&&e.time<2.4)game.pitch+=(.2-game.pitch)*Math.min(1,dt*1.6);}
+ let moved=0;const me=e.me;
+ if(me&&['woods','chase','wardrobe'].includes(e.stage)&&!ui.veiled){
+  let side=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+deadzone(a[0]),forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-deadzone(a[1]);const mag=Math.hypot(side,forward);
+  if(mag>.05){const k=Math.min(1,mag)/mag,fx=(Math.sin(game.yaw)*forward+Math.cos(game.yaw)*side)*k,fz=(-Math.cos(game.yaw)*forward+Math.sin(game.yaw)*side)*k,x=me.x,z=me.z,speed=e.stage==='chase'?9.6:6.4;walkOther(me,x+fx*4,z+fz*4,speed*Math.min(1,mag),dt,false);moved=Math.hypot(me.x-x,me.z-z);}
+  if(moved>0&&(endStep-=moved)<=0){endStep=1.5;sounds.event('bare_step',{pan:0,volume:.9});}
+ }
+ const events=advanceEnding(e,{use:btnEdge(p,5)||edges.has('KeyE'),light:btnEdge(p,7)||edges.has('KeyR'),moved,veiled:ui.veiled},dt,(who,x,z,speed)=>walkOther(who,x,z,speed,dt));
+ for(const v of events){
+  if(v.type==='say')ui.say(v.text,v.hold);if(v.type==='sound')sounds.event(v.name,v);if(v.type==='roar')sounds.event('roar',{pan:0,volume:1});
+  if(v.type==='torch')sounds.event('pickup');
+  if(v.type==='cards'){ui.say('');ui.cards(v.lines,{hold:v.hold,delay:1.2});}
+  if(v.type==='become'){game.camera='third';game.yaw=e.me.heading;game.pitch=-.02;otherFilip.vy=0;}
+  if(v.type==='plane'){beginPrologue(prologue);prologue.step='empty';prologue.stepTime=0;prologue.z=-2.4;game.camera='first';game.yaw=0;game.pitch=-.04;}
+  if(v.type==='done'){finishEnding();return;}
+ }
+ if(e.filip&&e.stage!=='plane'){const f=e.filip;Object.assign(otherFilip,{x:f.x,z:f.z,y:stands(f.x,f.z)+1.75,moving:f.moving,sprinting:f.sprinting,playerHeading:f.heading,yaw:f.heading,pitch:0});if(actorAssets.filip){filipMoves||=createFilipMoves(actorAssets.filip.skeleton);advanceFilipMoves(filipMoves,otherFilip,dt,underFoot);filipLaid=false;}}
+ if(e.me&&e.stage!=='plane'){e.me.phase+=dt;advanceCreature(e.me,dt);Object.assign(game,{x:e.me.x,z:e.me.z,y:stands(e.me.x,e.me.z)+1.75});}
+ if(e.stage==='plane'&&prologue.active){for(const v of advancePrologue(prologue,{forward:0,side:0,yaw:0,turned:0},dt)){if(v.type==='sound')sounds.event(v.name);if(v.type==='say')ui.say(v.text,v.hold);}sounds.setFlight(prologue.engine,.1);placeInPlane();}
+ else sounds.setFlight(e.stage==='woods'?Math.max(0,1-e.time/7)*.6:0,0);
+ worldTime+=dt;sounds.update(worldTime,100,100,Infinity,.3,0,{inside:e.stage==='plane'||e.stage==='title'?1:0,night:1,black:0,pan:0});updateAir(dt);
+}
+function finishEnding(){
+ endPrologue(prologue);sounds.endFlight();ui.say('');ui.lesson(null);endEnding(ending);guests=[];recordMissionFlag(game,'ended');announceMissions();
+ // He is back where he sat down, with everything he had; the title waits.
+ const o=game.objects.find(o=>o.id==='supper');Object.assign(game,{x:o.x+6,z:o.z+6,vy:0,grounded:true});game.y=stands(game.x,game.z)+1.75;filipMoves=null;saveProgress(game,previewMode);updateStartMenu();setMode('start');}
 let bellTimer=0,omenTimer=0;
 // Dread that never announces itself: the figure, the steps, the bell, the lane and the knocking.
 function updateDread(dt){
@@ -598,11 +689,11 @@ function updateDread(dt){
 // The black fog. What it looks like is in black-fog.js, what is in it is in
 // blackness.js; this decides when it comes and performs what happens.
 const blackness=game.blackness=createBlackness(),claps=game.claps=createClaps();game.blackFog=createBlackFog();
-function summonBlackness(options){
+function summonBlackness(options={}){
  if(hiding.spot)return false;
  if(game.monsters.some(m=>!['dead','roam','mimic','retreat'].includes(m.state)&&Math.hypot(m.x-game.x,m.z-game.z)<90))return false;
- const visit=beginVisit(blackness,game,options);if(!visit)return false;
- callBlackFog(game.blackFog,game,{seconds:40,radius:34});game.watcher.figure=null;sounds.event('low');return true;}
+ const visit=beginVisit(blackness,game,{lead:nextClue(),...options});if(!visit)return false;
+ callBlackFog(game.blackFog,visit.id==='hand'?{x:game.x,z:game.z}:game,{seconds:40,radius:34});game.watcher.figure=null;sounds.event('low');return true;}
 // A creature that arrives does so inside it, heard before it is seen.
 function hideArrival(m){callBlackFog(game.blackFog,m,{seconds:11,radius:26});}
 function updateBlackness(dt){
@@ -610,6 +701,8 @@ function updateBlackness(dt){
  for(const e of advanceVisit(blackness,game,dt)){
   if(e.type==='sound')sounds.event(e.name,e);
   if(e.type==='line')message(e.text,5);
+  // The hand pulls, and the eyes follow it a little.
+  if(e.type==='lead'){const want=Math.atan2(e.x-game.x,-(e.z-game.z)),turn=Math.atan2(Math.sin(want-game.yaw),Math.cos(want-game.yaw));game.yaw+=turn*Math.min(1,dt*1.5);}
   if(e.type==='touch'){message(e.text,6);sounds.event('low');sounds.event('breath_near',{pan:0,volume:1.4});game.survival.health=Math.max(Math.min(game.survival.health,12),game.survival.health-14);raiseWatched(game.bonds,1);}
   if(e.type==='end'){releaseBlackFog(game.blackFog);if(e.text)message(e.text,6);if(e.flag){recordMissionFlag(game,e.flag);announceMissions();}saveProgress(game,previewMode);}
  }
@@ -647,7 +740,7 @@ function updateWorld(dt){
   }
  }
  if(game.missionApparition){game.missionApparition.remaining-=dt;if(game.missionApparition.remaining<=0)game.missionApparition=null;}
- updateDread(dt);advanceBlackFog(game.blackFog,game,dt);updateBlackness(dt);
+ updateDread(dt);updateYears(dt);advanceBlackFog(game.blackFog,game,dt);updateBlackness(dt);
  const scene=advanceMissionScene(game.missions,missionSceneTimer,game,dt);
  if(scene){if(scene.message)message(scene.message,3);sounds.event(scene.sound);if(scene.type==='follow'){startFollowing(game.watcher,50);game.watcher.cooldown=Math.min(game.watcher.cooldown,8);}if(scene.fog)encounterDirector.fogRemaining=Math.max(encounterDirector.fogRemaining,scene.fog);
   if(scene.type==='shadow'){const spot=findRevealSpot();if(spot)game.missionApparition={...spot,remaining:5,duration:5};}
@@ -664,11 +757,16 @@ function updateWorld(dt){
   const enemyX=m.x,enemyZ=m.z;
   const visible=seesPlayer(m,range);
   const canLeapTo=(x,z)=>!nearBunker(x,z)&&!insideLandmark(x,z,2)&&Math.hypot(x-game.x,z-game.z)>=5&&walkableHeight(x,z)<groundHeightAt(x,z)+.6&&!treeWithin(collisionTrees,x,z,1.6)&&!game.objects.some(o=>o.kind==='cover'&&Math.hypot(o.x-x,o.z-z)<3)&&Math.abs(groundHeightAt(x,z)-groundHeightAt(game.x,game.z))<7;
-  for(const event of updateEnemy(m,{...game,lightMode:game.survival.lightMode,lightUpgraded:game.survival.lightUpgraded},{noise:game.noise&&game.noise.flight<=0?game.noise:null,fogStrength:game.fog.strength,visible,canLeapTo,steer,findPrey:enemy=>choosePrey(enemy,game,game.objects,game,(e,n)=>visibleNpc(n,game.story)&&!insideBunker(n.x,n.z)&&hasClearSight({x:e.x,z:e.z,y:walkableHeight(e.x,e.z)+2},{x:n.x,z:n.z,y:walkableHeight(n.x,n.z)+1},{terrain:groundHeightAt,rock:(x,z)=>rockSurfaceAt(x,z,rockCollision),trees:collisionTrees,covers:game.objects,blocked:throughBuilding})),getPrey:id=>game.objects.find(n=>n.id===id&&!game.victims.includes(id)&&visibleNpc(n,game.story)&&(!n.predatorId||n.predatorId===m.id))},dt)){
+  for(const event of updateEnemy(m,{...game,lightMode:game.survival.lightMode,lightUpgraded:game.survival.lightUpgraded},{noise:game.noise&&game.noise.flight<=0?game.noise:null,fogStrength:game.fog.strength,visible,knows:meetsHim(hunts),canLeapTo,steer,findPrey:enemy=>choosePrey(enemy,game,game.objects,game,(e,n)=>visibleNpc(n,game.story)&&!insideBunker(n.x,n.z)&&hasClearSight({x:e.x,z:e.z,y:walkableHeight(e.x,e.z)+2},{x:n.x,z:n.z,y:walkableHeight(n.x,n.z)+1},{terrain:groundHeightAt,rock:(x,z)=>rockSurfaceAt(x,z,rockCollision),trees:collisionTrees,covers:game.objects,blocked:throughBuilding})),getPrey:id=>game.objects.find(n=>n.id===id&&!game.victims.includes(id)&&visibleNpc(n,game.story)&&(!n.predatorId||n.predatorId===m.id))},dt)){
    if(event.type==='transform_break')sounds.event('transform_break');if(['pursuit','reveal'].includes(event.type))sounds.event('roar');if(['spotted','windup','leap_warning'].includes(event.type))sounds.event('warning');
    if(event.type==='prey_attacked'){const n=game.objects.find(o=>o.id===event.id);if(n)n.predatorId=m.id;}
    if(event.type==='prey_eaten'){const n=game.objects.find(o=>o.id===event.id);if(n)n.predatorId=null;if(!game.victims.includes(event.id)){game.victims.push(event.id);saveProgress(game,previewMode);}if(range<65)sounds.event('bite');}
    if(event.type==='listen')sounds.event('sniff',{pan:panOf(game,m.x,m.z),volume:Math.min(1.5,6/Math.max(2,event.distance))});
+   if(event.type==='listen'&&hiding.guest?.help===2){message(GUEST.listen,3.5);sounds.event('breath_near',{pan:.7,volume:.6});}
+   if(event.type==='search_over'&&hiding.guest)message(GUEST.over,6);
+   if(event.type==='pursuit')hunts++;
+   if(event.type==='knows')sounds.event('breath_near',{pan:panOf(game,m.x,m.z),volume:1.3});
+   if(event.type==='forgets')sounds.event('warning');
    if(event.type==='found')sounds.event('low');
    if(event.type==='dragged_out'){comeOut();if(!game.grab){game.grab={enemy:m,remaining:3.5,presses:0};sounds.event('door_torn');message('It opens the door. Break free!',2.5);}}
    if(event.type==='windup')warn('It is about to attack',1.1);
@@ -757,12 +855,12 @@ const underFoot=(x,z)=>walkableHeight(x,z);
 function moveFilip(dt){const body=actorAssets.filip;if(!body)return;filipMoves||=createFilipMoves(body.skeleton);advanceFilipMoves(filipMoves,game,dt,underFoot);filipLaid=false;}
 function layFilip(){if(!filipLaid){layPose(gl,actorAssets.filip);filipLaid=true;}}
 function drawWildlife(range,inView){gl.uniform1f(loc.material,0);actorMaterial(0);gl.uniform1f(loc.outfit,3);for(const a of wildlifeNear(wildlife,game,range)){const mesh=actorAssets[a.kind];if(mesh&&inView(a.x,animalHeight(a)+.6,a.z,1.6))draw({...mesh,...motionPose(a.motion)},model(a.x,animalHeight(a),a.z,a.heading));}gl.uniform1f(loc.outfit,0);}
-function drawPlayer(){const body=actorAssets.filip;if(!body){drawPlayerFallback();return;}
+function drawPlayer(who=game.survival){const body=actorAssets.filip;if(!body){drawPlayerFallback();return;}
  if(!filipMoves)moveFilip(0);layFilip();const at=filipMoves.place,stance=model(at.x,at.y,at.z,at.turn);
- gl.uniform1f(loc.material,0);actorMaterial(0);gl.uniform1f(loc.outfit,1);showWounds();draw(posedPart(body,game.survival.armLost?'armLost':'whole'),stance);gl.uniform1f(loc.outfit,0);
+ gl.uniform1f(loc.material,0);actorMaterial(0);gl.uniform1f(loc.outfit,1);showWounds(who);draw(posedPart(body,who.armLost?'armLost':'whole'),stance);gl.uniform1f(loc.outfit,0);
  gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(multiply(stance,gripMatrix([sabreHold(filipMoves)],STILL)),model(0,0,0,0,.72,.72,.72)));gl.uniform1f(loc.material,0);
 }
-function showWounds(){const look=woundLook(game.survival);gl.uniform1fv(loc.wounds,look.places);gl.uniform1f(loc.grime,look.grime);gl.uniform1f(loc.stump,look.stump);}
+function showWounds(who=game.survival){const look=woundLook(who);gl.uniform1fv(loc.wounds,look.places);gl.uniform1f(loc.grime,look.grime);gl.uniform1f(loc.stump,look.stump);}
 // The blade leaves the fist along the grip, its edge away from the palm.
 const STILL={frame:0,nextFrame:0,blend:0};
 function gripMatrix(grip,{frame,nextFrame,blend}){const at=k=>grip[frame][k].map((v,i)=>v+(grip[nextFrame][k][i]-v)*blend),unit=v=>{const n=Math.hypot(...v)||1;return v.map(c=>c/n);},[p,b,f]=[at(0),unit(at(1)),unit(at(2))],e=[b[1]*f[2]-b[2]*f[1],b[2]*f[0]-b[0]*f[2],b[0]*f[1]-b[1]*f[0]];return new Float32Array([...e,0,...b,0,...f,0,...p,1]);}
@@ -823,13 +921,20 @@ function introAir(){const p=prologue,falling=p.stage==='fall',air=atmosphere(PRO
 const winterMeshes=Object.fromEntries(Object.entries(WINTER_VISUALS).map(([name,make])=>[name,upload(make())]));
 const hearthMesh=upload(makeHearth()),plainMaterial=()=>gl.uniform1f(loc.material,0);
 let hearthRing=null;function hearthStones(x,y,z){if(!hearthRing){hearthRing=scene.instances();scene.fill(hearthRing,Array.from({length:9},(_,i)=>{const a=i*.698+.13*Math.sin(i*5),s=.27+.06*Math.sin(i*3.7);return [x+Math.cos(a)*.40,y-.03,z+Math.sin(a)*.40,s,Math.cos(i*2.1),Math.sin(i*2.1),.8,0];}).flat());}return hearthRing;}
-const winterTurn=o=>o.id==='winter_scale'||o.id==='winter_seat'||o.kind==='passage'?0:Math.sin(o.x*.7+o.z)*.18;
+const winterTurn=o=>o.id==='winter_scale'||o.kind==='supper'||o.visual==='washing'||o.id==='winter_seat'||o.kind==='passage'?0:Math.sin(o.x*.7+o.z)*.18;
 // Things built of plain boxes, with grain and stains laid over them by the shader.
 const crafted=()=>{useSurface('wood');gl.uniform1f(loc.material,14);};
 function drawWinter(o){if(o.kind==='hideout'){if(hiding.spot!==o&&scene.instanced&&thingMeshes.cabinet){let t=objectLooks.get(o.id);if(!t){t={name:'cabinet',scale:.93,x:o.inX,z:o.inZ,y:groundHeightAt(o.inX,o.inZ)-.05,turn:o.turn};objectLooks.set(o.id,t);}withThings(()=>drawThing(t));return;}crafted();draw(winterMeshes.wardrobe,model(o.inX,groundHeightAt(o.inX,o.inZ),o.inZ,o.turn));gl.uniform1f(loc.material,0);return;}const p=PROPS[o.id],x=o.x+(o.visual==='wreck'?0:p?.dx||0),z=o.z+(o.visual==='wreck'?0:p?.dz||0);crafted();const seats=o.visual==='table'&&scene.instanced&&thingMeshes.chair,turn=winterTurn(o),floor=groundHeightAt(x,z);draw(winterMeshes[seats?'tableAlone':o.visual],model(x,floor,z,turn));gl.uniform1f(loc.material,0);
  if(seats){let t=objectLooks.get(o.id);if(!t){const c=Math.cos(turn),k=Math.sin(turn);t=[-1,1].flatMap(side=>[-1.1,0,1.1].map(a=>{const b=side*.86;return {name:'chair',scale:.98,x:x+a*c+b*k,z:z-a*k+b*c,y:floor-.02,turn:turn+(side>0?Math.PI:0)+a*.04};}));objectLooks.set(o.id,t);}withThings(()=>t.forEach(drawThing));}
  if(o.visual==='wreck'){const hx=o.x+p.dx,hz=o.z+p.dz;draw(hullMesh,multiply(model(hx,groundHeightAt(hx,hz)+.25,hz),multiply(rotateX(.06),rotateZ(-.09))));}}
-function drawObject(o){if(winterMeshes[o.visual]&&!o.hidden){drawWinter(o);return;}if(o.kind==='npc'){if(!o.hidden&&visibleNpc(o,game.story)&&!game.victims.includes(o.id)&&Math.hypot(o.x-game.x,o.z-game.z)<360){drawNpc(o);if(o.id==='nino'&&thingMeshes.lantern&&scene.instanced){const h=handLamp();if(h){let t=objectLooks.get('hand');if(!t)objectLooks.set('hand',t={name:'lantern',scale:.9,turn:.3});Object.assign(t,{x:h.x,y:h.y-.17,z:h.z});thingLists.delete(t);withThings(()=>{gl.uniform1f(loc.metal,.7);drawThing(t);gl.uniform1f(loc.metal,0);});}}if(o.id==='tamar'){const fx=o.x+1.4,fz=o.z+.4,fy=groundHeightAt(fx,fz);const stones=hearthStones(fx,fy,fz);gl.uniform1f(loc.material,2);if(forestMeshes.stone0)scene.drawInstances(forestMeshes.stone,stones);crafted();draw(hearthMesh,model(fx,fy,fz,.6));plainMaterial();}}return;}if(o.hidden)return;if(o.collected)return;const y=groundHeightAt(o.x,o.z),x=o.x,z=o.z;let mesh=supplyMesh,w=.9,h=.55,d=.65;
+function drawFeast(o){const y=groundHeightAt(o.x,o.z),scanned=scene.instanced&&thingMeshes.chair;crafted();draw(winterMeshes[scanned?'tableAlone':'table'],model(o.x,y,o.z,0));gl.uniform1f(loc.material,0);if(!scanned)return;
+ let t=objectLooks.get(o.id);if(!t){t=[[-1.1,-.9,0],[0,-.9,0],[1.1,-.9,0],[-1.1,.9,Math.PI],[0,.9,Math.PI],[1.1,.9,Math.PI],[-2.1,0,Math.PI/2],[2.2,0,-Math.PI/2]].map(([dx,dz,turn])=>({name:'chair',scale:.98,x:o.x+dx,z:o.z+dz,y:y-.02,turn}));objectLooks.set(o.id,t);}withThings(()=>t.forEach(c=>{if(!ending.active||c!==t[7])drawThing(c);}));}
+// The other Filip, and those round the table (src/ending.js).
+function drawCast(main){
+ if(ending.stage==='table'){for(const m of guests)drawMonster(m);return;}
+ if(!['woods','chase','wardrobe','opened'].includes(ending.stage))return;
+ if(ending.me)drawMonster(ending.me);if(ending.filip&&!ending.filip.hidden)drawPlayer(FRESH);}
+function drawObject(o){if(o.visual==='feast'){if(!o.hidden)drawFeast(o);return;}if(winterMeshes[o.visual]&&!o.hidden){drawWinter(o);return;}if(o.kind==='npc'){if(!o.hidden&&visibleNpc(o,game.story)&&!game.victims.includes(o.id)&&Math.hypot(o.x-game.x,o.z-game.z)<360){drawNpc(o);if(o.id==='nino'&&thingMeshes.lantern&&scene.instanced){const h=handLamp();if(h){let t=objectLooks.get('hand');if(!t)objectLooks.set('hand',t={name:'lantern',scale:.9,turn:.3});Object.assign(t,{x:h.x,y:h.y-.17,z:h.z});thingLists.delete(t);withThings(()=>{gl.uniform1f(loc.metal,.7);drawThing(t);gl.uniform1f(loc.metal,0);});}}if(o.id==='tamar'){const fx=o.x+1.4,fz=o.z+.4,fy=groundHeightAt(fx,fz);const stones=hearthStones(fx,fy,fz);gl.uniform1f(loc.material,2);if(forestMeshes.stone0)scene.drawInstances(forestMeshes.stone,stones);crafted();draw(hearthMesh,model(fx,fy,fz,.6));plainMaterial();}}return;}if(o.hidden)return;if(o.collected)return;const y=groundHeightAt(o.x,o.z),x=o.x,z=o.z;let mesh=supplyMesh,w=.9,h=.55,d=.65;
  if(LOOKS[o.visual]&&drawLook(o,LOOKS[o.visual])){return;}
  if(o.visual==='cover'){const big=environmentMeshes.boulder_01;if(big){gl.uniform1f(loc.material,2);draw(big,model(x,y-.35,z,x,5.2,5.2,5.2));gl.uniform1f(loc.material,0);return;}gl.uniform1f(loc.material,2);draw(stoneMesh,model(x,y,z,.3,5,3.4,3));gl.uniform1f(loc.material,0);return;}
  if(o.visual==='climb'){useSurface('wood');draw(gearMesh,model(x,y+1.5,z,0,.3,3,.3));draw(paperMesh,model(x,y+2.8,z,0,1,.28,.3));gl.uniform1f(loc.material,0);return;}
@@ -845,6 +950,8 @@ function actionPrompt(near,ledge){const s=game.survival;
  if(game.inBunker)return game.knock.phase==='waiting'?['E','RB','Answer, or stay quiet']:near?['E','RB',calmTitle(near.title)]:['','',''];
  if(hiding.spot)return hiding.holding||hiding.breath<.98||searcher()<NEAR+5?['Ctrl','LT',(hiding.spent?'Breathe ':'Hold your breath ')+breathDots(hiding)]:['E','RB','Step out'];
  if(claps.phase==='waiting')return ['E','RB','Clap back, or stay quiet'];
+ if(faceInReach())return ['E','RB','Look at its face'];
+ if(canKnock(doors,game))return ['E','RB','Knock back '+'●'.repeat(doors.said)];
  if(game.hidden)return ['','','Hidden'];if(s.healing>0)return ['','','Applying first aid'];
  if(near)return ['E','RB',calmTitle(near.title)];if(ledge)return ['Ctrl + Space','LT + A','Climb'];return ['','',''];
 }
@@ -890,35 +997,37 @@ function drawScene({shadow='',showPlayer,x,z,title,now,inView=sees}){
  if(main&&game.apparition&&game.weather.flash>.08){const a=game.apparition;drawMonster({...a,heading:Math.atan2(game.x-a.x,-(game.z-a.z)),phase:0,state:'watch'},true);}
  if(main&&game.missionApparition){const a=game.missionApparition,fade=Math.sin(Math.PI*(1-a.remaining/(a.duration||5)));gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(loc.opacity,Math.max(0,fade)*.65);drawMonster({...a,heading:Math.atan2(game.x-a.x,-(game.z-a.z)),phase:0,state:'watch'},true);gl.uniform1f(loc.opacity,1);gl.depthMask(true);gl.disable(gl.BLEND);}
  if(game.watcher.figure&&(main||game.watcher.figure.fade>.9)){const f=game.watcher.figure;if(main){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1f(loc.opacity,Math.max(0,f.fade));}drawNpc({id:'watcher',role:f.role,shade:.55,x:f.x,z:f.z,motion:{heading:f.heading,phase:0,walking:false}});if(main){gl.uniform1f(loc.opacity,1);gl.disable(gl.BLEND);}}
+ if(ending.active){drawCast(main);return;}
+ if(game.call.figure&&near(game.call.figure,main?300:60))drawMonster(game.call.figure);
  for(const monster of game.monsters){if(blackFogAt(game.blackFog,monster.x,monster.z)>.55&&Math.hypot(monster.x-game.x,monster.z-game.z)>7)continue;if(main)drawGroundMist(monster);if((main||(near(monster,70)&&monster.state!=='transforming')))drawMonster(monster);}
  drawWildlife(main?320:45,inView);
  if(showPlayer&&shadow!=='lamp')drawPlayer();
 }
 let last=0,lastHud=0;
 // One step of the game, never longer than a twentieth of a second.
-function step(dt){applyInput(dt);updateLessons(dt);game.inBunker=!!insideBunker(game.x,game.z);if(game.mode==='playing'&&game.inBunker){const way=WAYS.find(w=>w.inside&&Math.abs(w.x-game.x)<4&&Math.abs(w.z-game.z)<4);if(way)recordMissionFlag(game,way.id);const firstBunker=recordMissionFlag(game,'bunker');if(firstBunker)queueMissionScene(game.missions,'bunker');const escapedSignal=game.missions.flags.includes('radio')&&recordMissionFlag(game,'signal_shelter');if(firstBunker||escapedSignal){announceMissions();saveProgress(game,previewMode);}}if(game.mode==='playing'){const deadBefore=game.monsters.filter(m=>m.state==='dead').length;if(advanceSwing(game.combat,game,game.monsters,dt)>0){const killed=game.monsters.filter(m=>m.state==='dead').length>deadBefore;message(killed?'It does not get up':game.combat.lastResult==='DOWN'?'It is down. Not for long':'It staggers',game.combat.lastResult==='DOWN'?3:1.4);sounds.event('hit');{const m=game.monsters.reduce((a,b)=>!a||Math.hypot(b.x-game.x,b.z-game.z)<Math.hypot(a.x-game.x,a.z-game.z)?b:a,null);if(m){const d=Math.hypot(m.x-game.x,m.z-game.z)||1;bleed(particles,m.x-(m.x-game.x)/d*.3,walkableHeight(m.x,m.z)+1.15,m.z-(m.z-game.z)/d*.3,(m.x-game.x)/d,(m.z-game.z)/d);}}if(killed){if(!game.monsters.some(m=>m.state!=='dead'))encounterDirector.active=null;encounterDirector.remaining=Math.max(encounterDirector.remaining,120);saveProgress(game,previewMode);}}updateWorld(dt);updateEnvironment(dt);updateFog(dt);recordTrail(trail,game);updateAir(dt);advanceUnease(unease,game,dt,{trees:collisionTrees,cabins:HOUSES,calm:!game.grab&&game.monsters.every(m=>m.state!=='chase')});}}
+function step(dt){applyInput(dt);updateLessons(dt);const wasInside=game.inBunker;game.inBunker=!!insideBunker(game.x,game.z);if(game.mode==='playing'&&game.inBunker&&!wasInside){const made=enterShelter(bed,game);if(made){recordMissionFlag(game,made);syncPresence(game);}}if(game.mode==='playing'&&game.inBunker){const way=WAYS.find(w=>w.inside&&Math.abs(w.x-game.x)<4&&Math.abs(w.z-game.z)<4);if(way)recordMissionFlag(game,way.id);const firstBunker=recordMissionFlag(game,'bunker');if(firstBunker)queueMissionScene(game.missions,'bunker');const escapedSignal=game.missions.flags.includes('radio')&&recordMissionFlag(game,'signal_shelter');if(firstBunker||escapedSignal){announceMissions();saveProgress(game,previewMode);}}if(game.mode==='playing'){const deadBefore=game.monsters.filter(m=>m.state==='dead').length;if(advanceSwing(game.combat,game,game.monsters,dt)>0){const killed=game.monsters.filter(m=>m.state==='dead').length>deadBefore;message(killed?'It does not get up':game.combat.lastResult==='DOWN'?'It is down. Not for long':'It staggers',game.combat.lastResult==='DOWN'?3:1.4);sounds.event('hit');{const m=game.monsters.reduce((a,b)=>!a||Math.hypot(b.x-game.x,b.z-game.z)<Math.hypot(a.x-game.x,a.z-game.z)?b:a,null);if(m){const d=Math.hypot(m.x-game.x,m.z-game.z)||1;bleed(particles,m.x-(m.x-game.x)/d*.3,walkableHeight(m.x,m.z)+1.15,m.z-(m.z-game.z)/d*.3,(m.x-game.x)/d,(m.z-game.z)/d);}}if(killed){if(!game.monsters.some(m=>m.state!=='dead'))encounterDirector.active=null;encounterDirector.remaining=Math.max(encounterDirector.remaining,120);saveProgress(game,previewMode);}}updateWorld(dt);updateEnvironment(dt);updateFog(dt);recordTrail(trail,game);updateAir(dt);advanceUnease(unease,game,dt,{trees:collisionTrees,cabins:HOUSES,calm:!game.grab&&game.monsters.every(m=>m.state!=='chase')});}}
 function frame(now){const rawDelta=now-last,elapsed=Math.min(rawDelta/1000||0,.2),steps=Math.max(1,Math.ceil(elapsed/.05-1e-6));last=now;
  // On a slow computer several steps run per picture, so Filip keeps his real speed.
  for(let i=0;i<steps;i++)step(elapsed/steps);if(now>messageUntil)$('message').classList.remove('show');
  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(window.devicePixelRatio||1,1.25);if(canvas.width!==Math.floor(w*dpr)||canvas.height!==Math.floor(h*dpr)){canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);}
- let yaw=game.yaw,pitch=game.pitch,x=game.x,y=game.y-(game.crouched?.5:0),z=game.z;if(filipMoves&&game.mode==='playing'&&!hiding.spot){const m=eyeMotion(filipMoves),own=game.camera==='first';y=game.y-(own?m.down-m.breath:.5*filipMoves.crouch);if(own){x+=Math.cos(yaw)*m.side;z+=Math.sin(yaw)*m.side;if(filipMoves.climb>0){const e=climbingEyes(filipMoves);x+=(e.x-x)*e.share;y+=(e.y-y)*e.share;z+=(e.z-z)*e.share;}}}const title=onTitle();if(title){yaw=-.10+Math.sin(now*.00006)*.16;x=START.x+5;z=START.z-8;y=groundHeightAt(x,z)+2.1;pitch=.07;}
+ let yaw=game.yaw,pitch=game.pitch,x=game.x,y=game.y-(game.crouched?.5:0),z=game.z;if(filipMoves&&game.mode==='playing'&&!hiding.spot){const m=eyeMotion(filipMoves),own=game.camera==='first';y=game.y-(own?m.down-m.breath:.5*filipMoves.crouch);if(own){x+=Math.cos(yaw)*m.side;z+=Math.sin(yaw)*m.side;if(filipMoves.climb>0){const e=climbingEyes(filipMoves);x+=(e.x-x)*e.share;y+=(e.y-y)*e.share;z+=(e.z-z)*e.share;}}}const title=onTitle();if(ending.active&&ending.stage!=='table'&&!prologue.active)y-=.35;if(title){yaw=-.10+Math.sin(now*.00006)*.16;x=START.x+5;z=START.z-8;y=groundHeightAt(x,z)+2.1;pitch=.07;}
  const dir=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];const shot=pictureDue&&game.mode==='phone',outside=shot||(game.camera==='third'&&!hiding.spot),far=shot?6.6:4.4;let eye=[x,y,z];if(outside&&!title){eye=[x-dir[0]*far,y+.8-dir[1]*2.4,z-dir[2]*far];const reach=firstSolidHit({x,y,z},{x:eye[0],y:eye[1],z:eye[2]},undefined,.22);if(reach<1)eye=eye.map((v,i)=>[x,y,z][i]+(v-[x,y,z][i])*reach);eye[1]=Math.max(eye[1],walkableHeight(eye[0],eye[2])+1);}
  const intro=prologue.active,falling=intro&&prologue.stage==='fall',roll=intro?cabinRoll(prologue):0,level=[Math.cos(yaw),0,Math.sin(yaw)],rise=[-Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),Math.cos(yaw)*Math.sin(pitch)],right=level.map((v,i)=>v*Math.cos(roll)+rise[i]*Math.sin(roll)),up=rise.map((v,i)=>v*Math.cos(roll)-level[i]*Math.sin(roll));
  const target=[eye[0]+dir[0],eye[1]+dir[1],eye[2]+dir[2]],projection=perspective(66*Math.PI/180,canvas.width/canvas.height,.1,2600),vp=multiply(projection,lookAt(eye,target,intro?up:[0,1,0]));
  const third=outside&&!title,showPlayer=third&&Math.hypot(eye[0]-x,eye[2]-z)>1.3,lens=Math.tan(33*Math.PI/180);
- const weather=title&&!previewMode?TITLE_WEATHER:game.weather,air=intro?introAir():atmosphere(weather,title?0:game.fog.strength),lampOn=game.survival.lightMode===1&&!title,spent=game.survival.battery<14?(Math.sin(now*.031)*Math.sin(now*.0131)>.35?.35:1):1;
- const lamp=lampOn?{power:(game.survival.lightUpgraded?1.5:1)*spent*(1-.05*Math.max(0,Math.sin(now*.017)*Math.sin(now*.0071))),dir:[0,1,2].map(i=>dir[i]-right[i]*.02+up[i]*(.012*Math.sin(now*.0011)-.02)+right[i]*.012*Math.sin(now*.0008)),pos:third?[x+right[0]*.34+Math.sin(yaw)*.62,y-.38,z+right[2]*.34-Math.cos(yaw)*.62]:[0,1,2].map(i=>eye[i]+right[i]*.30-up[i]*.27+dir[i]*.12)}:null;
+ const theEnd=ending.active&&!intro,weather=theEnd?ENDING_WEATHER:title&&!previewMode?TITLE_WEATHER:game.weather,air=intro?introAir():atmosphere(weather,title?0:game.fog.strength),lampOn=(theEnd?ending.stage==='table'&&ending.light:game.survival.lightMode===1)&&!title,spent=game.survival.battery<14?(Math.sin(now*.031)*Math.sin(now*.0131)>.35?.35:1):1;
+ const lamp=theEnd&&ending.filip?.light?hisLamp(now):lampOn?{power:(game.survival.lightUpgraded?1.5:1)*spent*(1-.05*Math.max(0,Math.sin(now*.017)*Math.sin(now*.0071))),dir:[0,1,2].map(i=>dir[i]-right[i]*.02+up[i]*(.012*Math.sin(now*.0011)-.02)+right[i]*.012*Math.sin(now*.0008)),pos:third?[x+right[0]*.34+Math.sin(yaw)*.62,y-.38,z+right[2]*.34-Math.cos(yaw)*.62]:[0,1,2].map(i=>eye[i]+right[i]*.30-up[i]*.27+dir[i]*.12)}:null;
  air.exposure*=settings.brightness/100;if(lamp){const m=Math.hypot(...lamp.dir);lamp.dir=lamp.dir.map(v=>v/m);}
  swayClock+=elapsed*(1-.96*unease.stillness)*(.7+weather.wind*1.6);plantAround(eye[0],eye[2],vp);
  const drawn={showPlayer,x:eye[0],z:eye[2],title,now},casters=(shadow,matrix)=>{loc=scene.loc;drawScene({...drawn,shadow,inView:frustum(matrix)});loc=scene.world;};
- scene.begin({eye,right,up,forward:dir,lens:[lens*canvas.width/canvas.height,lens],focus:[x,intro?y:groundHeightAt(x,z)+2,z],viewproj:vp,time:now*.001,swayTime:swayClock,ground:Math.min(groundHeightAt(eye[0],eye[2]),eye[1]),lamp,lights:title?[]:lightsHere(eye,title),dread:intro?(falling?cloudAt(ALTITUDE-prologue.fallen)*.55:0):title?0:game.fog.strength,flash:visibleFlash(),black:title||intro||game.blackFog.level<=0?null:darkBank(),vision:title?0:game.survival.lightMode,boost:game.survival.lightMode===2?(air.night>.5?2.3:1.05):1},air,canvas.width,canvas.height,casters);
+ scene.begin({eye,right,up,forward:dir,lens:[lens*canvas.width/canvas.height,lens],focus:[x,intro?y:groundHeightAt(x,z)+2,z],viewproj:vp,time:now*.001,swayTime:swayClock,ground:Math.min(groundHeightAt(eye[0],eye[2]),eye[1]),lamp,lights:title?[]:lightsHere(eye,title),dread:intro?(falling?cloudAt(ALTITUDE-prologue.fallen)*.55:0):title?0:game.fog.strength,flash:visibleFlash(),black:title||intro||theEnd||game.blackFog.level<=0?null:darkBank(),vision:title||theEnd?0:game.survival.lightMode,boost:theEnd&&ending.filip?1.9:game.survival.lightMode===2?(air.night>.5?2.3:1.05):1},air,canvas.width,canvas.height,casters);
  scene.each(l=>{gl.uniform1f(l.textureReady,rockReady?1:0);gl.uniform1f(l.grassReady,grassTexture.ready?1:0);gl.uniform1f(l.outfit,0);});loc=scene.world;for(const [unit,t] of [[14,meadowRelief],[15,meadowTexture]]){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t.texture);}
  drawScene(drawn);if(!falling)scene.shadeCorners(1-.6*game.fog.strength);loc=scene.world;
  const crow=air.fog.map(v=>Math.sqrt(v)*.42);if(!title&&!intro&&!game.inBunker)drawPlain(gl.TRIANGLES,flockTriangles(game,now*.001,unease.birds*(1-game.fog.strength)),vp,[...crow,1]);
  if(unease.eyes&&unease.eyes.open>0&&!title&&!intro){const e=unease.eyes,a=Math.atan2(game.x-e.x,game.z-e.z),shown=e.blink<0?0:e.open,pts=[-1,1].flatMap(k=>[e.x+Math.cos(a)*e.gap*k,e.y,e.z-Math.sin(a)*e.gap*k]);if(shown>0)drawPlain(gl.POINTS,pts,vp,[.86,.93,.72,shown*.85],canvas.height*.12*shown);}
  if(falling){const m=planeMatrix(),blink=now%1300<140;for(const n of NAV_LIGHTS)if(n.color[0]<1||n.color[1]<1||blink)drawPlain(gl.POINTS,[0,1,2].map(i=>m[i]*n.at[0]+m[4+i]*n.at[1]+m[8+i]*n.at[2]+m[12+i]),vp,n.color,canvas.height*.45);scene.drawMist(cloudCards(eye,.15+.75*cloudAt(ALTITUDE-prologue.fallen)));for(const l of lanterns(prologue)){const lx=planeBase.x+prologue.startX+l.x,lz=planeBase.z+prologue.startZ+l.z;drawPlain(gl.POINTS,[lx,groundHeightAt(lx,lz)+1.3,lz],vp,[1,.66,.30,l.glow*(.85+.15*Math.sin(now*.013+l.x))],canvas.height*1.7);}drawPlain(gl.LINES,airStreaks(eye,prologue.speed),vp,[.62,.72,.78,.20*Math.min(1,prologue.speed/45)]);}
  else if(!intro&&(!game.inBunker||title))scene.drawMist(mistCards(eye[0],eye[2],now*.001,Math.min(.74,.20+.36*air.night+.32*weather.cloud+.2*weather.rain+(title?.12:0))*(1-.4*game.fog.strength),scene.quality.mist));
- if(!title&&!intro){drawWeather3D(vp);drawAirborne(eye);}if(!outside&&!title&&!intro&&!hiding.spot)drawFirstPersonSabre(projection);scene.finish(canvas.width,canvas.height);if(shot){pictureDue=false;phone.picture=takePicture(canvas);if(phone.page==='photos')drawPhone();}if(governQuality(scene.governor,rawDelta))try{localStorage.setItem(QUALITY_KEY,scene.governor.level);}catch{}
+ if(!title&&!intro){drawWeather3D(vp);drawAirborne(eye);}if(!outside&&!title&&!intro&&!hiding.spot&&!ending.active)drawFirstPersonSabre(projection);scene.finish(canvas.width,canvas.height);if(shot){pictureDue=false;phone.picture=takePicture(canvas);if(phone.page==='photos')drawPhone();}if(governQuality(scene.governor,rawDelta))try{localStorage.setItem(QUALITY_KEY,scene.governor.level);}catch{}
  if(game.mode==='playing')drawCompass($('compass'),game);else if(game.mode==='map')drawMap();
  if(now-lastHud>150){$('location').textContent=zoneName(game.x,game.z);$('weather-status').textContent=clockText(game.weather.hour)+', '+({cloudy:'cloudy',rain:'rain',storm:'thunderstorm',snow:'snowstorm',clear:'light clouds'}[game.weather.type]);$('coordinates').textContent=`${Math.round(game.x)} E  /  ${Math.round(-game.z)} N`;if(ui.full&&game.mode==='playing')drawMiniMap();updateHud();lastHud=now;}
  game.frame++;requestAnimationFrame(frame);

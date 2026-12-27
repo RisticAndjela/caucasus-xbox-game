@@ -7,7 +7,7 @@ import {CAMP_LAMP} from './lights.js';
 const Q=Math.PI/2;
 /** What an object of the game looks like: model, size, height above the ground, second things beside it. */
 export const LOOKS={medical:[['medical',1.15,0,0,0]],water:[['thermos',1.35,0,0,0]],supply:[['cans',1.6,0,0,0]],camera:[['camera',1.7,0,0,0]],lamp:[['torch',1.5,0,0,0]],
- radio:[['radio',1.25,.34,0,0],['crate',1,0,0,0]],gear:[['crate',1.05,0,0,0],['axe',1,.0,.62,.1]],note:[['book',1.25,.44,0,0],['stool',1,0,0,0]],photo:[['cards',1.9,.02,0,0]],bag:[['bag',1.15,0,0,0]],map:[['book',1.4,.02,0,0]]};
+ radio:[['radio',1.25,.34,0,0],['crate',1,0,0,0]],gear:[['crate',1.05,0,0,0],['axe',1,.0,.62,.1]],note:[['book',1.25,.44,0,0],['stool',1,0,0,0]],photo:[['cards',1.9,.02,0,0]],bag:[['bag',1.15,0,0,0]],supper:[['stool',1,0,0,0],['plate',1,.44,.04,0],['candle',.9,.44,-.13,.10]],packs:[['bag',1.15,0,0,0],['bag',1.05,-.14,.9,-1.1],['bag',.95,-.27,-.7,-1.7]],map:[['book',1.4,.02,0,0]]};
 const furniture=i=>[
  ['bed',-3.0,-2.25,0,1],['rack',3.18,-1.2,-Q,1],['stove',2.95,2.9,.7,1],['chest',-3.15,1.7,Q,1],
  ...[[['table',2.9,.9,Q,1],['lantern',2.8,.6,.4,1.2,.8],['cans',3.0,1.2,1,1.3,.8],['chair',2.0,.9,-Q,1]],

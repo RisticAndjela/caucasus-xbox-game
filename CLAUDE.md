@@ -12,11 +12,13 @@ The aim is dread, not jumpscares. The watcher and the effects in `src/unease.js`
 
 ## Story
 
-Conversations are in `src/talk.js` (questions, hints, journal notes), decisions in `src/npcs.js` and `src/bonds.js`. Filip remembers falling last night; everyone remembers him from last autumn. No line may settle what he is. A new mission needs a hint in some person's `next` list, and so does a decision that is waiting with that person. When a choice opens another decision, `moreToSay` (`src/bonds.js`) offers it at once.
+Conversations are in `src/talk.js` (questions, hints, journal notes), decisions in `src/npcs.js` and `src/bonds.js`. Filip remembers falling last night; everyone remembers him from last autumn. The truth, told only at the very end (`src/ending.js`): one Filip falls every autumn, and every creature is one who fell in an earlier year. Before the end no text, sound or picture may say it; clues are left unexplained, and tests check their wording. A new mission needs a hint in some person's `next` list, and so does a decision that is waiting with that person. When a choice opens another decision, `moreToSay` (`src/bonds.js`) offers it at once.
 
-Clues that need no conversation, and the low doors that join the shelters, are in `src/winter.js` (props in `src/winter-geometry.js`). They tell of a hungry winter in the village and a man from the plane called Filip. Say it only by what was left behind and tidied up; never show the act, never say outright that he is this Filip. What happens inside the black fog is in `src/blackness.js`: whatever is in there is heard and never drawn, and no visit repeats before all the others have come.
+Clues that need no conversation, and the low doors that join the shelters, are in `src/winter.js` (props in `src/winter-geometry.js`). They tell of a hungry winter in the village and a man from the plane called Filip. Say it only by what was left behind and tidied up; never show the act; who that man was is said only at the end. What happens inside the black fog is in `src/blackness.js`: whatever is in there is heard and never drawn, and no visit repeats before all the others have come.
 
 ## Hiding
+
+What the earlier ones left is in `src/years.js` (objects, the face of a creature that lies down, the creature that knows him, the first call), knocking from inside empty houses in `src/doors.js`, the bed that somebody else has slept in in `src/bed.js`. `YEAR_NEEDS` are the clues Nino's book asks for; the book lays the table (`table_laid`), and sitting down starts the end. The end runs in its own mode, `ending`, saves before it starts, keeps Filip's things and can be played again. The remains on the creature's body are painted by `tools/people/remains.py`; run it once on a clean `color.jpg`, never twice.
 
 Wardrobes, breath and the search are in `src/hiding.js`; the creature's `search` state runs from `src/enemy.js`. The model is Outlast: Filip cannot win a fight. `SABRE_KILLS` in `src/combat.js` decides whether the sabre kills (false: it only puts a creature down for a while).
 

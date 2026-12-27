@@ -15,14 +15,19 @@ export const lookOut=h=>Math.atan2(OUT[h.side][0],-OUT[h.side][1]);
 export const BREATH_SECONDS=9,NEAR=13;
 export const INSIDE_LINES=['There are coats in here. One of them is warm.','There are fingernail marks on the inside of the door. They have been painted over, neatly.','Somebody has cut a gap in the boards, at the height of a child’s eyes, and then another at yours.','It smells of soap. A name has been sewn into the coat beside your face. It is yours.'];
 export const LONG_LINE='The coats behind you move over a little, to make room.';
-export function createHiding(){return {spot:null,breath:1,holding:false,spent:false,age:0,entered:0,moved:false};}
+// Sometimes somebody is already in there. He means well, and he knows how it is done.
+export const GUEST={enter:'“Quiet,” somebody whispers, right beside you. “They will hear us.”',listen:'A hand closes over your mouth. It is careful not to hurt you.',over:'“I ran, the first time,” he whispers. “You must not run from them. They only want to tell you something.”',calm:'“Is it still autumn?” he whispers. “I have been meaning to go home.”',out:'You hold the door open for him. There are only coats in there. One of them is yours.'};
+/** The first time something hunts him into a wardrobe he has been in before, and now and then after that. */
+export function isShared(h,hunted,known){return known?h.entered>0&&h.entered%5===0:hunted&&h.entered>0;}
+export function createHiding(){return {spot:null,guest:null,breath:1,holding:false,spent:false,age:0,entered:0,moved:false};}
 const HUNTING=new Set(['chase','windup','lunge','leap_prepare','leap_air','recovery','watch']);
-export function enterHideout(h,game,spot,sees=()=>false){
+export function enterHideout(h,game,spot,sees=()=>false,known=true){
+ const hunted=game.monsters.some(m=>(HUNTING.has(m.state)||m.state==='search')&&Math.hypot(m.x-game.x,m.z-game.z)<70);h.guest=isShared(h,hunted,known)?{help:2,said:false}:null;
  Object.assign(h,{spot,breath:1,holding:false,spent:false,age:0,moved:false});
  for(const m of game.monsters){const d=Math.hypot(m.x-game.x,m.z-game.z);m.sawEnter=HUNTING.has(m.state)&&d<22&&sees(m,d);m.suspicion=0;}
- return INSIDE_LINES[h.entered++%INSIDE_LINES.length];
+ const line=INSIDE_LINES[h.entered++%INSIDE_LINES.length];return h.guest?GUEST.enter:line;
 }
-export function leaveHideout(h,game){h.spot=null;h.holding=false;for(const m of game.monsters){m.sawEnter=false;m.suspicion=0;}}
+export function leaveHideout(h,game){h.spot=null;h.guest=null;h.holding=false;for(const m of game.monsters){m.sawEnter=false;m.suspicion=0;}}
 /** hold: the player is holding the sneak button. Returns 'gasp' when the air runs out. */
 export function advanceBreath(h,dt,hold){
  if(!h.spot)return null;h.age+=dt;
@@ -30,6 +35,7 @@ export function advanceBreath(h,dt,hold){
  h.holding=hold&&!h.spent&&h.breath>0;
  h.breath=Math.max(0,Math.min(1,h.breath+(h.holding?-dt/BREATH_SECONDS:dt/7)));
  if(h.holding&&h.breath<=0){h.holding=false;h.spent=true;return 'gasp';}
+ if(h.guest&&!h.guest.said&&h.age>9){h.guest.said=true;return 'guest';}
  if(h.age>38&&!h.moved){h.moved=true;return 'coats';}
  return null;
 }
@@ -45,10 +51,10 @@ export function advanceSearch(m,player,dt,go){
  const events=[],s=m.search,h=player.hiding,d=Math.hypot(m.x-player.x,m.z-player.z);
  if(!h?.spot){m.state='investigate';m.timer=5;m.targetX=player.x;m.targetZ=player.z;m.search=null;return events;}
  // While it walks, its own steps cover him. When it stops, it listens for breath.
- const heard=h.holding||s.wait<=0||d>7.5?0:(d<4.2?.55:.30)*(player.lightMode?1.6:1);
+ const heard=h.guest?.help>0||h.holding||s.wait<=0||d>7.5?0:(d<4.2?.55:.30)*(player.lightMode?1.6:1);
  m.suspicion=Math.max(0,Math.min(1,(m.suspicion||0)+(heard?heard:-.05)*dt));
  if(m.suspicion>=1){m.sawEnter=true;m.state='chase';m.search=null;m.lastX=player.x;m.lastZ=player.z;events.push({type:'found'});return events;}
- if(s.wait>0){s.wait-=dt;if(s.wait<=0){s.step++;s.leg=0;if(s.step>=ROUND.length){m.state='retreat';m.timer=18;m.search=null;m.searchCooldown=70;const n=d||1;m.targetX=m.x+(m.x-player.x)/n*90;m.targetZ=m.z+(m.z-player.z)/n*90;events.push({type:'search_over'});}}return events;}
+ if(s.wait>0){s.wait-=dt;if(s.wait<=0){if(h.guest?.help>0)h.guest.help--;s.step++;s.leg=0;if(s.step>=ROUND.length){m.state='retreat';m.timer=18;m.search=null;m.searchCooldown=70;const n=d||1;m.targetX=m.x+(m.x-player.x)/n*90;m.targetZ=m.z+(m.z-player.z)/n*90;events.push({type:'search_over'});}}return events;}
  const to=searchPoint(m,player);s.leg+=dt;
  if(Math.hypot(to.x-m.x,to.z-m.z)<.7||s.leg>6){s.wait=LISTEN_SECONDS;m.heading=Math.atan2(player.x-m.x,-(player.z-m.z));events.push({type:'listen',distance:d});}
  else go(to.x,to.z,s.step<1?4.2:2.1);

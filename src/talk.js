@@ -2,14 +2,15 @@
 // some answers give him something new to ask somebody else about.
 //
 // The thread that runs through all of it: Filip remembers falling last night.
-// Everyone here remembers him from last autumn. Nobody explains it, and no line
-// may ever settle what he is.
+// Everyone here remembers him from last autumn. The reason is that another Filip
+// falls every year (years.js). Nobody says so before the end of the game.
 //
 // A topic: label (what Filip asks), text (the answer), note (what he writes
 // down), when(c) (only offered if true), flag (mission progress), pin (marked on
 // his map). Topics are asked once; "what next" is always there and follows the
 // missions.
-const LANE={x:-500,z:276};
+import {readyForBook,SUPPER} from './years.js';
+const LANE={x:-500,z:276},SUPPER_PIN={x:SUPPER.x,z:SUPPER.z,name:'The table'};
 export const TALK={
  nino:{
   topics:[
@@ -18,10 +19,13 @@ export const TALK={
    {id:'plane',label:'Ask whether she saw the plane come down',text:'“Last night?” Nino shakes her head. “We heard a plane in the autumn. By the time the men could go up there, it had snowed.”\n\nShe looks at your boots, and then at your face, for slightly too long. “They did not find anybody to bring home.”',note:'no plane came down last night. One came down in the autumn.',flag:'heard_plane'},
    {id:'name',when:c=>c.heard('nino.plane')||c.heard('ana.plane'),label:'“How does everybody here know my name?”',text:c=>'“It is written down,” says Nino, and is sorry at once.\n\n'+(c.stage('vakho')==='refused'?'“The shepherd kept a book. He has gone, and he left it on my step.”':'“The shepherd on the trail keeps a book. Ask him to show you. No. Do not ask him. If he offers, look at the last page only.”'),note:'my name is written in the shepherd’s book.'},
    {id:'page',when:c=>c.heard('nino.name')&&c.stage('vakho')==='refused'&&!c.flag('heard_book'),label:'Ask to see the book',text:'She opens it for you at the ribbon. One name for every autumn, all in the same patient handwriting.\n\nLast autumn it is Filip.\n\n“It is a common name,” says Nino.',note:'the name for last autumn is Filip.',flag:'heard_book'},
+   {id:'autumns',first:true,when:c=>!c.flag('year_book')&&c.flag('heard_book')&&readyForBook(c.flag),label:'“Who was it the autumn before that?”',text:'Nino turns back one page, and lays her hand flat across it. She is not quick enough.\n\nThe autumn before, it is Filip. The ink is browner.\n\n“You must be hungry,” says Nino. She has tears in her eyes, and she is smiling. “We have laid a place for you. Out there, where you came down. It will be warm. Everybody is going to be there.”',note:'the autumn before last, the name was Filip as well. They have laid a place for me, where I came down.',flag:'year_book',pin:SUPPER_PIN},
    {id:'winter',when:c=>c.flag('winter_table')||c.flag('winter_letter'),label:'Ask what they ate that winter',text:'Nino does not pretend not to understand. She only looks to see where the child is.\n\n“He was so kind about it,” she says. “The first night, he asked us if we had enough.”\n\nShe straightens your collar. “And when the thaw came, somebody knocked. Twice, like a person. What would you have done? We laid another place.”',note:'she did not deny what they ate. She said that he was kind about it, and that in the thaw he knocked.'},
    {id:'gio',when:c=>c.heard('dato.gio'),label:'Ask about Dato’s brother',text:'“Gio went up three winters ago to look for the shepherd’s boy. He was the only one who offered.”\n\nShe lowers her voice. “Dato still cooks for two. We let him. Some mornings both plates are empty.”',note:'Gio went to look for the shepherd’s boy and did not return. Some mornings both of Dato’s plates are empty.'},
    {id:'home',when:c=>c.story('elene')==='safe',label:'Ask how Elene is',text:'“She is asleep. She sleeps with her eyes open now. Children do that, after a fright.”\n\nBehind her, the table is set for three. “She keeps asking me who the other girl is.”',note:'Elene sleeps with her eyes open, and asks about another girl.'}],
   next:[
+   [c=>c.flag('table_laid')&&!c.flag('ended'),'“You will come, won’t you? It is getting cold.” She does not say whether she means the food.'],
+   [c=>c.flag('heard_book')&&readyForBook(c.flag)&&!c.flag('year_book'),'She sees you looking at the book. “Ask me,” she says. “I would rather that you asked.”'],
    [c=>!c.flag('elene_found'),'“Look below the houses, on the side of the grove. When she is frightened she hides where she can still see our door.”'],
    [c=>!c.flag('nino_reunited'),'“You have seen her? Tell me. Please, say it.”'],
    [c=>!c.flag('camera'),'“A photographer left his camera on the ground between our houses. None of us will touch it. It still makes the sound.”'],
@@ -40,6 +44,8 @@ export const TALK={
    {id:'shepherd',when:c=>c.heard('nino.name')||!!c.stage('vakho'),label:'Ask about the shepherd',text:'“Every autumn he comes down and counts us. Every spring we are all still here. Nobody asks him how he does it.”\n\nHe turns his collar out to show you the stitching. “He mended my coat, the winter Gio went. He wept the whole time. I have never known what to do about that.”',note:'Vakho counts the village every autumn. He wept while he mended Dato’s coat.'},
    {id:'quiet',when:c=>c.stage('vakho')==='named',label:'Ask why it is so quiet now',text:'“Because it has been fed,” says Dato.\n\nHe turns to you with real gratitude, and then he understands who he is looking at. “Whose name was it?” And quickly: “No. Do not. Let me be grateful.”',note:'it is quiet because of the name I gave.'}],
   next:[
+   [c=>!c.flag('year_marks'),'“If they knock from inside a house, knock back. The same number, no more and no fewer. They are only lonely.” He counts something on his fingers. “There are three of them.”'],
+   [c=>c.flag('years')&&!c.flag('year_jackets'),'“Somebody does the washing, just outside the village, beside the trail. Every autumn there is one more jacket on the line.”'],
    [c=>!c.flag('bag'),'“Irakli dropped his bag by the trail, beyond the grove, near where the shepherd stands. There was medicine in it.”'],
    [c=>!c.flag('camera'),'“The camera is between the houses, a few steps from here. Look at the last picture. Then tell me it was only the light.”'],
    [c=>!c.flag('knock_three')||!c.flag('knock_two'),'“Sleep in a shelter. When somebody knocks, count before you answer. Count before you do anything.”'],
@@ -58,6 +64,8 @@ export const TALK={
    {id:'gone',when:c=>c.victim('ana'),label:'Ask where Ana is',text:'“In the trees,” says Luka. “She has been calling me since it got dark. She has thought of some very good reasons.”\n\nHe has pushed tape into his ears. He has been reading your lips.',note:'Ana is gone. He can hear her calling, and he will not answer.'},
    {id:'fight',label:'Ask how to fight one',text:'“Face it. Three quick cuts, or two with your whole weight. That puts it down. It does not keep it down. If it has hold of you, do not pull. Hit.”\n\n“If it leans back, it is about to jump to where you are going. So go somewhere else.” He nearly smiles. “And throw a stone. It cannot help looking. That is the only human thing about it.”',note:'three quick cuts or two heavy ones put it down for a while. It gets up again. When it leans back, change direction. A thrown stone always draws it.'}],
   next:[
+   [c=>c.flag('years')&&!c.flag('year_face'),'“If you want to see one from close by, put it down first. Or stand quite still when it stops. Sometimes they stop.” He frowns. “I do not know why they stop.”'],
+   [c=>c.flag('years')&&!c.flag('year_bag'),'“That pack of yours. There is one just like it lying in the grass, along the trail to the west, past the stage. I thought that you had thrown it away.”'],
    [c=>!c.flag('camp'),'“Put your things down at the camp first. If something happens to you, this is where we would carry you.”'],
    [c=>!c.flag('horse_led'),'“If you need a shelter, calm the horse and let it lead you. Just do not follow it a second time.”'],
    [c=>!c.flag('bunker'),'“There is a concrete shelter just north of the camp. They never go inside. I do not know who built it, or how they knew.”'],
@@ -118,10 +126,14 @@ export const TALK={
    {id:'dog',label:'Ask why his dog keeps away from you',text:'“Do not be offended. He is polite to strangers.” Vakho whistles. The dog lies down where it is.\n\n“He would not go near my son either. Afterwards.”',note:'his dog keeps away from me. It kept away from his son, too, afterwards.'},
    {id:'levan',when:c=>c.flag('walk_out'),label:'Ask what happened to his son',text:'“Levan. He comes to the fold on some nights, and asks me to let him in. He has not grown.”\n\n“He says all the right things. He remembers his mother.” Vakho looks after his sheep. “He knocks three times. I taught that boy to knock.”',note:'his son Levan still comes to him at night. He knocks three times.'},
    {id:'book',when:c=>c.heard('nino.name')&&!c.flag('heard_book'),label:'Ask to see the last page of his book',text:'He is not surprised. He holds it so that you have the light.\n\nOne name for every autumn, in the same patient handwriting. Last autumn it is Filip.\n\n“It is a common name,” says Vakho, and closes the book very gently, so as not to catch your fingers.',note:'the name for last autumn is Filip.',flag:'heard_book'},
+   {id:'autumns',first:true,when:c=>!c.flag('year_book')&&c.flag('heard_book')&&readyForBook(c.flag),label:'“Turn back one page.”',text:'Vakho looks at you for a long time. Then he turns the page.\n\nThe autumn before, it is Filip. The handwriting is younger.\n\nHe does not let you turn the next one. “Not before you have eaten,” he says. “There is a place laid for you, where you came down. We always lay it there.” He straightens your collar with both hands. “You were such a polite boy. All of you.”',note:'he turned back one page in his book, and the name there was Filip, too. They have laid a place for me, where I came down.',flag:'year_book',pin:SUPPER_PIN},
    {id:'weights',when:c=>c.flag('winter_scale'),label:'“Why did you write down what they weighed?”',text:'“So that nobody can ever say that it was for nothing.” He finds the line without having to look for it.\n\n“Thirty-one. That was four days. I did not eat, those four days. I wrote it down.” His finger moves on. “Seventy-one. That lasted until March. There were nine children in the village, Filip, and in the spring there were still nine.”\n\nHe closes the book. “Would you like to know how many there are in the valley where nobody keeps a book?”',note:'the numbers beside the names are weights. He says that every child in the village lived.'},
    {id:'sent',when:c=>c.flag('heard_book')&&c.flag('heard_sent'),label:'“What am I?”',text:'He takes a long time over it. You can see that he would like to tell you the truth, and that he does not have it.\n\n“You walked down, and we were glad. Nobody wanted to be the one to ask.” He unwinds his scarf and puts it round your neck. “You are shivering. So you must be somebody.”',note:'I asked him what I am. He gave me his scarf.'},
    {id:'sister',when:c=>c.heard('tamar.brother'),label:c=>c.stage('vakho')==='named'?'“She was your sister.”':'“Tamar is your sister.”',text:c=>c.stage('vakho')==='named'?'“Yes,” says Vakho.\n\nHe waits, in case there is anything else that you would like to know.':'“My little sister. She could never bear to see anyone leave.” He smiles at some memory. “I send her the ones I cannot bring myself to write down.”\n\nThe smile stays where it is. “It has to be somebody’s name, Filip.”',note:'he knew what he was asking. Tamar is his sister.'}],
   next:[
+   [c=>c.flag('table_laid')&&!c.flag('ended'),'“Go and sit down, Filip. Nobody is going to hurt you. Nobody ever has, not at the table.”',SUPPER_PIN],
+   [c=>c.flag('heard_book')&&readyForBook(c.flag)&&!c.flag('year_book'),'“You want to see the page before,” says Vakho. “Then ask me for it. I will not offer.”'],
+   [c=>c.flag('years')&&!c.flag('year_stone'),'“There is a stone beside the trail, on the way to where you woke up. I cannot read what it says. I have never dared to ask whose hand it is.”'],
    [c=>!c.stage('vakho'),'“Take the bell or do not take it. But decide.”'],
    [c=>['bell','nobell'].includes(c.stage('vakho')),'“First there is something that I have to ask of you,” says Vakho. “It is about my son. Hear me out, and then go wherever you like.”'],
    [c=>c.flag('walk_open')&&!c.flag('walk_out'),'“The mouth of the lane is on the south side of the grove. In, to the last tree, and out. Keep your eyes on where you are going.”',LANE],
@@ -167,14 +179,14 @@ export const TOPICS_SHOWN=3;
 /** What Filip can ask this person now: up to three questions, then "what next". */
 export function talkTopics(game,who){
  const talk=TALK[who];if(!talk)return [];const c=talkContext(game);
- const list=talk.topics.filter(t=>!c.heard(who+'.'+t.id)&&(!t.when||t.when(c))).slice(0,TOPICS_SHOWN).map(t=>({id:t.id,label:said(t.label,c)}));
+ const list=talk.topics.filter(t=>!c.heard(who+'.'+t.id)&&(!t.when||t.when(c))).sort((a,b)=>!!b.first-!!a.first).slice(0,TOPICS_SHOWN).map(t=>({id:t.id,label:said(t.label,c)}));
  if(talk.next.some(([when])=>when(c)))list.push({id:'next',label:'Ask what to do next'});
  return list;
 }
 /** Asks one question. Remembers it, and returns the answer with anything it sets off. */
 export function askTopic(game,who,id){
  const c=talkContext(game),talk=TALK[who];if(!talk)return null;
- if(id==='next'){const hint=talk.next.find(([when])=>when(c));return hint?{text:hint[1],pin:hint[2]?{...hint[2],name:'The lane'}:null}:null;}
+ if(id==='next'){const hint=talk.next.find(([when])=>when(c));return hint?{text:hint[1],pin:hint[2]?{name:'The lane',...hint[2]}:null}:null;}
  const topic=talk.topics.find(t=>t.id===id);if(!topic||c.heard(who+'.'+id)||(topic.when&&!topic.when(c)))return null;
  const answer={text:said(topic.text,c),flag:topic.flag,pin:topic.pin&&!topic.pinned?.(c)?topic.pin:null};
  game.talk.heard.push(who+'.'+id);return answer;

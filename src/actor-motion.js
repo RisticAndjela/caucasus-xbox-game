@@ -19,13 +19,13 @@ export function motionPose(m){
  return {frame:start+i,nextFrame:start+(i+1)%length,blend:Math.max(0,t-Math.floor(t+1e-6))};
 }
 // It stands to wander and to look. To come closer it goes down on its hands.
-const STANDING=new Set(['roam','watch','transforming','emerging','mimic','revealing','dead']);
+const STANDING=new Set(['roam','watch','transforming','emerging','mimic','revealing','dead','knows']);
 export const CREATURE_STRIDE=1.3,CREATURE_CRAWL=12;
 export function creatureStands(state){return STANDING.has(state);}
 export function advanceCreature(m,dt){
- const g=m.motion||(m.motion={...createMotion(),x:m.x,z:m.z,fall:0}),moved=Math.hypot(m.x-g.x,m.z-g.z),standing=creatureStands(m.state);g.x=m.x;g.z=m.z;
+ const g=m.motion||(m.motion={...createMotion(),x:m.x,z:m.z,fall:0}),moved=Math.hypot(m.x-g.x,m.z-g.z),lies=m.state==='dead'||(m.state==='stunned'&&!!m.down),standing=lies||creatureStands(m.state);g.x=m.x;g.z=m.z;
  // The strides stay below a blur when it runs; a jump across the map is not a step.
  const speed=dt>0&&moved<2?moved/dt:0,rate=Math.min(speed/CREATURE_STRIDE,standing?1.7:2.7);
- g.fall=m.state==='dead'?Math.min(1,g.fall+dt*1.8):0;
- return advanceMotion(g,{base:standing?0:CREATURE_CRAWL,walking:speed>.25&&m.state!=='dead'&&m.state!=='leap_air',cycles:rate*dt},dt);
+ g.fall=lies?Math.min(1,g.fall+dt*1.8):Math.max(0,g.fall-dt*2.4);
+ return advanceMotion(g,{base:standing?0:CREATURE_CRAWL,walking:speed>.25&&!lies&&m.state!=='leap_air',cycles:rate*dt},dt);
 }

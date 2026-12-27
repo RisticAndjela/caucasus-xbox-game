@@ -10,6 +10,7 @@ export const VISITS={
  breath:{seconds:24,after:'It thins. The back of your jacket is wet.'},
  many:{seconds:22,after:'When it lifts, your boots have been tied again. With your father’s knot.'},
  feeding:{seconds:25,after:'Where it was sitting there is a plate. It has left you half.'},
+ hand:{seconds:26,after:'The hand opens. There is nobody there. In the mud there is one line of footprints, and it is yours.'},
  child:{seconds:26,after:'It goes on humming as it leaves. It knows the second verse.'},
 };
 export const VISIT_IDS=Object.keys(VISITS);
@@ -17,6 +18,8 @@ export const CALLS={
  any:['“Filip. Over here. I have the light.”','“You are going the wrong way. Come to me.”','“Please. It is standing right behind you.”'],
  station:['“Filip? It is Maia. I came back for the map.”','“I cannot see you. Say my name, and I will come.”','“Say anybody’s name.”'],
 };
+export const HAND=['Somebody takes your hand. It knows the way.','It waits for you. It is squeezing your fingers, one after the other.','“You always let go,” somebody says.'];
+const HAND_PACE=5.2,HAND_FAR=62;
 export const TOUCHES=['Something takes your hand, turns it over, and finds the scar.','Fingers close around your wrist, quite gently, and begin to count.','Something does up the top button of your jacket for you.','A cheek is laid against yours. It is trying to find out how that feels.'];
 export function createBlackness(){return {visit:null,used:[],touches:0};}
 const unit=(x,z)=>{const m=Math.hypot(x,z)||1;return [x/m,z/m];};
@@ -25,13 +28,16 @@ export function panOf(game,x,z){const [dx,dz]=unit(x-game.x,z-game.z);return dx*
 export function nextVisit(b,random=Math.random){
  let left=VISIT_IDS.filter(id=>!b.used.includes(id));
  if(!left.length){const last=b.used.at(-1);b.used=[last];left=VISIT_IDS.filter(id=>id!==last);}
+ // After the first fright comes the kind one.
+ if(b.used.length===1&&left.includes('hand')&&b.used[0]!=='child')return 'hand';
  return left[Math.floor(random()*left.length)];
 }
-export function beginVisit(b,game,{kind,calls='any',flag=null,random=Math.random}={}){
+export function beginVisit(b,game,{kind,calls='any',flag=null,lead=null,random=Math.random}={}){
  if(b.visit||game.inBunker||game.climb||game.grab)return null;
  const id=kind||nextVisit(b,random),angle=random()*TAU;if(!b.used.includes(id))b.used.push(id);
  const far=id==='voice'?17:id==='feeding'?14:9;
  b.visit={id,flag,calls,age:0,angle,distance:far,x:game.x+Math.sin(angle)*far,z:game.z-Math.cos(angle)*far,yaw:null,beat:0,line:0,moved:0,lit:0,lastX:game.x,lastZ:game.z,touched:false};
+ if(id==='hand'){const to=lead||{x:game.x+Math.sin(game.yaw)*100,z:game.z-Math.cos(game.yaw)*100},[dx,dz]=unit(to.x-game.x,to.z-game.z);Object.assign(b.visit,{x:game.x+dx*1.2,z:game.z+dz*1.2,dx,dz,far:Math.min(HAND_FAR,Math.max(12,Math.hypot(to.x-game.x,to.z-game.z)-4)),gone:0});}
  return b.visit;
 }
 /** Moves a visit on. Returns sounds, lines, a touch, and its end, for the game to perform. */
@@ -66,6 +72,14 @@ export function advanceVisit(b,game,dt){
   const d=Math.hypot(v.x-game.x,v.z-game.z);if(d>7.5&&beat(1.15))sound('chew',v.x,v.z,Math.min(1.3,10/d));
   if(d<=7.5&&!v.line){v.line=1;events.push({type:'line',text:'“There is some left,” it says, with its mouth full.'});}
   if(d<3.6)touch();
+ }else if(v.id==='hand'){
+  // He is led out. Whoever leads him stops when he stops, and does not mind.
+  if(!v.line){v.line=1;v.x=game.x+v.dx*1.2;v.z=game.z+v.dz*1.2;events.push({type:'line',text:HAND[0]});}
+  const d=Math.hypot(v.x-game.x,v.z-game.z),goes=d<3;v.moved=goes&&walked>0?0:v.moved+dt;
+  if(goes&&(d<1.6||walked>0)){const step=HAND_PACE*dt;v.x+=v.dx*step;v.z+=v.dz*step;v.gone+=step;if(beat(.52))sound('bare_step',v.x,v.z,.8);}
+  events.push({type:'lead',x:v.x+v.dx*6,z:v.z+v.dz*6});
+  if(v.line===1&&v.moved>5){v.line=2;events.push({type:'line',text:HAND[1]});sound('breath_near',v.x,v.z,.6);}
+  if(d>8)finish(HAND[2]);else if(v.gone>v.far)finish(VISITS.hand.after);
  }else{
   if(beat(6.2))events.push({type:'sound',name:'hum',pan:Math.sin(v.age*.4)*.8,volume:1});
   if(game.survival.lightMode===1)v.lit+=dt;

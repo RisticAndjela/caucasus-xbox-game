@@ -295,8 +295,9 @@ if(u_material>16.5&&u_material<17.5){vec3 p=v_local;float weave=(sin(p.x*900.0)*
 if(u_material>14.5&&u_material<15.5){color=mix(vec3(dot(color,vec3(.33))),color,.72);float grime=smoothstep(.30,.75,noise(v_world.xy*3.1+v_world.z*2.3)*.6+noise(v_world.zx*11.0)*.4);color*=v_color*(.44+.30*grime);rough=.55;shine=.35+.4*u_wet;occlusion=.55+.45*smoothstep(-.02,.35,v_local.y);}
  else if(u_material>12.5&&u_material<13.5){color*=v_color*.72;occlusion=v_color.g;float green=smoothstep(.50,.80,noise(v_world.xz*1.7+v_world.y*.9)*.5+noise(v_world.zy*5.0)*.25+.22*n.x+.45*exp(-max(v_local.y,0.0)*22.0));color=mix(color,vec3(.034,.046,.016)*(.6+.8*noise(v_world.xy*13.0+v_world.z*9.0)),green*.70);
   float wetness=clamp(.25+u_wet,0.0,1.0);color*=1.0-.40*wetness;rough=mix(.85,.45,wetness);shine=.3+.6*wetness;}
- // The creature's skin is black and running wet.
- if(u_wetSkin>.5){float slick=smoothstep(.35,.75,noise(vec2(v_uv.x*46.0,v_uv.y*17.0))*.6+noise(v_uv*130.0)*.4);color=color*.75+vec3(.0008);rough=mix(.50,.24,slick);shine=.28+.75*slick;}
+ // The creature's skin is black and running wet. What is blue in its picture is dry cloth, what is bright is metal (tools/people/remains.py).
+ if(u_wetSkin>.5){float slick=smoothstep(.35,.75,noise(vec2(v_uv.x*46.0,v_uv.y*17.0))*.6+noise(v_uv*130.0)*.4);float rag=smoothstep(.35,.60,(color.b-color.r)/(color.b+.0005)),wire=smoothstep(.30,.50,color.b);
+  color=mix(color*.75+vec3(.0008),vec3(dot(color,vec3(.33)))*vec3(1.35,1.42,1.62),rag);rough=mix(mix(.50,.24,slick),.93,rag);shine=mix(.28+.75*slick,.10,rag);metal=wire;rough=mix(rough,.28,wire);}
  // Steel, worn bright where hands and stones have been. The leather of the grip is not steel.
  if(u_material>11.5&&u_material<12.5){metal=smoothstep(.45,.55,v_color.r);float worn=noise(vec2(v_local.x*90.0,v_local.y*14.0))*.6+noise(vec2(v_local.x*31.0+v_local.y*70.0,v_local.y*5.0))*.4;color=mix(color,v_color*(.55+.55*worn),metal);rough=mix(.72,.46-.26*worn,metal);shine=.5;}
  // 18: blood, by how thick it lies: a brown film at the edge, nearly black and still wet where it stood. 19: those who lie in it.

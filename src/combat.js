@@ -23,7 +23,7 @@ export function advanceSwing(combat,player,monsters,dt,kills=SABRE_KILLS){
   const parry=m.state==='windup'&&m.timer>0;
   const enemyFacingPlayer=((-dx)*Math.sin(m.heading||0)-(-dz)*Math.cos(m.heading||0))/(dist||1);
   const surprise=!!player.crouched&&['roam','investigate','watch'].includes(m.state)&&enemyFacingPlayer<-.2;
-  m.health=Math.max(0,(Number.isFinite(m.health)?m.health:100)-spec.damage);m.stunRemaining=surprise?7:parry?4.5:spec.stun;const down=m.health<=0;m.state=down&&kills?'dead':'stunned';if(down&&!kills){m.health=100;m.stunRemaining=DOWN_SECONDS;}if(m.state==='dead'){m.deathRemaining=6;m.stunRemaining=0;}
+  m.health=Math.max(0,(Number.isFinite(m.health)?m.health:100)-spec.damage);m.stunRemaining=surprise?7:parry?4.5:spec.stun;const down=m.health<=0;m.state=down&&kills?'dead':'stunned';m.down=down&&!kills;if(down&&!kills){m.health=100;m.stunRemaining=DOWN_SECONDS;}if(m.state==='dead'){m.deathRemaining=6;m.stunRemaining=0;}
   if(dist>.001){m.x+=dx/dist*spec.knockback;m.z+=dz/dist*spec.knockback;}
   combat.lastResult=m.state==='dead'?'KILLED':down?'DOWN':surprise?'SURPRISE':parry?'PARRY':combat.kind==='heavy'?'HEAVY HIT':'HIT';hits++;
  }

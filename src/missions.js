@@ -1,6 +1,9 @@
 import {WINTER_FLAGS} from './winter.js';
+import {YEAR_FLAGS,YEAR_NEEDS} from './years.js';
+import {DOOR_FLAGS} from './doors.js';
+import {BED_FLAGS} from './bed.js';
 // Independent objectives; discoveries may happen in any order.
-export const MISSION_FLAGS=['bag','camera','camp','bunker','map','gear','tower_log','radio','signal_shelter','ridge','memory','elene_found','nino_reunited','rave','walk_open','walk_out','frame_1','frame_2','frame_3','knock_three','knock_two','debt_open','debt','horse_open','horse_led','horse_known','other_seen','other_elene','heard_plane','heard_book','heard_sent','station_out','rave_out',...WINTER_FLAGS,'plane_door'];
+export const MISSION_FLAGS=['bag','camera','camp','bunker','map','gear','tower_log','radio','signal_shelter','ridge','memory','elene_found','nino_reunited','rave','walk_open','walk_out','frame_1','frame_2','frame_3','knock_three','knock_two','debt_open','debt','horse_open','horse_led','horse_known','other_seen','other_elene','heard_plane','heard_book','heard_sent','station_out','rave_out',...WINTER_FLAGS,'plane_door',...YEAR_FLAGS,...DOOR_FLAGS,...BED_FLAGS,'wardrobe_shared'];
 export const MISSIONS=[
  {id:'last_night',title:'LAST NIGHT',description:'I fell from a plane last night. Look around the place where I woke up, then ask somebody whether they saw it come down. A lamp is burning at the camp in the south-east.',needs:['plane_door','heard_plane'],reward:{energy:1}},
  {id:'family',title:'A VOICE IN THE FOG',description:'Find Elene near the village and let Nino know where she is. The voices in the fog are not all human.',needs:['elene_found','nino_reunited'],reward:{medkit:1}},
@@ -19,6 +22,8 @@ export const MISSIONS=[
  {id:'debt',title:'A NAME FOR THE MOUNTAIN',opens:'debt_open',description:'Vakho keeps the village safe, and he told you how. Meet Tamar by the alpine lake, then go back to him and decide.',needs:['debt'],reward:{battery:1}},
  {id:'remember',title:'THE MAN WHO CAME BACK',opens:'heard_plane',description:'I fell last night, but they say the plane came down in the autumn. Keep asking. Nino knows why everybody here has heard my name, and there is a line in her song that she would not sing to me.',needs:['heard_plane','heard_book','heard_sent'],reward:{medkit:1}},
  {id:'winter',title:'THE LONG WINTER',opens:'winter',description:'Somebody has been laying things out along the trails, very tidily, with my name on them. A table, a scale, a letter, a seat. Find out what they ate here, the winter after the plane came down.',needs:['winter_table','winter_scale','winter_letter','winter_seat'],reward:{medkit:1,energy:1}},
+ {id:'years',title:'ONE EVERY AUTUMN',opens:'years',description:'I keep finding my own things, and they are older than I am. A backpack east of where I woke up, washing near the village, a stone on the trail to the silent grove. Somebody is knocking inside the empty houses, too; knock back as many times. And one of those creatures had something on it. I have to see its face from close by. When I have enough, I will ask to see the shepherd’s book again.',needs:YEAR_NEEDS,reward:{medkit:1,battery:1}},
+ {id:'supper',title:'A PLACE AT THE TABLE',opens:'table_laid',description:'They have laid a place for me, beside the spot where I woke up. I do not have to go. Everybody has been so kind about it.',needs:['ended'],reward:{energy:1}},
 ];
 // Later stories stay out of the journal until something has led to them.
 export function missionKnown(m,state){return !m.opens||state.flags.includes(m.opens)||state.completed.includes(m.id);}
@@ -30,6 +35,7 @@ export function syncMissions(game){
  const add=(condition,id)=>{if(condition&&!flags.includes(id))flags.push(id);};
  add(game.clues.includes('abandoned_bag'),'bag');add(game.clues.includes('camera'),'camera');add(game.clues.includes('tower_note'),'tower_log');
  add(items.some(o=>o.id==='camp_checkpoint'&&Math.hypot(game.checkpoint.x-o.x,game.checkpoint.z-o.z)<.1),'camp');
+ add(YEAR_NEEDS.some(id=>flags.includes(id)),'years');add(flags.includes('year_book'),'table_laid');
  add(game.survival.mapFragment,'map');add(game.survival.climbingGear,'gear');
  const newly=[];for(const mission of MISSIONS){if(done.includes(mission.id)||!mission.needs.every(id=>flags.includes(id)))continue;
   done.push(mission.id);for(const [item,count] of Object.entries(mission.reward))game.survival.inventory[item]=Math.min(99,game.survival.inventory[item]+count);newly.push(mission);

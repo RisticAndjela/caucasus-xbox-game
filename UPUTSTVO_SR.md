@@ -90,6 +90,16 @@ Pored staza stoji jedanaest tragova koji sami pričaju priču o jednoj zimi, bez
 - **Crna magla:** nešto je unutra, čuje se, ali se ne vidi. Ima šest različitih susreta i nijedan se ne ponavlja dok ne prođu svi ostali. Magla ne ubija, ali te dodirne ako pogrešiš. Pravila su zakucana na stub pored staze ka kampu. Sklonište je uvek prekida.
 - Stvorenja se smenjuju: jedno dođe po tebe, drugo čeka u ljudskom obliku, treće samo pređe stazu ispred tebe, a između njih dolazi crna magla.
 
+## Kucanje iznutra, lica i krevet
+
+- Prazna kuća ponekad zakuca iznutra. Na vratima odgovori istim brojem kucanja (E / RB) i otvoriće se. Ako pogrešiš, utihne, pa te kucanje čeka kod druge kuće.
+- Kad oboriš stvorenje, nakratko leži mirno. Priđi i pritisni E / RB da mu pogledaš lice.
+- Neko od njih ponekad stane i gleda te. Ako i ti stojiš mirno, možda će te pustiti. Ako potrčiš, juri te.
+- U skloništu te od druge posete može čekati prostrt krevet i topla supa.
+- U crnoj magli te neko može uzeti za ruku. Prati ga i izvešće te.
+- Jedan ormar je već zauzet.
+- Igra sada ima kraj. Do njega vodi dnevnik, napredak se sačuva pre njega i može da se igra ponovo.
+
 ## Dan, noć i vremenske prilike
 
 - Jedan ceo ciklus dana i noći traje **30 minuta aktivnog igranja**; igra počinje oko 14:00. Sat se vidi kad uđeš u novi kraj, i staje dok je igra pauzirana ili otvoren meni. Svetlost neba i okruženja prati svitanje, dan, zalazak i noć.
