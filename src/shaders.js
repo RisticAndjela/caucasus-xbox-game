@@ -451,7 +451,7 @@ void main(){vec2 off=v_uv-.5;float edge=dot(off,off);halo=texture2D(u_glow,v_uv)
 #endif
  // The grade: shadows and lights are tinted apart, by the weather and the hour (atmosphere.js).
  float l=luma(c);c=mix(vec3(l),c,u_color);c=mix(c*u_shade,c*u_light,smoothstep(.12,.72,l));c=mix(c,c*c*(3.0-2.0*c),u_contrast);
- if(u_vision>1.5){l=pow(l,.8);c=vec3(l*.34,l*1.12+.03,l*.42);}
+ if(u_vision>1.5){l=pow(l,u_vision>2.5?.52:.8);c=vec3(l*.34,l*1.12+.03,l*.42);}
  c*=1.0-edge*mix(.25,.45,max(u_night,u_dread));
  float grain=hash(floor(v_uv/u_texel)+fract(u_time*.37)*917.0)-.5;c+=grain*mix(.026,.042,u_night)*(u_vision>1.5?2.4:1.0)*(1.0-l*.6);gl_FragColor=vec4(c,1.0);}`;
 

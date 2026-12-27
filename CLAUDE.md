@@ -24,6 +24,10 @@ What the earlier ones left is in `src/years.js` (objects, the face of a creature
 
 No long empty walks: `src/path.js` leaves something beside the trail ahead, with a decision, when nothing has happened for a while and nothing unseen lies ahead (`somethingAhead` in `src/game.js`). The low doors (`WAYS`, `UNKNOWN` in `src/winter.js`) lead to the far places first. Do not answer boredom with more creatures.
 
+Who is lying: `src/liars.js` (four versions of the hungry winter, the evidence that ends each lie, whom Filip believes and how that person helps). Nino, Vakho and Dato lie, Tamar does not. Never say in the game which one lies before he has shown the evidence. The deciding must stay possible when Dato is dead or Vakho or Tamar is gone.
+The camera: `src/viewfinder.js`, three places where it shows who stood there. It helps a mission now and then and is not a mechanic of its own.
+The whole story must add up: `src/truth.js` holds it in order, one line per fact, each with what proves it and a question that says where to look. A new or changed fact goes there and into `NOVELA_SR.md` in the same commit. The last line is known only after the ending.
+
 Wardrobes, breath and the search are in `src/hiding.js`; the creature's `search` state runs from `src/enemy.js`. The model is Outlast: Filip cannot win a fight. `SABRE_KILLS` in `src/combat.js` decides whether the sabre kills (false: it only puts a creature down for a while).
 
 ## Rules that are easy to break

@@ -10,10 +10,12 @@
 // his map). Topics are asked once; "what next" is always there and follows the
 // missions.
 import {readyForBook,SUPPER} from './years.js';
+import {VERSIONS} from './liars.js';
 const LANE={x:-500,z:276},SUPPER_PIN={x:SUPPER.x,z:SUPPER.z,name:'The table'};
 export const TALK={
  nino:{
   topics:[
+   VERSIONS.nino,
    {id:'song',label:'Ask her about the song',text:'“It is what we sing so that children will stay indoors. The mountain keeps its own.” She sings it under her breath, without the end.\n\n“There is a second line. We do not sing that one to children.”',note:'the song about the mountain has a second line that she would not sing.'},
    {id:'second',when:c=>c.flag('other_seen'),label:'“It sends one back.” Ask her what that means',text:'Nino puts the lantern down.\n\n“Who sang you that?” She does not wait for an answer. “There was a year when a man walked down off the mountain by himself. Everyone was so happy. His mother had already buried him, you see. She set the table, and he sat down, and he knew all our names.”\n\n“He was very kind,” says Nino. “He was never once cold.”',note:'“it sends one back.” A man once walked down after his mother had buried him.',flag:'heard_sent'},
    {id:'plane',label:'Ask whether she saw the plane come down',text:'“Last night?” Nino shakes her head. “We heard a plane in the autumn. By the time the men could go up there, it had snowed.”\n\nShe looks at your boots, and then at your face, for slightly too long. “They did not find anybody to bring home.”',note:'no plane came down last night. One came down in the autumn.',flag:'heard_plane'},
@@ -36,6 +38,7 @@ export const TALK={
  },
  dato:{
   topics:[
+   VERSIONS.dato,
    {id:'bell',label:'Ask who rang the bell the third time',text:'“We ring twice, so that people will know it is people. I pulled the rope twice, and I let go of it.”\n\nHe shows you his palms. The rope has burned them. “Then it went down again. Slowly. The way you do a thing when you are learning it.”',note:'people ring twice and knock twice. Something else is learning how.'},
    {id:'gio',label:'Ask about his brother',text:'“Gio. He is late, that is all. Seven winters.”\n\n“Some nights there are two knocks on the wall, and by the time I am on my feet he has gone. I am slow now. He goes from shelter to shelter.” He takes hold of your sleeve. “If you are in one of them, and it is two, please. You answer.”',note:'if there are two knocks at a shelter, it may be his brother Gio. He asked me to answer.'},
    {id:'mutton',when:c=>c.flag('winter_letter')||c.flag('winter_scale'),label:'“What was on the table, that winter?”',text:'“Mutton,” says Dato, before you have finished. “It was mutton.”\n\nHe says it to the bell, and to his hands, and to the second plate. He has evidently been saying it for a long time.\n\nThen he leans toward you, breathes in, and closes his eyes. “You still smell of the salt,” he says. He is ashamed at once. His mouth is watering.',note:'“It was mutton.” Then he said that I still smell of the salt.'},
@@ -64,6 +67,8 @@ export const TALK={
    {id:'gone',when:c=>c.victim('ana'),label:'Ask where Ana is',text:'“In the trees,” says Luka. “She has been calling me since it got dark. She has thought of some very good reasons.”\n\nHe has pushed tape into his ears. He has been reading your lips.',note:'Ana is gone. He can hear her calling, and he will not answer.'},
    {id:'fight',label:'Ask how to fight one',text:'“Face it. Three quick cuts, or two with your whole weight. That puts it down. It does not keep it down. If it has hold of you, do not pull. Hit.”\n\n“If it leans back, it is about to jump to where you are going. So go somewhere else.” He nearly smiles. “And throw a stone. It cannot help looking. That is the only human thing about it.”',note:'three quick cuts or two heavy ones put it down for a while. It gets up again. When it leans back, change direction. A thrown stone always draws it.'}],
   next:[
+   [c=>c.flag('liars_open')&&!c.flag('lies_known'),'“If somebody lies to you, do not argue with them,” says Luka. “Put something in front of them, and wait. It works on my mother.”'],
+   [c=>c.flag('lies_known')&&!c.flag('trusted'),'“You have been talking to them,” says Luka. “Sit down. Tell me all of it, and tell me whom you believe.”'],
    [c=>c.flag('years')&&!c.flag('year_face'),'“If you want to see one from close by, put it down first. Or stand quite still when it stops. Sometimes they stop.” He frowns. “I do not know why they stop.”'],
    [c=>c.flag('years')&&!c.flag('year_bag'),'“That pack of yours. There is one just like it lying in the grass, along the trail to the west, past the stage. I thought that you had thrown it away.”'],
    [c=>!c.flag('camp'),'“Put your things down at the camp first. If something happens to you, this is where we would carry you.”'],
@@ -82,6 +87,7 @@ export const TALK={
    {id:'voice',when:c=>c.flag('knock_three'),label:'Tell her that you heard her outside the shelter',text:'“I have not left the camp.” She thinks about it longer than you would like.\n\n“What did I want?” she asks. And then, quietly: “Did I sound cold?”',note:'the voice outside the shelter was not hers. She asked me if it had sounded cold.'},
    {id:'luka',when:c=>c.heard('luka.count'),label:'Ask about Luka’s counting',text:'“He goes from bed to bed and touches every head. I pretend to be asleep.”\n\n“Last night he counted me, and then he went on to the bed next to mine. It has been empty for a week.” She will not look at it. “He said ‘twelve’, and he sounded so relieved.”',note:'at night Luka counts somebody in a bed that is empty.'}],
   next:[
+   [c=>c.flag('lies_known')&&!c.flag('trusted')&&c.victim('luka'),'“Tell me what they said to you,” says Ana. “All of it. And then tell me whom you believe.”'],
    [c=>!c.flag('camp'),'“Leave something of yours at the camp. That way we will know where to bring you back to.”'],
    [c=>!c.flag('gear'),'“You need climbing gear for the ridge. Ours is at the weather station, beside the trail north-east of here. We left in a hurry.”'],
    [c=>c.flag('ridge')&&!c.flag('winter_seat'),'“The plane is past the summit cross, a little to the west. Somebody has been taking it apart. Only the inside.”'],
@@ -123,6 +129,7 @@ export const TALK={
  },
  vakho:{
   topics:[
+   VERSIONS.vakho,
    {id:'dog',label:'Ask why his dog keeps away from you',text:'“Do not be offended. He is polite to strangers.” Vakho whistles. The dog lies down where it is.\n\n“He would not go near my son either. Afterwards.”',note:'his dog keeps away from me. It kept away from his son, too, afterwards.'},
    {id:'levan',when:c=>c.flag('walk_out'),label:'Ask what happened to his son',text:'“Levan. He comes to the fold on some nights, and asks me to let him in. He has not grown.”\n\n“He says all the right things. He remembers his mother.” Vakho looks after his sheep. “He knocks three times. I taught that boy to knock.”',note:'his son Levan still comes to him at night. He knocks three times.'},
    {id:'book',when:c=>c.heard('nino.name')&&!c.flag('heard_book'),label:'Ask to see the last page of his book',text:'He is not surprised. He holds it so that you have the light.\n\nOne name for every autumn, in the same patient handwriting. Last autumn it is Filip.\n\n“It is a common name,” says Vakho, and closes the book very gently, so as not to catch your fingers.',note:'the name for last autumn is Filip.',flag:'heard_book'},
@@ -146,12 +153,16 @@ export const TALK={
  },
  tamar:{
   topics:[
+   VERSIONS.tamar,
    {id:'others',when:c=>c.stage('tamar')==='drank'||c.stage('tamar')==='released',label:'Ask who the others are',text:'“A photographer. Three big boys from the camp, such good manners. A cook’s son.” She counts them on her fingers, fondly.\n\n“They are resting,” says Tamar. The lake is very still.',note:'Irakli, the three wrestlers and the cook’s boy all came to her fire. “They are resting.”'},
    {id:'brother',when:c=>!!c.stage('vakho'),label:'Ask whether she knows the shepherd',text:'“Vakho is my brother. He sends me the ones he likes.”\n\nShe pokes at the fire. “He tells everyone that he has no choice. I tell everyone that they can go whenever they want. We were raised very strictly. We do not like to lie.”',note:'Vakho is her brother. He sends her the people he likes.'},
    {id:'you',when:c=>!!c.stage('tamar'),label:'“Do you know me?”',text:'“Of course. You left your boots here in the autumn.” She looks down at the ones you are wearing. “I am so glad that you came back for them.”',note:'she says I left my boots with her in the autumn. I am wearing them.'},
    {id:'letter',when:c=>c.flag('winter_letter'),label:'Show her the letter that was not sent',text:'“That is my handwriting,” says Tamar. She is glad to have it back.\n\n“I nursed him. He mended so beautifully. That was the worst thing about it: I was good at it.” She folds the letter small. “Now I make everybody well, and I do not let them go home. Nobody has ever been eaten at my fire. You can say what you like about me, but you cannot say that.”',note:'she wrote the letter. She nursed the man from the plane until he was well enough.'},
    {id:'lake',label:'Ask why she lives by the lake',text:'“It does not freeze. Everything else does, up here, but not the lake. Put your hand in, it is quite warm.”\n\nYou do not put your hand in.\n\n“No,” says Tamar. “Good.”',note:'the lake never freezes. She was glad that I did not touch it.'}],
   next:[
+   [c=>c.flag('say_tamar')&&!c.flag('lie_vakho')&&!c.flag('winter_sledge')&&c.stage('vakho')!=='refused','“My brother pulled the sledge,” says Tamar. “It is still lying up there, below the northern summit. Go and read what is written on it, and then ask him again whether the man was dead.”'],
+   [c=>c.flag('say_tamar')&&!c.flag('lie_nino')&&!c.flag('winter_letter'),'“I wrote it all down once,” says Tamar, “and then I did not know whom to send it to. It is in a box, beside the trail to the camp. You may show it to Nino. She will not want to see it.”'],
+   [c=>c.flag('say_tamar')&&!c.flag('lies_known')&&!c.flag('shot_table'),'“Dato was there,” says Tamar. “He will tell you that he was not. The photographer’s camera is still lying in the village. It has always seen more than people do. Take it to the table in the trees.”'],
    [c=>!c.flag('bunker'),'“There is a shelter a little to the south-west of me. It is dry. I would rather that you stayed here, but it is dry.”'],
    [c=>c.stage('vakho')==='debt','“My brother is waiting for you. Whatever he asks, he will be sorry about it. He is always sorry.”'],
    [c=>!c.flag('knock_three')||!c.flag('knock_two'),'“At night, in the shelter, count. Two is somebody. Three is not. If it is three, let it talk. It gets lonely, and then it goes.”'],

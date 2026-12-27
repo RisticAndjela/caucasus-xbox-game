@@ -83,6 +83,7 @@ Press J, or open the map and press Y, to see objectives, progress and rewards. M
 - **The Man Who Came Back:** opens once someone has told you about the plane. Keep asking people about it, about your name and about the song. Reward: one first-aid kit.
 - **A Mountain Remembered:** inspect the Gran Paradiso photograph near the beginning. It turns up twice more, on the trail to the village and on the summit, and is not quite the same. Reward: one energy bar.
 - **The Long Winter:** opens at the first of four things that somebody has laid out along the trails: a table, a scale, a letter and a seat. Reward: one first-aid kit and one energy bar.
+- **Four Stories:** Nino, Dato, Vakho and Tamar each tell a different story about the man from the plane. Ask all of them, then choose “That is not what happened” and show them something you have found. When two lies have ended, tell Luka at the camp whom you believe. Whoever it is will help you from then on, each in a different way. Reward: one first-aid kit.
 
 Eleven clues stand beside the trails and tell the story of that winter without anybody being asked. What Filip finds is kept in the journal and gives people new things to talk about.
 
@@ -98,6 +99,8 @@ Story beats wait until an inspection screen has closed and never interrupt a cli
 - **Knocking from inside:** an empty house may knock. Knock back the same number of times (E or RB at the door) and it opens. After a wrong answer it goes quiet, and the knocking waits in another house.
 - **The bed:** after the first visit, a shelter may have a made bed and warm soup in it.
 - **On the path:** on a long walk there may be something beside the trail, with a candle. Each one asks for a decision.
+- **The camera:** once you have picked it up, some places you have already examined can be looked at again through it with E / RB. The picture can serve as evidence.
+- **What I have worked out:** a page in the journal that puts the story together in order. Lines with a question mark are missing pieces, and say where to ask or look.
 - **The end:** the journal leads to it. Progress is saved before it starts, and it can be played again.
 
 ### Low doors

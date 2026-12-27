@@ -86,7 +86,7 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
 }
 
 // The notebook: open tasks first, finished ones struck through, then people, then traces.
-export function renderJournal(root,{missions,state,people,traces,foreign=[]}){
+export function renderJournal(root,{missions,state,people,traces,foreign=[],truth=[]}){
  if(!root.replaceChildren)return; // Without a full DOM the plain text already set is kept.
  const make=(tag,text,cls)=>{const el=document.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el;};
  const done=m=>state.completed.includes(m.id),count=m=>m.needs.filter(id=>state.flags.includes(id)).length;
@@ -96,6 +96,7 @@ export function renderJournal(root,{missions,state,people,traces,foreign=[]}){
  const open=missions.filter(m=>!done(m)),finished=missions.filter(done);
  root.replaceChildren(
   ...section('What I have to do',open.length?open.map(entry):[make('p','Nothing left to do up here.')]),
+  ...(truth.length?section('What I have worked out',truth.map(t=>make('p',t.text,t.known?'truth':'truth open'))):[]),
   ...(finished.length?section('Finished',finished.map(entry)):[]),
   ...(people.length?section('People and encounters',people.map(line=>make('p',line,'person'))):[]),
   ...section('What I found',traces.length?traces.map(note):[make('p','No traces yet.')]),
