@@ -1,6 +1,7 @@
 import {NPCS} from './npcs.js';
 import {WINTER_OBJECTS} from './winter.js';
 import {HIDEOUTS} from './hiding.js';
+import {LEFT_OBJECT} from './path.js';
 import {YEAR_OBJECTS} from './years.js';
 import {BEDS} from './bed.js';
 import {DINNER} from './dinner.js';
@@ -39,7 +40,7 @@ export const WORLD_OBJECTS=[
  ...WINTER_OBJECTS,
  ...HIDEOUTS,
  // What the earlier ones left, the table at the end, and the beds.
- ...YEAR_OBJECTS,
+ ...YEAR_OBJECTS,LEFT_OBJECT,
  ...BEDS,
  DINNER,
 ];

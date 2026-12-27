@@ -24,6 +24,8 @@ What the earlier ones left is in `src/years.js` (objects, the face of a creature
 
 The house with the table (the last one in the west, `HOME`) is a puzzle in its own mode, `house`: rules, clues and signs in `src/dinner.js`, shapes and the one picture with all the writing in `src/dinner-geometry.js`. The room is drawn high above the village like the plane, and the world stands still meanwhile. What a clue says and what lies on the table must agree (left and right hand, books, spoon, pencil); a test checks that everything can be reached and seen. It tells of the ninth day without showing it.
 
+No long empty walks: `src/path.js` leaves something beside the trail ahead, with a decision, when nothing has happened for a while and nothing unseen lies ahead (`somethingAhead` in `src/game.js`). The low doors (`WAYS`, `UNKNOWN` in `src/winter.js`) lead to the far places first. Do not answer boredom with more creatures.
+
 Wardrobes, breath and the search are in `src/hiding.js`; the creature's `search` state runs from `src/enemy.js`. The model is Outlast: Filip cannot win a fight. `SABRE_KILLS` in `src/combat.js` decides whether the sabre kills (false: it only puts a creature down for a while).
 
 ## Rules that are easy to break
