@@ -4,6 +4,7 @@ import {HIDEOUTS} from './hiding.js';
 import {LEFT_OBJECT} from './path.js';
 import {YEAR_OBJECTS} from './years.js';
 import {BEDS} from './bed.js';
+import {DINNER} from './dinner.js';
 // Story prototype locations. The narrative and placements can be edited independently of mechanics.
 export const WORLD_OBJECTS=[
  {id:'rave_deck',kind:'trace',x:280,z:662,title:'THE LAST SET',text:'The DJ is dead beside the decks. A broken tape plays a few notes, then silence. Someone carved the same word into every record: LISTEN.\n\nThere are handprints all along the front edge of the stage, where the crowd stood. They were made from underneath.',visual:'radio'},
@@ -41,6 +42,7 @@ export const WORLD_OBJECTS=[
  // What the earlier ones left, the table at the end, and the beds.
  ...YEAR_OBJECTS,LEFT_OBJECT,
  ...BEDS,
+ DINNER,
 ];
 export function makeObjects(){return [...WORLD_OBJECTS,...NPCS].map(x=>({...x,collected:false}));}
 export function nearestInteractable(objects,x,z,range=7){let closest=null,best=range;for(const o of objects){if(o.kind==='cover'||o.collected||o.hidden)continue;let d=Math.hypot(x-o.x,z-o.z);if(o.kind==='climb')d=Math.min(d,Math.hypot(x-o.toX,z-o.toZ));if(d<best){best=d;closest=o;}}return closest;}

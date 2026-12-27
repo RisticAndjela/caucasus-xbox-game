@@ -101,6 +101,7 @@ Pored staza stoji jedanaest tragova koji sami pričaju priču o jednoj zimi, bez
 - Prazna kuća ponekad zakuca iznutra. Na vratima odgovori istim brojem kucanja (E / RB) i otvoriće se. Ako pogrešiš, utihne, pa te kucanje čeka kod druge kuće.
 - Kad oboriš stvorenje, nakratko leži mirno. Priđi i pritisni E / RB da mu pogledaš lice.
 - Neko od njih ponekad stane i gleda te. Ako i ti stojiš mirno, možda će te pustiti. Ako potrčiš, juri te.
+- U najzapadnijoj kući u selu gori svetlo. Pritisni E / RB na vratima da uđeš. Vrata se ne otvaraju dok svih pet kartica sa imenima ne stoji na pravom mestu. Razgledaj stvari u sobi, uzmi kartice iz kutije na stolu, pa pogledaj mesto za stolom da na njega staviš karticu. Pogrešne kartice ti se vrate, tačne ostaju. Unutra te ništa ne juri. Ako zapneš, kuća sama daje male znake.
 - U skloništu te od druge posete može čekati prostrt krevet i topla supa.
 - U crnoj magli te neko može uzeti za ruku. Prati ga i izvešće te.
 - Jedan ormar je već zauzet.

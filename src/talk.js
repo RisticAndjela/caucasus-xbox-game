@@ -54,6 +54,7 @@ export const TALK={
    [c=>!c.flag('knock_three')||!c.flag('knock_two'),'“Sleep in a shelter. When somebody knocks, count before you answer. Count before you do anything.”'],
    [c=>c.flag('camera')&&!c.flag('frame_2'),'“Irakli took one lying down, on the trail beyond the grove. The grass has not stood up again since.”'],
    [c=>c.flag('winter')&&!c.flag('winter_scale'),'“Do not stop at the scale, on the trail beside the grove. It is for sheep.” He nods several times. “We used it for sheep.”'],
+   [c=>!c.flag('dinner_out'),'“There is still a light in the last house, on the western edge of the village. Zaza and his people went down to the city that spring, and they never cleared the table.” He listens. “I still hear them sit down.”'],
    [c=>!c.flag('tower_log'),'“There was a man in the old tower, far to the north. He wrote everything down. Perhaps he wrote down what rang my bell.”']],
  },
  luka:{

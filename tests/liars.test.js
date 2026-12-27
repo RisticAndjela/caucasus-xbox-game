@@ -22,3 +22,7 @@ test('the whole story can be worked out, line by line, and the last one only at 
  const g=game();assert.deepEqual(truthPage(g),[]);g.missions.flags.push('winter_table');const page=truthPage(g);assert.equal(page.filter(l=>l.known).length,1);assert.ok(!page.some(l=>l.text==='Then who am I?'));
  for(const t of TRUTHS.slice(0,-1))g.missions.flags.push(t.by.find(p=>p.flag)?.flag||'x');g.talk.heard.push('nino.second');assert.equal(truthPage(g).at(-1).text,'Then who am I?');g.missions.flags.push('ended');assert.ok(truthLines(g).every(l=>l.known));assert.equal(truthPage(g).at(-1).text,'I am the eighth.');
  assert.ok(LEFT.every(l=>l.text));assert.ok(TALK.luka.next.length&&MISSIONS.some(m=>m.id==='liars'));});
+test('the game hands the worked-out story to the drawn journal, known lines and open questions apart',async()=>{const {renderJournal}=await import('../src/ui.js');const {readFileSync}=await import('node:fs');
+ assert.match(readFileSync(new URL('../src/game.js',import.meta.url),'utf8'),/renderJournal\([^;]*leftNotes\(game\)[^;]*truth\}\)/);
+ const old=globalThis.document,el=()=>({kids:[],append(...k){this.kids.push(...k);},replaceChildren(...k){this.kids=k;}});globalThis.document={createElement:el};try{const root=el();renderJournal(root,{missions:[],state:{completed:[],flags:[]},people:[],traces:[],truth:truthPage(game('winter_table'))});
+  const known=root.kids.filter(k=>k.className==='truth'),open=root.kids.filter(k=>k.className==='truth open');assert.equal(known.length,1);assert.ok(open.length>0);}finally{globalThis.document=old;}});

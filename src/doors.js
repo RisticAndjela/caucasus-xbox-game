@@ -2,7 +2,9 @@
 // inside. The same number of knocks opens it; any other number, and the knocking
 // goes with him from house to house until he has counted properly.
 import {HOUSES} from './buildings.js';
+import {HOME} from './dinner.js';
 export const DOORS=HOUSES.map((h,i)=>({id:'door_'+i,x:h.x,z:h.z+7.9}));
+// The house with the table (dinner.js) is never empty, so nobody knocks there.
 export const COMES=10,REACH=4.6,PAUSE=1.5,WAIT=15;
 // In the order they open, whichever house he stands at.
 export const ROOMS=[
@@ -14,7 +16,7 @@ export const DOOR_FLAGS=['door_1'];
 export function createDoors(){return {phase:'idle',door:null,left:0,timer:0,said:0,since:0,opened:[],cooldown:3,wronged:false};}
 const has=(game,id)=>game.missions.flags.includes(id);
 export function nextRoom(game){return ROOMS.find(r=>!has(game,r.flag))||null;}
-const nearest=(d,game,skip=true)=>DOORS.filter(o=>!skip||!d.opened.includes(o.id)).map(o=>({o,d:Math.hypot(o.x-game.x,o.z-game.z)})).sort((a,b)=>a.d-b.d)[0];
+const nearest=(d,game,skip=true)=>DOORS.filter(o=>o.id!==HOME.door&&(!skip||!d.opened.includes(o.id))).map(o=>({o,d:Math.hypot(o.x-game.x,o.z-game.z)})).sort((a,b)=>a.d-b.d)[0];
 /** quiet: false while something hunts him; whoever is inside knows it too. */
 export function advanceDoors(d,game,dt,{quiet=true}={}){
  const events=[],room=nextRoom(game);if(!room||game.inBunker){d.phase='idle';return events;}
