@@ -31,6 +31,8 @@ const EVENTS={
  whisper:[['whisper',-36,{far:.5,solo:true}]],hum:[['hum',-33,{far:.5,low:2400,solo:true}]],clap:[['clap',-23,{far:.45}]],
  rave_echo:[['party',-31,{far:.7,low:190,solo:true}]],
  engine_dies:[['engine_dies',-22,{exact:true}]],
+ chair:[['chair',-25,{far:.1}]],cutlery:[['cutlery',-32]],match:[['match',-30]],candles_out:[['breath_near',-34,{rate:1.5}],['hatch',-36,{low:500,after:.15}]],
+ house_tap:[['knock',-33,{low:900,rate:1.25}]],house_step:[['step_stone',-34,{low:1100}]],
  phone_buzz:[['phone_buzz',-23,{exact:true}]]
 };
 // Weather and the night have their own slider in the settings.
