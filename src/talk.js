@@ -123,7 +123,10 @@ export const TALK={
    {id:'sister',when:c=>c.heard('tamar.brother'),label:c=>c.stage('vakho')==='named'?'“She was your sister.”':'“Tamar is your sister.”',text:c=>c.stage('vakho')==='named'?'“Yes,” says Vakho.\n\nHe waits, in case there is anything else that you would like to know.':'“My little sister. She could never bear to see anyone leave.” He smiles at some memory. “I send her the ones I cannot bring myself to write down.”\n\nThe smile stays where it is. “It has to be somebody’s name, Filip.”',note:'he knew what he was asking. Tamar is his sister.'}],
   next:[
    [c=>!c.stage('vakho'),'“Take the bell or do not take it. But decide.”'],
+   [c=>['bell','nobell'].includes(c.stage('vakho')),'“First there is something that I have to ask of you,” says Vakho. “It is about my son. Hear me out, and then go wherever you like.”'],
    [c=>c.flag('walk_open')&&!c.flag('walk_out'),'“The mouth of the lane is on the south side of the grove. In, to the last tree, and out. Keep your eyes on where you are going.”',LANE],
+   [c=>c.stage('vakho')==='walking'&&c.flag('walk_out'),'“You have done what I asked,” says Vakho. “Now it is your turn to ask. Go on. You have wanted to since the first day.”'],
+   [c=>c.stage('vakho')==='debt'&&!!c.stage('tamar'),'“You have met her now. Give me the name, or do not give it. But decide.”'],
    [c=>c.stage('vakho')==='debt'&&!c.stage('tamar'),'“Go east, past the wrestlers, to the lake. Look for a small fire. Take your time there. Everyone does.”'],
    [c=>!c.flag('bunker'),'“There is a shelter close by, just south-east of here. I look in on it every morning. It is usually empty.”'],
    [c=>!c.flag('bag'),'“Somebody left a bag beside the trail, a few steps north of me. I have not touched it. I did tidy it.”'],

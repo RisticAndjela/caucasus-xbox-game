@@ -12,7 +12,7 @@ The aim is dread, not jumpscares. The watcher and the effects in `src/unease.js`
 
 ## Story
 
-Conversations are in `src/talk.js` (questions, hints, journal notes), decisions in `src/npcs.js` and `src/bonds.js`. Filip remembers falling last night; everyone remembers him from last autumn. No line may settle what he is. A new mission needs a hint in some person's `next` list.
+Conversations are in `src/talk.js` (questions, hints, journal notes), decisions in `src/npcs.js` and `src/bonds.js`. Filip remembers falling last night; everyone remembers him from last autumn. No line may settle what he is. A new mission needs a hint in some person's `next` list, and so does a decision that is waiting with that person. When a choice opens another decision, `moreToSay` (`src/bonds.js`) offers it at once.
 
 Clues that need no conversation, and the low doors that join the shelters, are in `src/winter.js` (props in `src/winter-geometry.js`). They tell of a hungry winter in the village and a man from the plane called Filip. Say it only by what was left behind and tidied up; never show the act, never say outright that he is this Filip. What happens inside the black fog is in `src/blackness.js`: whatever is in there is heard and never drawn, and no visit repeats before all the others have come.
 

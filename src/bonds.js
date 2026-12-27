@@ -74,6 +74,8 @@ export function copyBonds(b){return {stage:{...b.stage},bell:b.bell,watched:b.wa
 export const MAX_WATCHED=6;
 export function nodeFor(game,id){const tree=BONDS[id];if(!tree)return null;let node=tree[stageOf(game,id)];while(node?.same)node=tree[node.same];return node;}
 export function bondView(game,id){const node=nodeFor(game,id);if(!node)return null;const open=node.choices&&(!node.when||node.when(game));return {text:typeof node.text==='function'?node.text(game):node.text,choices:open?node.choices:null};}
+// Whether somebody has more to ask at once, after a choice that moved the talk on from `before`.
+export function moreToSay(game,id,before){return nodeFor(game,id)!==before&&!!bondView(game,id)?.choices;}
 // Applies the choice to saved state; the caller performs its effects in the world.
 export function chooseBond(game,id,index){const choice=bondView(game,id)?.choices?.[index];if(!choice)return null;game.bonds.stage[id]=choice.to;return choice;}
 export function bondPresent(game,id){

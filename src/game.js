@@ -38,7 +38,7 @@ import {NAV_LIGHTS,makeCabinGeometry,makeHullGeometry,makeDoorGeometry,makeOldDo
 import {createLessons,beginLessons,endLessons,lessonsActive,advanceLessons} from './lessons.js';
 import {recordTrail,followingSteps,makeMapCache,drawPaperMap,drawSmallMap,drawCompass} from './ui-map.js';
 import {createTalk,talkTopics,askTopic,talkJournal} from './talk.js';
-import {OTHER_HAND,createBonds,bondView,chooseBond,bondJournal,syncPresence,raiseWatched,cowTakesPlace,createWalk,advanceWalk,createKnock,advanceKnock,answerKnock,horseLeadStep} from './bonds.js';
+import {OTHER_HAND,createBonds,bondView,chooseBond,nodeFor,moreToSay,bondJournal,syncPresence,raiseWatched,cowTakesPlace,createWalk,advanceWalk,createKnock,advanceKnock,answerKnock,horseLeadStep} from './bonds.js';
 import {createWatcher,advanceWatcher,findWatcherSpot,placeWatcher,startFollowing,advanceFollower,bellInterval} from './watcher.js';
 import {createPhone,openPhone,choosePhone,movePhone,backPhone,advancePhone,renderPhone,markPhone,takePicture,phoneGlow,BUZZ_EVERY,VIDEO} from './phone.js';
 import {readSave,clearSave,applySnapshot} from './save.js';
@@ -400,16 +400,17 @@ function applyEffects(e={}){
  if(e.sound)sounds.event(e.sound);
  if(e.flag)recordMissionFlag(game,e.flag);
 }
-function selectBond(index){const npc=currentStoryNpc,choice=chooseBond(game,npc.id,index);if(!choice)return;applyEffects(choice.effects);$('inspect-text').textContent=choice.text;settled=true;showQuestions();announceMissions();saveProgress(game,previewMode);}
+function selectBond(index){const npc=currentStoryNpc,before=nodeFor(game,npc.id),choice=chooseBond(game,npc.id,index);if(!choice)return;applyEffects(choice.effects);$('inspect-text').textContent=choice.text;settled=true;goesOn=moreToSay(game,npc.id,before);showQuestions();announceMissions();saveProgress(game,previewMode);}
 function answerShelterKnock(){const scene=answerKnock(game.knock);if(!scene)return false;currentStoryNpc=null;ui.voice(true);applyEffects(scene.effects);$('inspect-title').textContent=scene.title;$('inspect-text').textContent=scene.text;$('story-choices').classList.add('hidden');announceMissions();saveProgress(game,previewMode);setMode('inspect');return true;}
-function openStory(npc){currentStoryNpc=npc;ui.voice(true);$('inspect-title').textContent=npc.title;$('inspect-text').textContent=npc.bond?bondView(game,npc.id).text:storyText(game.story,npc);settled=false;setMode('inspect');showQuestions();}
+function openStory(npc){currentStoryNpc=npc;ui.voice(true);$('inspect-title').textContent=npc.title;$('inspect-text').textContent=npc.bond?bondView(game,npc.id).text:storyText(game.story,npc);settled=goesOn=false;setMode('inspect');showQuestions();}
 // A decision, if one is open, stays on offer while Filip asks about other things.
-let settled=false,questions=[],questionIndex=-1;
+// After it is made, `goesOn` offers the next one, so that nobody falls silent in the middle of a story.
+let settled=false,goesOn=false,questions=[],questionIndex=-1;
 const QUESTION_ROWS=['story-choice-a','story-choice-b','story-topic-0','story-topic-1','story-topic-2','story-topic-3'];
 // After an answer the marker waits on the next question, never on the decision.
 function showQuestions(asked=false){
- const npc=currentStoryNpc,choices=settled?null:storyChoices(npc),topics=talkTopics(game,npc.id);
- questions=[...(choices||[]).map((c,i)=>({row:QUESTION_ROWS[i],label:c.label,pick:()=>selectStory(i)})),...topics.map((t,i)=>({row:QUESTION_ROWS[i+2],label:t.label,pick:()=>askAbout(t.id)}))];
+ const npc=currentStoryNpc,choices=settled?goesOn?[{label:'Stay and listen',pick:()=>openStory(npc)}]:null:storyChoices(npc),topics=talkTopics(game,npc.id);
+ questions=[...(choices||[]).map((c,i)=>({row:QUESTION_ROWS[i],label:c.label,pick:c.pick||(()=>selectStory(i))})),...topics.map((t,i)=>({row:QUESTION_ROWS[i+2],label:t.label,pick:()=>askAbout(t.id)}))];
  for(const row of QUESTION_ROWS)$(row).classList.toggle('hidden',!questions.some(q=>q.row===row));
  questions.forEach((q,i)=>{$(q.row+'-text').textContent=q.label;if(q.row.startsWith('story-topic'))$(q.row+'-key').textContent=String(i+1);});
  $('story-choices').classList.toggle('hidden',!questions.length);$('story-choices').classList.toggle('asking',!choices);$('inspect-text').scrollTop=0;questionIndex=-1;document.activeElement?.blur?.();if(game.connected&&questions.length)markQuestion(asked?Math.max(0,questions.findIndex(q=>q.row.startsWith('story-topic'))):0);
@@ -439,7 +440,7 @@ function askAbout(id){const answer=askTopic(game,currentStoryNpc.id,id);if(!answ
 function questionInput(p,step){
  if(!currentStoryNpc)return false;
  if(step){markQuestion(questionIndex<0?(step>0?0:-1):questionIndex+step);return true;}
- const digit=questions.findIndex((_,i)=>edges.has('Digit'+(i+1))),pick=digit>=0?digit:btnEdge(p,0)?Math.max(0,questionIndex):btnEdge(p,2)&&questions[1]?.row==='story-choice-b'?1:-1;
+ const digit=questions.findIndex((_,i)=>edges.has('Digit'+(i+1))||edges.has('Numpad'+(i+1))),pick=digit>=0?digit:btnEdge(p,0)?Math.max(0,questionIndex):btnEdge(p,2)&&questions[1]?.row==='story-choice-b'?1:-1;
  if(!questions[pick])return false;questions[pick].pick();return true;
 }
 function selectStory(index){if(settled)return;if(currentStoryNpc?.bond){selectBond(index);return;}if(!currentStoryNpc||!canChooseStory(game.story,currentStoryNpc.id))return;const npc=currentStoryNpc,choice=chooseStory(game.story,npc.id,npc.choices[index]?.id);if(!choice)return;if(choice.reward)addItem(game.survival,choice.reward);$('inspect-text').textContent=storyText(game.story,npc);settled=true;if(!choice.transform)showQuestions();if(choice.transform){const enemy=createEnemy({id:'impostor_'+npc.id,x:npc.x,z:npc.z});enemy.state='transforming';enemy.timer=4;enemy.transformDuration=4;enemy.transformRole=npc.role;enemy.transformNpcId=npc.id;enemy.heading=Math.atan2(game.x-npc.x,game.z-npc.z);enemy.vanishCooldown=8;game.monsters.push(enemy);if(!encounterDirector.active)encounterDirector.active={age:0,horn:Math.random()<.1};setMode('playing');sounds.event('transform');}if(game.story.elene==='help'||game.story.elene==='safe')recordMissionFlag(game,'elene_found');if(game.story.elene==='safe')recordMissionFlag(game,'nino_reunited');announceMissions();saveProgress(game,previewMode);}
