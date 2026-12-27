@@ -2,13 +2,14 @@ import {WINTER_FLAGS} from './winter.js';
 import {YEAR_FLAGS,YEAR_NEEDS} from './years.js';
 import {DOOR_FLAGS} from './doors.js';
 import {BED_FLAGS} from './bed.js';
+import {LEFT_FLAGS} from './path.js';
 // Independent objectives; discoveries may happen in any order.
-export const MISSION_FLAGS=['bag','camera','camp','bunker','map','gear','tower_log','radio','signal_shelter','ridge','memory','elene_found','nino_reunited','rave','walk_open','walk_out','frame_1','frame_2','frame_3','knock_three','knock_two','debt_open','debt','horse_open','horse_led','horse_known','other_seen','other_elene','heard_plane','heard_book','heard_sent','station_out','rave_out',...WINTER_FLAGS,'plane_door',...YEAR_FLAGS,...DOOR_FLAGS,...BED_FLAGS,'wardrobe_shared'];
+export const MISSION_FLAGS=['bag','camera','camp','bunker','map','gear','tower_log','radio','signal_shelter','ridge','memory','elene_found','nino_reunited','rave','walk_open','walk_out','frame_1','frame_2','frame_3','knock_three','knock_two','debt_open','debt','horse_open','horse_led','horse_known','other_seen','other_elene','heard_plane','heard_book','heard_sent','station_out','rave_out',...WINTER_FLAGS,'plane_door',...YEAR_FLAGS,...DOOR_FLAGS,...BED_FLAGS,'wardrobe_shared',...LEFT_FLAGS];
 export const MISSIONS=[
  {id:'last_night',title:'LAST NIGHT',description:'I fell from a plane last night. Look around the place where I woke up, then ask somebody whether they saw it come down. A lamp is burning at the camp in the south-east.',needs:['plane_door','heard_plane'],reward:{energy:1}},
  {id:'family',title:'A VOICE IN THE FOG',description:'Find Elene near the village and let Nino know where she is. The voices in the fog are not all human.',needs:['elene_found','nino_reunited'],reward:{medkit:1}},
  {id:'missing',title:'THE MISSING HIKER',description:'Follow a torn backpack strap toward the abandoned village. Inspect the camera before whatever follows finds you.',needs:['bag','camera'],reward:{medkit:1}},
- {id:'shelter',title:'SHELTER IN THE MOUNTAINS',description:'Activate the wrestling camp checkpoint, then get inside a bunker. The sound at the door is not the wind.',needs:['camp','bunker'],reward:{water:1}},
+ {id:'shelter',title:'SHELTER IN THE MOUNTAINS',description:'Activate the wrestling camp checkpoint, then get inside a bunker. The sound at the door is not the wind. In the back wall there is a low door, and it comes out a long way from there.',needs:['camp','bunker'],reward:{water:1}},
  {id:'route',title:'THE LOST ROUTE',description:'Recover the map and climbing equipment from the silent weather station. Whoever worked there left in the middle of a sentence. When you have both, get away from the station, and do not go to anybody who calls you.',needs:['map','gear','station_out'],reward:{energy:1}},
  {id:'signal',title:'THE SIGNAL',description:'Read the tower log, inspect the damaged radio, then reach a bunker after something answers in the static.',needs:['tower_log','radio','signal_shelter'],reward:{battery:1}},
  {id:'ridge',title:'ACROSS THE RIDGE',description:'Cross the northern ridge with the climbing equipment. The plane is on the far side, below the summit, to the west. Find the seat you sat in.',needs:['ridge','winter_seat'],reward:{medkit:1}},

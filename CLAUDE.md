@@ -20,6 +20,8 @@ Clues that need no conversation, and the low doors that join the shelters, are i
 
 What the earlier ones left is in `src/years.js` (objects, the face of a creature that lies down, the creature that knows him, the first call), knocking from inside empty houses in `src/doors.js`, the bed that somebody else has slept in in `src/bed.js`. `YEAR_NEEDS` are the clues Nino's book asks for; the book lays the table (`table_laid`), and sitting down starts the end. The end runs in its own mode, `ending`, saves before it starts, keeps Filip's things and can be played again. The remains on the creature's body are painted by `tools/people/remains.py`; run it once on a clean `color.jpg`, never twice.
 
+No long empty walks: `src/path.js` leaves something beside the trail ahead, with a decision, when nothing has happened for a while and nothing unseen lies ahead (`somethingAhead` in `src/game.js`). The low doors (`WAYS`, `UNKNOWN` in `src/winter.js`) lead to the far places first. Do not answer boredom with more creatures.
+
 Wardrobes, breath and the search are in `src/hiding.js`; the creature's `search` state runs from `src/enemy.js`. The model is Outlast: Filip cannot win a fight. `SABRE_KILLS` in `src/combat.js` decides whether the sabre kills (false: it only puts a creature down for a while).
 
 ## Rules that are easy to break

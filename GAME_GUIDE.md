@@ -97,6 +97,7 @@ Story beats wait until an inspection screen has closed and never interrupt a cli
 - **Standing still:** now and then one of them stops and looks. Whoever stands still may be left alone; whoever runs is hunted.
 - **Knocking from inside:** an empty house may knock. Knock back the same number of times (E or RB at the door) and it opens. After a wrong answer it goes quiet, and the knocking waits in another house.
 - **The bed:** after the first visit, a shelter may have a made bed and warm soup in it.
+- **On the path:** on a long walk there may be something beside the trail, with a candle. Each one asks for a decision.
 - **The end:** the journal leads to it. Progress is saved before it starts, and it can be played again.
 
 ### Low doors

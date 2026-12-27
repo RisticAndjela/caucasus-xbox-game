@@ -98,6 +98,8 @@ Pored staza stoji jedanaest tragova koji sami pričaju priču o jednoj zimi, bez
 - U skloništu te od druge posete može čekati prostrt krevet i topla supa.
 - U crnoj magli te neko može uzeti za ruku. Prati ga i izvešće te.
 - Jedan ormar je već zauzet.
+- Na dugom putu pored staze ponekad gori sveća i nešto te čeka. Svaka takva stvar traži odluku.
+- Niska vrata u skloništima, u selu, kod stanice i kod stare kule štede dugo hodanje.
 - Igra sada ima kraj. Do njega vodi dnevnik, napredak se sačuva pre njega i može da se igra ponovo.
 
 ## Dan, noć i vremenske prilike

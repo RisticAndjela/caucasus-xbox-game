@@ -31,16 +31,17 @@ export const PROPS={
  winter_seat:{dx:-5.4,dz:1.2,halfX:1.5,halfZ:6,height:2.6},
  way_7:{dx:0,dz:-1.9,halfX:1.5,halfZ:1.2,height:1.7},
  way_8:{dx:0,dz:-1.9,halfX:1.5,halfZ:1.2,height:1.7},
+ way_9:{dx:0,dz:-1.9,halfX:1.5,halfZ:1.2,height:1.7},
 };
 // --- The low doors ----------------------------------------------------------
-// One in every shelter, one in the village and one at the weather station. All
+// One in every shelter, one in the village, one at the weather station and one at the old tower. All
 // the walking between places already seen can be done down there instead.
-const CELLARS=[{x:-955,z:300},{x:860.5,z:-536.5}];
+const CELLARS=[{x:-955,z:300},{x:860.5,z:-536.5},{x:-610,z:-718}];
 export const WAYS=[
  ['the shelter near the shepherd'],['the shelter behind the silent grove'],['the shelter under the northern ridge'],
  ['the shelter in the middle of the valley'],['the shelter west of the camp'],['the shelter by the lake'],['the shelter above the camp'],
 ].map(([name],i)=>({id:'way_'+i,name,x:BUNKERS[i].x,z:BUNKERS[i].z,inside:true}))
- .concat([{id:'way_7',name:'the cellar in the village',...CELLARS[0]},{id:'way_8',name:'the cellar at the weather station',...CELLARS[1]}]);
+ .concat([{id:'way_7',name:'the cellar in the village',...CELLARS[0]},{id:'way_8',name:'the cellar at the weather station',...CELLARS[1]},{id:'way_9',name:'the cellar under the old tower',...CELLARS[2]}]);
 export const WAY_IDS=WAYS.map(w=>w.id);
 export const PASSAGES=[
  'The steps go down for much longer than the hill is high. A groove has been worn in the wall, at the height of a hand.',
@@ -59,10 +60,10 @@ export const WINTER_OBJECTS=[
  ...WAYS.map(w=>({id:w.id,kind:'passage',x:w.x,z:w.z-(w.inside?2.7:0),inside:!!w.inside,title:'A LOW DOOR',visual:w.inside?'hatch':'cellar'})),
 ];
 const known=(flags,id)=>flags.includes(id);
-const place=id=>FINDS.find(f=>f.id===id)||CELLARS[id==='way_7'?0:1];
+const place=id=>FINDS.find(f=>f.id===id)||CELLARS[+id.slice(4)-7];
 export const WINTER_SOLIDS=Object.entries(PROPS).map(([id,p])=>({x:place(id).x+p.dx,z:place(id).z+p.dz,halfX:p.halfX,halfZ:p.halfZ,height:p.height}));
 // Where an unknown passage comes out: places that are a long walk away come first.
-const UNKNOWN=[7,3,8,5,2,4,6,1,0];
+const UNKNOWN=[7,8,9,3,5,2,4,6,1,0];
 export function waysFrom(flags,here){
  const list=WAYS.filter(w=>w.id!==here&&known(flags,w.id)).map(w=>({way:w,label:'Go to '+w.name}));
  const next=UNKNOWN.map(i=>WAYS[i]).find(w=>w.id!==here&&!known(flags,w.id));
