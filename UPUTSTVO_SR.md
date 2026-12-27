@@ -72,6 +72,12 @@ Svakom čoveku možeš da postaviš više pitanja. Prve dve linije su odluka i m
 
 Neki ljudi i životinje Filipu iskreno pomažu i iskreno mu štete: pastir Vakho (staza ka selu), Tamar (kod jezera), osedlani konj u kampu, krava u selu i dete na stazi iza tihog gaja, kada Elene stigne kući. Razgovaraj sa njima više puta, jer se priča nastavlja. Dnevnik (J) beleži šta je Filip shvatio.
 
+**Ko laže:** Nino, Dato, Vakho i Tamar pričaju različite verzije iste zime. Pitaj ih sve, pa izaberi „That is not what happened” i pokaži im nešto što si našao. Kada dve laži padnu, reci Luki u kampu kome veruješ. Ta osoba ti od tada pomaže, svaka na svoj način.
+
+**Kamera:** kada je uzmeš, neka mesta koja si već pregledao možeš ponovo da pogledaš kroz nju (E / RB). Snimak može da posluži kao dokaz.
+
+**Šta sam shvatio:** strana u dnevniku na kojoj se priča slaže redom. Red sa znakom pitanja je deo koji nedostaje i kaže gde da pitaš ili tražiš.
+
 Daleka figura ponekad stoji i gleda. Ne napada i nikada se ne najavljuje. Pojavljuje se i odlazi dok gledaš na drugu stranu, a vremenom stoji sve bliže. Koraci iza Filipa mogu da se čuju još trenutak pošto stane. Igraj sa slušalicama.
 
 Nove misije: **Do Not Turn Around**, **The Horse That Waits**, **Count the Knocks** (noću ostani u bunkeru; odgovori sa E ili ćuti), **The Last Frame** (posle pokvarene kamere), **The Other Elene** (kad je Elene kod kuće) i **A Name for the Mountain** (preko Vakha).

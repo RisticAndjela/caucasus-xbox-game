@@ -83,6 +83,7 @@ Press J, or open the map and press Y, to see objectives, progress and rewards. M
 - **The Man Who Came Back:** opens once someone has told you about the plane. Keep asking people about it, about your name and about the song. Reward: one first-aid kit.
 - **A Mountain Remembered:** inspect the Gran Paradiso photograph near the beginning. It turns up twice more, on the trail to the village and on the summit, and is not quite the same. Reward: one energy bar.
 - **The Long Winter:** opens at the first of four things that somebody has laid out along the trails: a table, a scale, a letter and a seat. Reward: one first-aid kit and one energy bar.
+- **Four Stories:** Nino, Dato, Vakho and Tamar each tell a different story about the man from the plane. Ask all of them, then choose “That is not what happened” and show them something you have found. When two lies have ended, tell Luka at the camp whom you believe. Whoever it is will help you from then on, each in a different way. Reward: one first-aid kit.
 
 Eleven clues stand beside the trails and tell the story of that winter without anybody being asked. What Filip finds is kept in the journal and gives people new things to talk about.
 
@@ -99,11 +100,23 @@ Story beats wait until an inspection screen has closed and never interrupt a cli
 - **The house with the table:** a light burns in the westernmost house of the village. Press E or RB at its door to go in. The door stays shut until all five name cards stand where they belong. Look at the things in the room, take the cards from their box on the table, then look at a place to put a card there. Cards that are wrong come back; right ones stay. Nothing hunts Filip inside. Whoever is stuck gets small signs.
 - **The bed:** after the first visit, a shelter may have a made bed and warm soup in it.
 - **On the path:** on a long walk there may be something beside the trail, with a candle. Each one asks for a decision.
+- **The camera:** once you have picked it up, some places you have already examined can be looked at again through it with E / RB. The picture can serve as evidence.
+- **What I have worked out:** a page in the journal that puts the story together in order. Lines with a question mark are missing pieces, and say where to ask or look.
 - **The end:** the journal leads to it. Progress is saved before it starts, and it can be played again.
 
 ### Low doors
 
 Every shelter has a low door in its back wall; the village and the weather station have cellar doors. Below them, passages join all nine places. Once a place is known, walk there underground instead of over the hills: open the door with E / RB and choose. One choice always leads somewhere not yet seen, until everything is known. Each walk takes a little over half an hour of game time.
+
+### The sledge
+
+A child's sledge stands on the trail between the old tower and the northern summit. Press E or RB, choose to sit down on it, and it goes all the way into the valley with the black fog behind it. Get off again with E or RB before it starts moving.
+
+- **Steer:** A and D, or the left stick. Strips of red cloth mark the way.
+- **Jump:** Space or A, over the trunks that lie across it. Boards laid over a stone throw it into the air by themselves.
+- **Faster, slower:** W or stick up to lie low, S, Ctrl, stick down or LT to put the heels in the snow.
+
+Hitting a tree or a trunk costs speed. If the fog catches up, the ride begins again on the ridge. The sledge can be ridden as often as you like.
 
 ### The black fog
 

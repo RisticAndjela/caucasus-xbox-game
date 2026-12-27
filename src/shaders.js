@@ -229,7 +229,7 @@ void main(){
   // Rain water fills the trail from its lowest hollows up, and the stones stand clear of it.
   float flood=trail<=0.0?0.0:(1.0-cliff)*trail*smoothstep(.44,.74,noise(p*.16+7.0)*.65+noise(p*.55)*.35+u_wet*.10-.04)*(1.0-.9*atStage(p)),pool=smoothstep(.0,.10,flood*1.05-relief.z-.02);
   if(pool>0.0){n=normalize(mix(n,normalize(v_normal)+vec3(noise(p*3.0+u_time*.6)-.5,0.0,noise(p*3.0-u_time*.5)-.5)*(.02+.10*u_wet),pool));color*=1.0-.72*pool;rough=mix(rough,.10,pool);shine=mix(shine,1.8,pool);occlusion=mix(occlusion,1.0,pool);}
-  float white=max(smoothstep(135.0,240.0,v_world.y+(broad-.5)*90.0)*smoothstep(.62,.80,n.y)*smoothstep(.35,.6,fine*.5+broad*.5+.12),u_snow*smoothstep(.45,.85,n.y)*(.35+.65*fine)*1.1);color=mix(color,vec3(.36,.40,.45),clamp(white,0.0,.90));rough=mix(rough,.8,white);
+  float white=max(smoothstep(135.0,240.0,v_world.y+(broad-.5)*90.0)*smoothstep(.62,.80,n.y)*smoothstep(.35,.6,fine*.5+broad*.5+.12),u_snow*smoothstep(.45,.85,n.y)*(.35+.65*fine)*1.1*(1.0-.55*trail));color=mix(color,vec3(.36,.40,.45),clamp(white,0.0,.90));rough=mix(rough,.8,white);
  }else if(u_material>1.5&&u_material<2.5){
   vec3 w=blendWeights(normalize(v_normal));vec3 rock=rockColor(toLinear(triplanar(u_rock,v_world*.24,w)));
   color=u_assetMode>.5?mix(stoneColor(color)*.55,rock,.55):mix(color,rock*v_color.g*1.35,u_textureReady*.95);
@@ -451,7 +451,7 @@ void main(){vec2 off=v_uv-.5;float edge=dot(off,off);halo=texture2D(u_glow,v_uv)
 #endif
  // The grade: shadows and lights are tinted apart, by the weather and the hour (atmosphere.js).
  float l=luma(c);c=mix(vec3(l),c,u_color);c=mix(c*u_shade,c*u_light,smoothstep(.12,.72,l));c=mix(c,c*c*(3.0-2.0*c),u_contrast);
- if(u_vision>1.5){l=pow(l,.8);c=vec3(l*.34,l*1.12+.03,l*.42);}
+ if(u_vision>1.5){l=pow(l,u_vision>2.5?.52:.8);c=vec3(l*.34,l*1.12+.03,l*.42);}
  c*=1.0-edge*mix(.25,.45,max(u_night,u_dread));
  float grain=hash(floor(v_uv/u_texel)+fract(u_time*.37)*917.0)-.5;c+=grain*mix(.026,.042,u_night)*(u_vision>1.5?2.4:1.0)*(1.0-l*.6);gl_FragColor=vec4(c,1.0);}`;
 

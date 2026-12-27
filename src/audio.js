@@ -31,6 +31,9 @@ const EVENTS={
  whisper:[['whisper',-36,{far:.5,solo:true}]],hum:[['hum',-33,{far:.5,low:2400,solo:true}]],clap:[['clap',-23,{far:.45}]],
  rave_echo:[['party',-31,{far:.7,low:190,solo:true}]],
  engine_dies:[['engine_dies',-22,{exact:true}]],
+ sled_push:[['grip',-28],['step_snow',-27]],sled_hop:[['grip',-31],['swing',-36]],sled_land:[['step_snow',-23,{low:3200}],['stone',-34,{low:1200}]],
+ sled_crash:[['wardrobe_torn',-23],['hit',-24],['step_snow',-24,{after:.08}]],sled_graze:[['stone',-26],['step_snow',-25]],sled_log:[['wardrobe_torn',-27,{low:2600}],['step_snow',-24]],
+ run_behind:[['step_snow',-25,{low:2800}]],
  chair:[['chair',-25,{far:.1}]],cutlery:[['cutlery',-32]],match:[['match',-30]],candles_out:[['breath_near',-34,{rate:1.5}],['hatch',-36,{low:500,after:.15}]],
  house_tap:[['knock',-33,{low:900,rate:1.25}]],house_step:[['step_stone',-34,{low:1100}]],
  phone_buzz:[['phone_buzz',-23,{exact:true}]]
@@ -88,6 +91,9 @@ export function createAudio(){
  let flying=false;
  function setFlight(engine,air){if(!ctx||(!flying&&!engine&&!air))return;flying=true;try{set('engine',engine>.01?-24+20*Math.log10(engine):null,.25,{rate:.5+.5*engine,low:1500+5000*Math.min(1,air)});set('fall',air>.01?-28+14*Math.log10(air):null,.2,{low:900+6500*Math.min(1,air)});set('wind',air>.2?-30+14*Math.log10(air):null,.3);}catch{}}
  function endFlight(){if(!flying||!ctx)return;flying=false;for(const name of ['engine','fall']){const l=loops[name];if(!l)continue;delete loops[name];try{const t=ctx.currentTime;l.gain.gain.cancelScheduledValues?.(t);l.gain.gain.setTargetAtTime(0,t,.02);l.source.stop(t+.3);}catch{}}}
+ // Runners on snow, and the air past his ears. pace 0 to 1; nothing is heard of the runners while they are off the ground.
+ let sliding=false;
+ function setSled(pace,down=true){if(!ctx||(!sliding&&!pace))return;sliding=pace>0;try{set('runners',pace>.02&&down?-32+11*pace:null,down?.09:.04,{low:1200+6800*pace,rate:.78+.5*pace});set('fall',pace>.25?-42+15*pace:null,.3,{low:700+4200*pace});}catch{}}
  /** Every frame. place: inside a shelter or wardrobe (0 to 1), night (0 to 1), black fog around Filip (0 to 1), and the side the nearest creature is on. */
  function update(now,health,stamina,nearest,windStrength=0,rainStrength=0,{inside=0,night=0,black=0,pan=0}={}){
   if(!ctx)return;
@@ -103,7 +109,7 @@ export function createAudio(){
    if(nearest<50&&now>nextGrowl){if(nextGrowl)event('growl',{pan:pan*.8,volume:Math.min(1.6,18/Math.max(9,nearest))});nextGrowl=now+7+Math.random()*9;}
   }catch{}
  }
- return {init,setLevels,event,step,update,setFlight,endFlight};
+ return {init,setLevels,event,step,update,setFlight,endFlight,setSled};
 }
 /** For the tests: every recording an event can ask for. */
 export const EVENT_SOUNDS=EVENTS;
