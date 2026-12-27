@@ -96,7 +96,9 @@ Story beats wait until an inspection screen has closed and never interrupt a cli
 - **Faces:** a creature that has been knocked down lies still for a moment. Stand close and press E or RB to look at its face.
 - **Standing still:** now and then one of them stops and looks. Whoever stands still may be left alone; whoever runs is hunted.
 - **Knocking from inside:** an empty house may knock. Knock back the same number of times (E or RB at the door) and it opens. After a wrong answer it goes quiet, and the knocking waits in another house.
+- **The house with the table:** a light burns in the westernmost house of the village. Press E or RB at its door to go in. The door stays shut until all five name cards stand where they belong. Look at the things in the room, take the cards from their box on the table, then look at a place to put a card there. Cards that are wrong come back; right ones stay. Nothing hunts Filip inside. Whoever is stuck gets small signs.
 - **The bed:** after the first visit, a shelter may have a made bed and warm soup in it.
+- **On the path:** on a long walk there may be something beside the trail, with a candle. Each one asks for a decision.
 - **The end:** the journal leads to it. Progress is saved before it starts, and it can be played again.
 
 ### Low doors

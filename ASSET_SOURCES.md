@@ -108,6 +108,12 @@ Everything in `assets/sounds/` is cut from real recordings on Freesound by `tool
 | [R02-28-Small Craft Propellers.wav](https://freesound.org/people/craigsmith/sounds/479520/) | craigsmith | `engine_dies` |
 | [Dark Warehouse Beat 129bpm](https://freesound.org/people/CVLTIV8R/sounds/806650/) | CVLTIV8R | `party` |
 | [Phone vibration](https://freesound.org/people/Breviceps/sounds/515295/) | Breviceps | `phone_buzz` |
+| [Wooden chair, slide scrape on wood floor.wav](https://freesound.org/people/SpliceSound/sounds/188204/) | SpliceSound | `chair` |
+| [Wooden Chair Dragged Across Floor 3_3](https://freesound.org/people/Joao_Janz/sounds/485145/) | Joao_Janz | `chair` |
+| [Chair Scrape](https://freesound.org/people/bangcorrupt/sounds/832998/) | bangcorrupt | `chair` |
+| [cutlery.wav](https://freesound.org/people/justiningo/sounds/466329/) | justiningo | `cutlery` |
+| [cutlery utensil spoon fork knife down plate nice detail roomy.wav](https://freesound.org/people/kyles/sounds/450783/) | kyles | `cutlery` |
+| [Match - Strike and Light 02.wav](https://freesound.org/people/JarredGibb/sounds/248236/) | JarredGibb | `match` |
 | [wind in the trees](https://freesound.org/people/deleted_user_229898/sounds/150174/) | deleted_user_229898 | `wind` |
 | [Soft Rain in Forest Raindrops fall on leaves](https://freesound.org/people/Borgory/sounds/678435/) | Borgory | `rain` |
 | [night_forest_owl.WAV](https://freesound.org/people/thom_cookes/sounds/475376/) | thom_cookes | `night` |
