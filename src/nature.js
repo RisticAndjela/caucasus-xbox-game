@@ -1,3 +1,4 @@
+import {RUN_HALF,runDistance} from './sled-run.js';
 import {onStage,trodden} from './dread-world.js';
 import {rng,Geometry,groundHeightAt,distanceToTrail,fogStrengthAt,woodland} from './world.js';
 import {inGroveLayout} from './dread-world.js';
@@ -98,7 +99,7 @@ function clump(cx,cz,lists){
  const a=chance(cx,cz,15),x=(cx+a)*FAR_STEP,z=(cz+chance(cx,cz,16))*FAR_STEP,patch=patchAt(x,z);if(distanceToTrail(x,z)<7+2*patch||trodden(x,z)>.3+.3*patch)return;
  const still=chance(cx,cz,17),wood=woodland(x,z);
  // What the forest drops: branches, now and then a stump or bared roots.
- const fallen=chance(cx,cz,20);if(wood>.35&&fallen<.17*wood){const y=growsHere(x,z,true),kind=fallen<.004?'stump':fallen<.008?'stump2':fallen<.014?'roots':fallen<.019?'roots2':'branch_'+'abc'[Math.floor(chance(cx,cz,21)*3)],size={stump:1.5,stump2:1.6,roots:2.4,roots2:3.4}[kind]*(.8+.5*a)||.8+1.3*a;if(y!==null)lists[kind].push(x,y-(kind[0]==='b'?-.01:size*(kind==='roots2'?.10:.035)),z,size,Math.cos(a*61),Math.sin(a*61),.8+.35*chance(cx,cz,22),0);return;}if(still>.965){const y=growsHere(x,z,false),size=.45+.75*chance(cx,cz,18)**2;if(y!==null)lists.stone.push(x,y-size*.07,z,size,Math.cos(a*6.283),Math.sin(a*6.283),.75+.35*chance(cx,cz,19),0);return;}
+ const fallen=chance(cx,cz,20);if((still>.965||wood>.35&&fallen<.019)&&runDistance(x,z)<RUN_HALF)return;if(wood>.35&&fallen<.17*wood){const y=growsHere(x,z,true),kind=fallen<.004?'stump':fallen<.008?'stump2':fallen<.014?'roots':fallen<.019?'roots2':'branch_'+'abc'[Math.floor(chance(cx,cz,21)*3)],size={stump:1.5,stump2:1.6,roots:2.4,roots2:3.4}[kind]*(.8+.5*a)||.8+1.3*a;if(y!==null)lists[kind].push(x,y-(kind[0]==='b'?-.01:size*(kind==='roots2'?.10:.035)),z,size,Math.cos(a*61),Math.sin(a*61),.8+.35*chance(cx,cz,22),0);return;}if(still>.965){const y=growsHere(x,z,false),size=.45+.75*chance(cx,cz,18)**2;if(y!==null)lists.stone.push(x,y-size*.07,z,size,Math.cos(a*6.283),Math.sin(a*6.283),.75+.35*chance(cx,cz,19),0);return;}
  if(still>.34+.60*patch)return;
  const y=growsHere(x,z,true);if(y===null)return;const q=a*6.283;lists.clump.push(x,y,z,.26+.44*chance(cx,cz,18)**2+.2*patch,Math.cos(q),Math.sin(q),.42+.34*chance(cx,cz,19),q*3);
 }

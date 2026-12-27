@@ -108,6 +108,16 @@ Story beats wait until an inspection screen has closed and never interrupt a cli
 
 Every shelter has a low door in its back wall; the village and the weather station have cellar doors. Below them, passages join all nine places. Once a place is known, walk there underground instead of over the hills: open the door with E / RB and choose. One choice always leads somewhere not yet seen, until everything is known. Each walk takes a little over half an hour of game time.
 
+### The sledge
+
+A child's sledge stands on the trail between the old tower and the northern summit. Press E or RB, choose to sit down on it, and it goes all the way into the valley with the black fog behind it. Get off again with E or RB before it starts moving.
+
+- **Steer:** A and D, or the left stick. Strips of red cloth mark the way.
+- **Jump:** Space or A, over the trunks that lie across it. Boards laid over a stone throw it into the air by themselves.
+- **Faster, slower:** W or stick up to lie low, S, Ctrl, stick down or LT to put the heels in the snow.
+
+Hitting a tree or a trunk costs speed. If the fog catches up, the ride begins again on the ridge. The sledge can be ridden as often as you like.
+
 ### The black fog
 
 Sometimes it goes black. Something is in there and cannot be seen, only heard. There are six different visits and none returns before all the others have been. Nothing in the fog kills, but whoever does the wrong thing is touched, loses some health and is watched more closely afterwards. A post on the trail to the camp says what to do. A shelter always ends it. Creatures that attack also arrive hidden in black fog.

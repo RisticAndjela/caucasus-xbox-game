@@ -71,11 +71,25 @@ function compose(g,player,dt,height){
  if(g.swing>0&&player.combat)swing(g,player);
  if(g.hit<1){readClip(k,'hit',g.hit,a);mixPose(pose,a,.8*Math.sin(Math.PI*Math.min(1,g.hit*1.15+.02))**.7*(1-g.climb),g.upper);}
  const root=g.place;root.x=player.x;root.z=player.z;root.y=player.y-EYES;root.turn=-g.heading+Math.PI;
+ if(player.sled?.active){sledPose(g,player.sled);return pose;}
  if(g.climbing)climbPose(g,player);else if(g.fade>0)mixPose(pose,g.old,smooth(0,1,g.fade));
  stand(k,pose);
  if(g.climb<1)body(g,player);
  if(height&&player.grounded&&!player.climb)settleFeet(g,height,dt);else{g.feet[0]*=1-Math.min(1,dt*8);g.feet[1]*=1-Math.min(1,dt*8);g.sink*=1-Math.min(1,dt*8);}
  return pose;}
+/** Sitting on the sledge, feet against the front, hands on the rails. Where it stands and how it tilts is added when he is drawn. */
+function sledPose(g,sled){
+ const {skeleton:k,pose,a}=g,back=.30,low=sled.tuck||0,dig=sled.brake||0,lean=sled.turn||0,jolt=(sled.shake||0)*Math.sin(g.time*31)*.05,air=sled.grounded?0:1;g.sit=(g.sit??0)+(air-(g.sit??0))*.2;
+ readClip(k,'idle',g.time/k.clips.idle.seconds,a);copyPose(pose,a);
+ pose.at[0]=lean*-.06;pose.at[1]=.46+Math.abs(jolt)+g.sit*.05;pose.at[2]=-back;stand(k,pose);
+ bend(k,pose,'pelvis',about(1,0,0,-.42+.50*low+.10*dig));stand(k,pose);bend(k,pose,'spine_01',joined(about(1,0,0,.30+.22*low),about(0,0,1,lean*.20)));stand(k,pose);bend(k,pose,'spine_03',joined(about(1,0,0,.22+.15*low+jolt),about(0,0,1,lean*.14)));stand(k,pose);
+ bend(k,pose,'head',joined(about(1,0,0,-.22-.45*low),about(0,1,0,-clamp(wrap(sled.look||0),-1.1,1.1)*.7)));stand(k,pose);
+ for(const [s,x] of [['l',1],['r',-1]]){
+  // Heels go down beside the runners when he brakes, more on the side he turns to.
+  const heel=clamp(dig+Math.max(0,-lean*x)*.35);
+  reach(k,pose,'thigh_'+s,'calf_'+s,'foot_'+s,[x*(.17+.24*heel),.40-.30*heel+g.sit*.05,.46+.16*heel],{pole:[x*.35,1,.25]});bend(k,pose,'foot_'+s,about(1,0,0,-.35-.25*heel));stand(k,pose);
+  reach(k,pose,'upperarm_'+s,'lowerarm_'+s,'hand_'+s,[x*.34,.40,-back+.24+.10*low],{pole:[x,.1,-.6]});}
+}
 // The blow follows the clock of the fight: the blade arrives when the hit counts.
 function swing(g,player){
  const {skeleton:k,pose,a}=g,c=player.combat,list=SWING_CLIPS[c.kind]||SWING_CLIPS.light,spec=list[(c.combo||0)%list.length],hit=c.kind==='heavy'?.32:.18,t=c.duration-c.remaining,now=t<hit?spec.from+(spec.hit-spec.from)*(t/hit):spec.hit+(spec.to-spec.hit)*((t-hit)/Math.max(.01,c.duration-hit));
