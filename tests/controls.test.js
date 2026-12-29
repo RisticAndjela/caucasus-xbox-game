@@ -26,11 +26,11 @@ const loadedImages=[];globalThis.Image=class{set src(url){loadedImages.push(url)
 globalThis.fetch=async url=>{try{const b=readFileSync(new URL('../'+url.replace(/^\.\//,''),import.meta.url));return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}catch{return {ok:false};}};
 await import('../src/game.js');
 const waitedFor=nodes.get('play').textContent;
-// The way in opens only once the models are here.
-{const {loading}=await import('../src/loading.js');for(let i=0;i<400&&!loading.ready;i++){await new Promise(r=>setTimeout(r,5));time+=10;}assert.ok(loading.ready);}
+// There are no models here to wait for.
+(await import('../src/loading.js')).loading.skip();
 test('the title screen says how much has loaded until the game can be entered',()=>assert.match(waitedFor,/^Loading \d+%$/));
 await new Promise(resolve=>setImmediate(resolve));
-test('renderer loads the texture assets used by 3D models',()=>{for(const path of ['./assets/wet_rock.jpg','./assets/hiker.png','./assets/creature.png','./assets/nature/trail.webp','./assets/nature/limbs.webp']){assert.ok(loadedImages.includes(path));assert.ok(existsSync(new URL('../'+path.slice(2),import.meta.url)));}});
+test('renderer loads its textures',()=>{for(const path of ['./assets/wet_rock.jpg','./assets/nature/trail.webp','./assets/nature/limbs.webp']){assert.ok(loadedImages.includes(path));assert.ok(existsSync(new URL('../'+path.slice(2),import.meta.url)));}});
 function tick(n=1){for(let i=0;i<n;i++){time+=16;const fn=scheduled;assert.ok(fn);fn(time);}}
 function key(code){fire('keydown',{code});tick();fire('keyup',{code});tick();}
 function button(index){pad.buttons[index].pressed=true;tick();pad.buttons[index].pressed=false;tick();}

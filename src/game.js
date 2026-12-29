@@ -46,9 +46,8 @@ import {createPhone,openPhone,choosePhone,movePhone,backPhone,advancePhone,rende
 import {readSave,clearSave,applySnapshot} from './save.js';
 import {getLocationPreview,withoutLocation,findLocation,standAt} from './arrival.js';
 import {getPreviewMode,getScarePreview,prepareScarePreview,applyWeatherPreview,saveProgress} from './preview.js';
-import {playerPose,modelHeadingForMovement} from './animation.js';
+import {modelHeadingForMovement} from './animation.js';
 import {makeFoliage,resolveTreeMotion,treeWithin,treesIn} from './foliage.js';
-import {makeSegment} from './models3d.js';
 import {createRenderer,governQuality,startingLevel} from './renderer.js';
 import {loadPicture,limitPictures} from './textures.js';
 import {loading,updatedOn} from './loading.js';
@@ -115,8 +114,6 @@ const surfaceSpecs={wall:['surfaces/wall',3],tower:['surfaces/tower',3.2],roof:[
 const surfaceTextures=Object.fromEntries(Object.entries(surfaceSpecs).map(([name,[asset,kind]])=>[name,{kind,diffuse:loadSurfaceImage(asset.includes('/')?`./assets/${asset}.webp`:`./assets/polyhaven/${asset}_diff_2k.jpg`,1),normal:loadSurfaceImage(asset.includes('/')?`./assets/${asset}_nh.webp`:`./assets/polyhaven/${asset}_nor_gl_1k.jpg`,5,true)}]));
 function useSurface(name){const surface=surfaceTextures[name];gl.uniform1f(loc.material,surface.kind);if(loc!==scene.world)return;gl.activeTexture(gl.TEXTURE0+1);gl.bindTexture(gl.TEXTURE_2D,surface.diffuse.texture);gl.activeTexture(gl.TEXTURE0+5);gl.bindTexture(gl.TEXTURE_2D,surface.normal.texture);gl.uniform1f(loc.surfaceReady,surface.diffuse.ready?1:0);gl.uniform1f(loc.normalReady,surface.normal.ready?1:0);}
 
-function loadActorTexture(url,unit){const texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([60,60,60,255]));for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.LINEAR);if(typeof Image!=='undefined'){const img=new Image();img.onload=()=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rockTexture);};img.src=url;}gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rockTexture);return texture;}
-const hikerTexture=loadActorTexture('./assets/hiker.png',2),creatureTexture=loadActorTexture('./assets/creature.png',3);
 function upload(g){const data=new Float32Array(g.data),buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return {buffer,count:data.length/9};}
 const sceneryColliders={rocks:[],trees:[]},sceneryRockGeometry=new Geometry(),sceneryLayers=Object.fromEntries(['wall','tower','roof','wood','bark','needles'].map(k=>[k,new Geometry()]));
 const ground=chunkTerrain(makeTerrain().data),staticMeshes=[upload(ground),upload(makeScenery(sceneryColliders,sceneryRockGeometry,sceneryLayers))],raveDeckGeometry=new Geometry(),raveMesh=upload(makeRaveGeometry({wood:raveDeckGeometry})),raveDeckMesh=upload(raveDeckGeometry);
@@ -124,7 +121,9 @@ const ground=chunkTerrain(makeTerrain().data),staticMeshes=[upload(ground),uploa
 const sceneryLayerMeshes=Object.fromEntries(Object.entries(sceneryLayers).filter(([name])=>name!=='bark'&&name!=='needles').map(([name,geometry])=>[name,upload(geometry)]));
 const CREATURE_STILL={frame:8,nextFrame:9,blend:0};const actorAssets={};let actorAssetsLoading=true;
 const actorsWanted=new Set();
-function wantActor(name){if(actorsWanted.has(name))return null;actorsWanted.add(name);return loading.track(loadPackedActor(gl,name)).then(mesh=>{actorAssets[name]=mesh;}).catch(err=>console.warn('Actor asset unavailable:',name,err.message));}
+// Nobody is ever drawn as a stand-in: whoever has not arrived is not drawn, and without these three nobody gets in.
+const NEEDED=['filip','hand','creature'];
+function wantActor(name){if(actorsWanted.has(name))return null;actorsWanted.add(name);const load=()=>loadPackedActor(gl,name),coming=NEEDED.includes(name)&&!previewMode?loading.need(load):loading.track(load());return (name==='filip'?loading.first(coming):coming).then(mesh=>{actorAssets[name]=mesh;}).catch(err=>console.warn('Actor asset unavailable:',name,err.message));}
 const actorLoads=typeof Image!=='undefined'&&typeof fetch==='function'?Object.keys(packed).filter(name=>!packed[name].near).map(wantActor):[];
 // People and farm animals are loaded while Filip is in their part of the map, well before he can see them.
 function loadNeighbours(at=game){if(typeof Image==='undefined'||typeof fetch!=='function')return;const nearest={};for(const n of game.objects)if(n.kind==='npc'){const name=actorAssetName(n);nearest[name]=Math.min(nearest[name]??Infinity,Math.hypot(n.x-at.x,n.z-at.z));}
@@ -151,7 +150,7 @@ const walkableHeight=(x,z)=>surfaceHeightAt(x,z,groundHeightAt,rockCollision);
 const isScrambleRoute=(x,z)=>distanceToTrail(x,z)<12;
 let rocksLoading=false;
 if(typeof Image!=='undefined' && typeof fetch==='function') {
- rocksLoading=true;Promise.all(Object.keys(ENVIRONMENT_ASSETS).map(name=>loading.track(loadEnvironmentMesh(gl,name)).then(mesh=>{
+ rocksLoading=true;Promise.all(Object.keys(ENVIRONMENT_ASSETS).map(name=>loading.track(loading.opened.then(()=>loadEnvironmentMesh(gl,name))).then(mesh=>{
   environmentMeshes[name]=mesh;
   // Never leave invisible blockers behind if a model or its texture failed to load.
   rockCollision=createRockCollision(environmentProps.filter(p=>environmentMeshes[p.asset]));
@@ -160,7 +159,7 @@ if(typeof Image!=='undefined' && typeof fetch==='function') {
 const foliage=makeFoliage();
 const collisionTrees=[...foliage,...sceneryColliders.trees];
 const forest=prepareTrees(collisionTrees),forestMeshes={bareA:upload(makeBareTree(3)),bareB:upload(makeBareTree(12)),...Object.fromEntries(Object.entries({grass:makeGrass,dry:makeDryGrass,bents:makeBents,fern:makeFern,shrub:makeShrub,nettle:makeNettles}).map(([k,make])=>[k,scene.leafMesh(make())])),clump:scene.leafMesh(makeClump()),...Object.fromEntries(Object.entries({grass:makeGrass,dry:makeDryGrass,bents:makeBents,clump:makeClump}).map(([k,make])=>[k+'_lite',scene.leafMesh(make(true))])),firPicture:scene.leafMesh(makeFirPicture()),...Object.fromEntries(CONIFERS.map((k,row)=>[k+'_broad',scene.leafMesh(makeShadeFir(row))])),stone:upload(makePebble(2,47)),bareAFar:upload(makeBareTree(3,3,true)),bareBFar:upload(makeBareTree(12,3,true)),pebble:upload(makePebble())};
-if(typeof fetch==='function')for(const file of ['trees','litter'])loading.track(fetch(`./assets/nature/${file}.bin`).then(r=>{if(!r.ok)throw Error(file+' unavailable');return r.arrayBuffer();})).then(b=>{for(const [name,g] of Object.entries(unpackTrees(b)))forestMeshes[name]=scene.leafMesh(g);}).catch(e=>console.warn(e.message));
+if(typeof fetch==='function')for(const file of ['trees','litter'])loading.need(()=>loading.opened.then(()=>fetch(`./assets/nature/${file}.bin`)).then(r=>{if(!r.ok)throw Error(file+' unavailable');return r.arrayBuffer();})).then(b=>{for(const [name,g] of Object.entries(unpackTrees(b)))forestMeshes[name]=scene.leafMesh(g);}).catch(e=>console.warn(e.message));
 const SHADES=[...CONIFERS,'bare'],planted=Object.fromEntries([...CONIFERS,'bareA','bareB'].flatMap(k=>[k,k+'Far']).concat(SHADES.map(k=>'shade_'+k),CONIFERS.map(k=>'broad_'+k)).map(k=>[k,scene.instances()])),meadows={near:createMeadow('near',scene.planted),far:createMeadow('far',scene.planted)};let forestAt=null,undergrowth={near:[],far:[]},sees=()=>true,firEdge=[0,0,0];
 function plantAround(x,z,vp){sees=frustum(vp);if(!scene.instanced)return;const q=scene.quality;
  if(!forestAt||Math.hypot(x-forestAt.x,z-forestAt.z)>8){forestAt={x,z,trees:treesNear(forest,x,z,2600)};const close=forestAt.trees.filter(t=>Math.hypot(t.x-x,t.z-z)<75).slice(0,q.shades);for(const k of SHADES)scene.fill(planted['shade_'+k],close.filter(t=>k==='bare'?isBare(t.kind):t.kind===k).flatMap(t=>t.place));if(q.far)for(const k of CONIFERS)scene.fill(planted['broad_'+k],forestAt.trees.filter(t=>t.kind===k&&Math.hypot(t.x-x,t.z-z)<q.far*1.35).flatMap(t=>t.place));}
@@ -170,7 +169,7 @@ function plantAround(x,z,vp){sees=frustum(vp);if(!scene.instanced)return;const q
  undergrowth={near:meadows.near.update(x,z,q.grass),far:meadows.far.update(x,z,q.meadow,1)};}
 // Things in the houses' yards, in the shelters, and those that can be picked up.
 const things={color:loadSurfaceImage('./assets/things/things.webp',4),normal:loadSurfaceImage('./assets/things/things_n.webp',9,true)},thingMeshes={},thingLists=new Map();
-if(typeof fetch==='function')loading.track(fetch('./assets/things/things.bin').then(r=>{if(!r.ok)throw Error('things unavailable');return r.arrayBuffer();})).then(b=>{for(const [name,g] of Object.entries(unpackTrees(b)))thingMeshes[name]=scene.leafMesh(g);}).catch(e=>console.warn(e.message));
+if(typeof fetch==='function')loading.track(loading.opened.then(()=>fetch('./assets/things/things.bin')).then(r=>{if(!r.ok)throw Error('things unavailable');return r.arrayBuffer();})).then(b=>{for(const [name,g] of Object.entries(unpackTrees(b)))thingMeshes[name]=scene.leafMesh(g);}).catch(e=>console.warn(e.message));
 function drawThing(t){let list=thingLists.get(t);if(!list){list=scene.instances();scene.fill(list,placeOf(t));thingLists.set(t,list);}scene.drawInstances(thingMeshes[t.name],list,{skin:things});}
 function withThings(run){gl.uniform1f(loc.material,15);run();gl.uniform1f(loc.assetMode,0);gl.uniform1f(loc.assetNormalOn,0);gl.uniform1f(loc.material,0);}
 // Everything of one kind goes to the graphics card in a single call.
@@ -236,12 +235,10 @@ function drawWeather3D(vp){const w=game.weather;game.weatherRender={rain:0,snow:
  gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(program);
 }
 function boxMesh(color){const g=new Geometry();g.box(0,0,0,1,1,1,color);return upload(g);}
-const shadowMesh=boxMesh([.035,.039,.037]),jacketMesh=boxMesh([.16,.19,.18]),skinMesh=boxMesh([.60,.47,.39]),hairMesh=boxMesh([.16,.11,.085]),packMesh=boxMesh([.09,.105,.095]),pantsMesh=boxMesh([.13,.15,.14]);
+const shadowMesh=boxMesh([.035,.039,.037]);
 const stoneMesh=boxMesh([.37,.40,.38]),supplyMesh=boxMesh([.49,.40,.25]),medicalMesh=boxMesh([.68,.72,.65]),redMesh=boxMesh([.65,.20,.17]),waterMesh=boxMesh([.18,.36,.42]),paperMesh=boxMesh([.72,.68,.54]),gearMesh=boxMesh([.27,.30,.25]),batteryMesh=boxMesh([.60,.62,.48]),screenMesh=boxMesh([1,1,1]);
-// Rounded, articulated placeholders preserve a humanoid silhouette instead of boxes.
 function roundedMesh(color){const g=new Geometry(),N=12,R=8;for(let j=0;j<R;j++){const a=-Math.PI/2+j*Math.PI/R,b=-Math.PI/2+(j+1)*Math.PI/R;for(let i=0;i<N;i++){const u=2*Math.PI*i/N,v=2*Math.PI*(i+1)/N;const pt=(p,t)=>[.5*Math.cos(p)*Math.cos(t),.5+.5*Math.sin(p),.5*Math.cos(p)*Math.sin(t)];g.quad(pt(a,u),pt(a,v),pt(b,v),pt(b,u),color);}}return upload(g);}
-const fleshRound=roundedMesh([.53,.40,.32]),hairRound=roundedMesh([.12,.085,.065]),jacketRound=roundedMesh([.13,.16,.15]),pantsRound=roundedMesh([.10,.12,.12]),packRound=roundedMesh([.08,.09,.085]),darkRound=roundedMesh([.025,.027,.025]),bootsRound=roundedMesh([.09,.085,.075]);
-const jacketSegment=upload(makeSegment([.19,.21,.20])),pantsSegment=upload(makeSegment([.15,.16,.15])),skinSegment=upload(makeSegment([.62,.48,.39])),creatureSegment=upload(makeSegment([.09,.09,.085])),blackSegment=upload(makeSegment([.018,.021,.02]));
+const packRound=roundedMesh([.08,.09,.085]),darkRound=roundedMesh([.025,.027,.025]);
 // Dark panes on the cabins; one may show a light far away (see unease.js).
 const paneGeometry=new Geometry(),frameGeometry=new Geometry();
 for(const c of HOUSES){const y=groundHeightAt(c.x,c.z)+PANE.y;for(const side of [-1,1])for(const dx of WINDOWS){const z=c.z+side*6.5,x=c.x+dx;paneGeometry.box(x,y,z,PANE.w,PANE.h,.06,[.030,.038,.042]);for(const k of [-1,0,1])block(frameGeometry,x+k*(PANE.w/2-.03),y,z+side*.03,k?.11:.05,PANE.h,.1,{light:.6,shift:dx+k});for(const k of [0,.5,1])block(frameGeometry,x,y+k*(PANE.h-.08),z+side*.03,PANE.w,k===.5?.05:.1,.1,{light:.6,shift:dx+k});}}
@@ -359,11 +356,11 @@ function updateStartMenu(){if(wantedLocation){$('play').disabled=rocksLoading;$(
 // A new visit waits for the models; previews and tools do not.
 let waiting=typeof Image!=='undefined'&&!previewMode&&!wantedLocation;const mustWait=()=>waiting&&!loading.mayEnter;
 // The words are written once per change, so that nothing else said there is wiped away.
-const LOADING_WORDS={wait:'The first visit takes the longest.',late:'Still loading. You can wait, or go in now.'};let loadingSays='';
-function showLoading(){if(!waiting||game.mode!=='start')return;const wait=mustWait(),says=loading.ready?'':wait?'wait':'late';
+const LOADING_WORDS={wait:'The first visit takes the longest.',late:'Still loading. You can wait, or go in now.',lost:'The connection was interrupted. Trying again.'};let loadingSays='';
+function showLoading(){if(!waiting||game.mode!=='start')return;const wait=mustWait(),says=loading.ready?'':wait?loading.failing?'lost':'wait':'late';
  if(wait)$('play').textContent=`Loading ${loading.percent}%`;if(says===loadingSays)return;
  const mine=$('save-status').textContent===LOADING_WORDS[loadingSays];waiting=!!says;$('play').classList.toggle('waiting',wait);
- if(says==='late'||loadingSays==='wait'||mine)updateStartMenu();if(says)$('save-status').textContent=LOADING_WORDS[says];loadingSays=says;}
+ if(!wait&&(says||loadingSays!=='late'||mine))updateStartMenu();if(says)$('save-status').textContent=LOADING_WORDS[says];loadingSays=says;}
 function startGame(){if(game.mode!=='start'||mustWait()||(previewMode==='scare'&&actorAssetsLoading)||(wantedLocation&&rocksLoading))return;mouseWanted=true;if(!previewMode&&!readSave(game.objects)){startIntro();return;}enterWorld();}
 // A new expedition begins in the plane. The intro never touches saved progress,
 // so it can also be watched again before continuing.
@@ -986,11 +983,9 @@ function updateEnvironment(dt){
 }
 function part(mesh,baseX,baseY,baseZ,heading,dx,dy,dz,w,h,d){const c=Math.cos(heading),s=Math.sin(heading);draw(mesh,model(baseX+dx*c+dz*s,baseY+dy,baseZ-dx*s+dz*c,heading,w,h,d));}
 function actorMaterial(mode,u=0,v=0,w=1,h=1){gl.uniform1f(loc.actorMode,mode);gl.uniform3fv(loc.uvA,[u,v,0]);gl.uniform3fv(loc.uvB,[w,h,0]);}
-// A rigid articulated limb, rotating around its upper joint in true 3D.
-function limb(mesh,x,y,z,q,dx,dy,dz,width,length,depth,angle){const c=Math.cos(q),s=Math.sin(q),root=model(x+dx*c+dz*s,y+dy,z-dx*s+dz*c,q);const pivot=multiply(root,rotateX(angle));draw(mesh,multiply(pivot,model(0,-length,0,0,width,length,depth)));}
 const groundMistGeometry=new Geometry();groundMistGeometry.quad([-.5,0,-.5],[-.5,0,.5],[.5,0,.5],[.5,0,-.5],[.02,.02,.02]);const groundMistMesh=upload(groundMistGeometry);
 function drawGroundMist(m){if((m.groundFog||0)<.01||Math.hypot(m.x-game.x,m.z-game.z)>200)return;gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);actorMaterial(0);gl.uniform1f(loc.material,0);gl.uniform1f(loc.groundMist,1);for(let i=0;i<3;i++){gl.uniform1f(loc.opacity,.42*m.groundFog);draw(groundMistMesh,model(m.x,groundHeightAt(m.x,m.z)+.12+i*.22,m.z,i*.9,26+i*4,1,26+i*4));}gl.uniform1f(loc.groundMist,0);gl.uniform1f(loc.opacity,1);gl.depthMask(true);gl.disable(gl.BLEND);}
-function drawMonster(m,silhouette=false){if(!silhouette&&(m.state==='emerging'||(m.state==='dead'&&m.deathRemaining<=0)))return;const scale=m.state==='transforming'?Math.max(.001,Math.min(1,(1-m.timer/m.transformDuration-.20)/.8)):1;const p=(mesh,x,y,z,q,dx,dy,dz,w,h,d)=>part(mesh,x,y,z,q,dx*scale,dy*scale,dz*scale,w*scale,h*scale,d*scale);const l=(mesh,x,y,z,q,dx,dy,dz,w,h,d,a)=>limb(mesh,x,y,z,q,dx*scale,dy*scale,dz*scale,w*scale,h*scale,d*scale,a);const y=walkableHeight(m.x,m.z)+(m.leapHeight||0),q=m.heading||0,moving=['roam','investigate','distracted','chase','lunge','leap_air','prey_hunt'].includes(m.state)||(m.state==='search'&&!(m.search?.wait>0)),phase=(m.phase||0)*(m.state==='chase'?7:4),s=moving?Math.sin(phase)*.28:0;
+function drawMonster(m,silhouette=false){if(!silhouette&&(m.state==='emerging'||(m.state==='dead'&&m.deathRemaining<=0)))return;const scale=m.state==='transforming'?Math.max(.001,Math.min(1,(1-m.timer/m.transformDuration-.20)/.8)):1;const y=walkableHeight(m.x,m.z)+(m.leapHeight||0),q=m.heading||0;
  if(!silhouette&&(m.state==='mimic'||m.state==='revealing')){const reveal=m.state==='revealing'?Math.max(0,1-m.timer/.8):0,scale=3.4*(1-reveal*.75),mesh=environmentMeshes.rock_09||stoneMesh;actorMaterial(0);gl.uniform1f(loc.material,2);draw(mesh,model(m.x,y-.12,m.z,.4,scale,scale,scale));gl.uniform1f(loc.material,0);if(m.state==='mimic'||reveal<.5)return;}
 
  if(m.state==='transforming'){const t=1-m.timer/m.transformDuration;if(t<.96)drawNpc({id:m.transformNpcId,role:m.transformRole,x:m.x,z:m.z,motion:{heading:m.heading,phase:worldTime,walking:false}},t);actorMaterial(0);gl.uniform1f(loc.material,0);
@@ -1002,14 +997,6 @@ function drawMonster(m,silhouette=false){if(!silhouette&&(m.state==='emerging'||
   gl.uniform1f(loc.material,0);gl.uniform1f(loc.wetSkin,1);gl.uniform1f(loc.silhouette,silhouette?1:0);actorMaterial(0);
   drawActor(actorAssets.creature,m.motion?motionPose(m.motion):CREATURE_STILL,m,multiply(multiply(model(m.x,y+.20*fall,m.z,Math.PI-q,size,size,size),rotateZ(shiver)),rotateX(-fall*fall*1.72+(m.state==='prey_feed'?.10+Math.sin((m.phase||0)*5)*.05:0))));
   gl.uniform1f(loc.wetSkin,0);gl.uniform1f(loc.silhouette,0);return;}
- gl.uniform1f(loc.silhouette,silhouette?1:0);actorMaterial(2,.28,.10,.44,.40);
- p(creatureSegment,m.x,y,m.z,q,0,1.57,0,.72,1.35,.38);p(creatureSegment,m.x,y,m.z,q,0,1.43,0,.43,.35,.35);
- actorMaterial(2,.38,.00,.25,.15);p(creatureSegment,m.x,y,m.z,q,0,2.78,-.03,.48,.55,.44);
- actorMaterial(2,.25,.45,.50,.53);for(const side of [-1,1]){const a=side*s;l(creatureSegment,m.x,y,m.z,q,side*.19,1.62,0,.23,.80,.22,a);l(creatureSegment,m.x,y,m.z,q,side*.20,.84,-Math.sin(a)*.55,.20,.78,.20,a*.55);p(blackSegment,m.x,y,m.z,q,side*.20,.02,-Math.sin(a)*.55-.10,.22,.18,.42);
-  l(creatureSegment,m.x,y,m.z,q,side*.45,2.72,0,.19,1.08,.20,-a*.6);l(creatureSegment,m.x,y,m.z,q,side*.48,1.72,Math.sin(a)*.25,.15,1.00,.16,a*.3);p(blackSegment,m.x,y,m.z,q,side*.48,.53,Math.sin(a)*.25,.23,.28,.20);
-  for(let finger=-1;finger<=1;finger++)l(blackSegment,m.x,y,m.z,q,side*.48+finger*.07,.58,Math.sin(a)*.25,.04,.30,.05,finger*.08);
- }
- actorMaterial(0);gl.uniform1f(loc.silhouette,0);
 }
 const OWN_MODEL={dato:'dato',vakho:'vakho',nino:'nino',tamar:'tamar',luka:'luka',ana:'ana',maia:'maia',hiker:'irakli',elene:'elene',other_elene:'elene',trail_horse:'saddled'},ROLE_MODEL={cow:'cow',horse:'horse',child:'elene'};
 function actorAssetName(n){return OWN_MODEL[n.id]||ROLE_MODEL[n.role]||'stranger';}
@@ -1038,7 +1025,7 @@ const underFoot=(x,z)=>walkableHeight(x,z);
 function moveFilip(dt){const body=actorAssets.filip;if(!body)return;filipMoves||=createFilipMoves(body.skeleton);advanceFilipMoves(filipMoves,game,dt,underFoot);filipLaid=false;}
 function layFilip(){if(!filipLaid){layPose(gl,actorAssets.filip);filipLaid=true;}}
 function drawWildlife(range,inView){gl.uniform1f(loc.material,0);actorMaterial(0);gl.uniform1f(loc.outfit,3);for(const a of wildlifeNear(wildlife,game,range)){const mesh=actorAssets[a.kind];if(mesh&&inView(a.x,animalHeight(a)+.6,a.z,1.6))draw({...mesh,...motionPose(a.motion)},model(a.x,animalHeight(a),a.z,a.heading));}gl.uniform1f(loc.outfit,0);}
-function drawPlayer(who=game.survival){const body=actorAssets.filip;if(!body){drawPlayerFallback();return;}
+function drawPlayer(who=game.survival){const body=actorAssets.filip;if(!body)return;
  if(!filipMoves)moveFilip(0);layFilip();const at=filipMoves.place,riding=sled.active&&who===game.survival,stance=riding?multiply(sledMatrix(),model(0,0,0,Math.PI)):model(at.x,at.y,at.z,at.turn);
  gl.uniform1f(loc.material,0);actorMaterial(0);gl.uniform1f(loc.outfit,1);showWounds(who);draw(posedPart(body,who.armLost?'armLost':'whole'),stance);gl.uniform1f(loc.outfit,0);if(riding)return;
  gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(multiply(stance,gripMatrix([sabreHold(filipMoves)],STILL)),model(0,0,0,0,.72,.72,.72)));gl.uniform1f(loc.material,0);
@@ -1048,18 +1035,6 @@ function showWounds(who=game.survival){const look=woundLook(who);gl.uniform1fv(l
 const STILL={frame:0,nextFrame:0,blend:0};
 function gripMatrix(grip,{frame,nextFrame,blend}){const at=k=>grip[frame][k].map((v,i)=>v+(grip[nextFrame][k][i]-v)*blend),unit=v=>{const n=Math.hypot(...v)||1;return v.map(c=>c/n);},[p,b,f]=[at(0),unit(at(1)),unit(at(2))],e=[b[1]*f[2]-b[2]*f[1],b[2]*f[0]-b[0]*f[2],b[0]*f[1]-b[1]*f[0]];return new Float32Array([...e,0,...b,0,...f,0,...p,1]);}
 function rigidInverse(m){const t=[m[12],m[13],m[14]],row=k=>-(m[k*4]*t[0]+m[k*4+1]*t[1]+m[k*4+2]*t[2]);return new Float32Array([m[0],m[4],m[8],0,m[1],m[5],m[9],0,m[2],m[6],m[10],0,row(0),row(1),row(2),1]);}
-function drawPlayerFallback(){const y=game.y-1.75,q=modelHeadingForMovement(game.playerHeading),pose=playerPose(game,worldTime),step=Math.sin(pose.phase)*pose.motion*(game.sprinting?.62:.43),crouch=game.crouched?.22:0;
- actorMaterial(1,.27,.10,.46,.40);part(jacketSegment,game.x,y,game.z,q,0,.91-crouch,0,.66,.75,.38);part(jacketSegment,game.x,y,game.z,q,0,.83-crouch,0,.48,.18,.36);
- // Backpack, straps and collar are geometry and can be viewed from any direction.
- actorMaterial(1,.31,.12,.38,.36);part(packRound,game.x,y,game.z,q,0,.98-crouch,.27,.52,.60,.30);actorMaterial(0);part(packMesh,game.x,y,game.z,q,-.20,1.03-crouch,.43,.055,.56,.035);part(packMesh,game.x,y,game.z,q,.20,1.03-crouch,.43,.055,.56,.035);part(packMesh,game.x,y,game.z,q,0,1.29-crouch,.44,.42,.055,.03);
- part(jacketRound,game.x,y,game.z,q,0,1.57-crouch,0,.42,.20,.40);part(skinSegment,game.x,y,game.z,q,0,1.68-crouch,-.01,.31,.32,.30);part(hairRound,game.x,y,game.z,q,0,1.92-crouch,.01,.33,.12,.32);part(hairRound,game.x,y,game.z,q,0,1.75-crouch,.135,.30,.20,.08);for(const side of [-1,1])part(hairRound,game.x,y,game.z,q,side*.145,1.78-crouch,.035,.06,.18,.23);
- // Small 3D face details follow the character's heading.
- part(skinSegment,game.x,y,game.z,q,0,1.78-crouch,-.16,.08,.08,.09);for(const side of [-1,1]){part(skinSegment,game.x,y,game.z,q,side*.17,1.76-crouch,0,.055,.10,.07);part(hairRound,game.x,y,game.z,q,side*.065,1.83-crouch,-.157,.025,.023,.018);}
- for(const side of [-1,1]){const a=side*step;actorMaterial(1,.31,.49,.38,.42);limb(pantsSegment,game.x,y,game.z,q,side*.16,.96-crouch,0,.24,.45,.25,a);const kneeY=.96-crouch-.45*Math.cos(a),kneeZ=-.45*Math.sin(a);limb(pantsSegment,game.x,y,game.z,q,side*.16,kneeY,kneeZ,.21,.43,.22,a*.55);actorMaterial(0);part(bootsRound,game.x,y,game.z,q,side*.16,Math.max(.02,kneeY-.43),kneeZ-.08,.24,.16,.38);
- if(side===-1&&game.survival.armLost){actorMaterial(0);part(jacketSegment,game.x,y,game.z,q,side*.38,1.33-crouch,0,.20,.23,.22);continue;}actorMaterial(1,.18,.12,.24,.38);limb(jacketSegment,game.x,y,game.z,q,side*.39,1.55-crouch,0,.19,.42,.21,-a*.8);limb(jacketSegment,game.x,y,game.z,q,side*.40,1.15-crouch,Math.sin(a)*.2,.16,.34,.18,-a*.5);actorMaterial(0);part(skinSegment,game.x,y,game.z,q,side*.40,.73-crouch,Math.sin(a)*.2,.16,.18,.14);
- }
- actorMaterial(0);const motion=sabreMotion(game.combat),swing=motion.roll;const handX=game.x+Math.cos(q)*.46,handZ=game.z-Math.sin(q)*.46;draw(sabreMesh,multiply(model(handX,y+.76-crouch,handZ,q,.8,.8,.8),rotateZ(.2+swing)));
-}
 function drawFirstPersonSabre(projection){
  const motion=sabreMotion(game.combat);scene.beginHands(projection);actorMaterial(0);gl.uniform1f(loc.material,0);
  // While he climbs, his own arms: the same ones as seen from outside, with the eyes where his head is.
@@ -1072,7 +1047,6 @@ function drawFirstPersonSabre(projection){
   gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(hold,model(0,-.07,0,0,.72,.72,.72)));gl.uniform1f(loc.material,0);gl.uniform1f(loc.outfit,1);showWounds();
   if(game.survival.armLost&&actorAssets.filip.stump){const sway=Math.sin(game.distanceWalked*2.1)*.02;draw({...actorAssets.filip,...actorAssets.filip.stump,frame:1,nextFrame:1,blend:0},multiply(multiply(model(-.46,-.40+sway,-.78,.5,1,1,1),rotateX(2.1)),model(-.25,-1.36,-.07)));}
   draw({...actorAssets.filip,...arm,...still},multiply(hold,rigidInverse(gripMatrix(actorAssets.filip.grip,still))));if(actorAssets.hand){gl.uniform1f(loc.outfit,2);draw({...actorAssets.hand,...still},hold);}gl.uniform1f(loc.outfit,0);return;}
- gl.uniform3fv(loc.tint,[.28,.29,.30]);draw(jacketSegment,model(.74+motion.x*.35,-1.13+motion.y,-1.05+motion.z,0,.23,.55,.24));gl.uniform3fv(loc.tint,[.55,.5,.47]);draw(skinSegment,model(.67+motion.x,-.78+motion.y,-1.12+motion.z,0,.15,.18,.15));gl.uniform3fv(loc.tint,NO_TINT);gl.uniform1f(loc.material,12);draw(sabreMesh,multiply(multiply(model(.60+motion.x,-.86+motion.y,-1.35+motion.z,0,.82,.82,.82),rotateZ(-.12+motion.roll)),rotateX(.35+motion.pitch)));gl.uniform3fv(loc.tint,NO_TINT);
 }
 const mapCache=makeMapCache(()=>document.createElement('canvas')),mapPaper=new Image();mapPaper.onload=()=>{if(game.mode==='map')drawMap();};mapPaper.src='./assets/ui/paper.jpg';
 let airInside=1,nearestThreat=Infinity,raised=0,deaths=0;const trail=[];game.trail=trail;

@@ -8,18 +8,19 @@ export function actorFrame(mesh,walking,time){const start=walking?0:8,count=walk
 // neck: from this height to that one a turned head carries the body along, and how
 // far forward the neck stands. near: loaded only while Filip is in that part of the map.
 const jpg={texture:'color.jpg'},person=(low,high,z,more={})=>({...jpg,near:true,neck:[low,high,z],...more});
-export const packed={filip:{texture:'color.png',hair:true,arm:true,rest:1,moves:true},hand:jpg,creature:jpg,crow:jpg,sheep:jpg,deer:jpg,fox:jpg,wolf:jpg,sheepdog:jpg,raven:jpg,goat:jpg,bear:jpg,
+export const packed={filip:{first:true,texture:'color.webp',hair:true,arm:true,rest:1,moves:true},hand:jpg,creature:jpg,crow:jpg,sheep:jpg,deer:jpg,fox:jpg,wolf:jpg,sheepdog:jpg,raven:jpg,goat:jpg,bear:jpg,
  dato:person(1.36,1.46,.06),vakho:person(1.45,1.55,-.01),nino:person(1.36,1.46,.04),tamar:person(1.30,1.38,-.01),luka:person(1.52,1.62,-.02),ana:person(1.40,1.48,-.06),maia:person(1.38,1.47,-.02),irakli:person(1.48,1.57,-.08),
- elene:person(1.05,1.12,0,{texture:'color.png',hair:true,near:false}),stranger:person(1.50,1.57,-.02,{near:false}),cow:{...jpg,near:true},horse:{...jpg,near:true},saddled:{...jpg,near:true}};
+ elene:person(1.05,1.12,0,{texture:'color.webp',hair:true,near:false}),stranger:person(1.50,1.57,-.02,{near:false}),cow:{...jpg,near:true},horse:{...jpg,near:true},saddled:{...jpg,near:true}};
 export async function loadPackedActor(gl,name){
  const spec=packed[name];if(!spec)throw Error('Unknown actor asset');const base=`./assets/actors/${name}/`;
+ if(!spec.first)await loading.opened;
  const [meta,bytes]=await Promise.all([fetch(base+'actor.json').then(r=>{if(!r.ok)throw Error('Actor unavailable: '+name);return r.json();}),loading.track(fetch(base+'actor.bin').then(r=>{if(!r.ok)throw Error('Actor unavailable: '+name);return r.arrayBuffer();}))]);
  const layout=packedLayout(meta);if(bytes.byteLength!==layout.total)throw Error('Invalid actor: '+name);
  const bones=spec.moves?await loadSkeleton(gl,base,meta,new Uint16Array(bytes.slice(layout.index))):null;
  const upload=(target,data)=>{const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b;};
  const buffer=upload(gl.ARRAY_BUFFER,new Uint8Array(bytes,0,layout.uv)),uvBuffer=upload(gl.ARRAY_BUFFER,new Uint8Array(bytes,layout.uv,layout.index-layout.uv)),indexBuffer=upload(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(bytes,layout.index));
  const held=spec.arm&&meta.grip?forearm(meta,bytes,layout):null,stub=spec.arm&&meta.parts?.armLost?stump(meta,bytes,layout):null,part=list=>list&&{indexBuffer:upload(gl.ELEMENT_ARRAY_BUFFER,list),first:0,count:list.length},arm=part(held);
- const [texture,relief]=await Promise.all([loadTexture(gl,base+spec.texture),loadTexture(gl,base+'normal.jpg').catch(()=>null)]);
+ const [texture,relief]=await Promise.all([loadTexture(gl,base+spec.texture,spec.first),loadTexture(gl,base+'normal.jpg',spec.first).catch(()=>null)]);
  return {buffer,uvBuffer,indexBuffer,texture,normal:relief&&{texture:relief,ready:true},hair:!!spec.hair,count:meta.count,first:0,asset:true,packed:true,frameBytes:layout.frame,parts:meta.parts||{},grip:meta.grip,arm,stump:part(stub),rest:spec.rest,neck:spec.neck,...bones};
 }
 // Filip is posed while the game runs. Everything drawn of him in motion comes from `posed`,
@@ -56,8 +57,8 @@ function stump(meta,bytes,layout){const at=new DataView(bytes),index=new Uint16A
  return joined(out,where,([x])=>x>.28);}
 export function packedLayout(meta){const frame=meta.vertices*16,uv=frame*meta.frames,index=uv+meta.vertices*8;return {frame,uv,index,total:index+meta.count*2};}
 export function actorPart(mesh,name){const [first,count]=mesh.parts[name];return {...mesh,first,count};}
-function loadTexture(gl,url){
+function loadTexture(gl,url,urgent){
  const texture=gl.createTexture(),bind=()=>{gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,texture);};
- return loadPicture(url).then(img=>{bind();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);
+ return loadPicture(url,urgent).then(img=>{bind();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);
   for(const [k,v] of [[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_WRAP_S,gl.REPEAT],[gl.TEXTURE_WRAP_T,gl.REPEAT]])gl.texParameteri(gl.TEXTURE_2D,k,v);img.close?.();return texture;});
 }
