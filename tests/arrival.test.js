@@ -12,14 +12,14 @@ test('the address names a place under either spelling, and nothing else does',as
 });
 test('a public address does not listen, and the place does not stay in the address',async()=>{
  for(const host of ['risticandjela.github.io','localhost.example.com','',undefined])assert.equal(await getLocationPreview('?location=nino',host),null);
- assert.equal(withoutLocation('http://localhost:8000/?weather=night&location=43,-109&quality=low'),'/?weather=night&quality=low');assert.equal(withoutLocation('http://localhost:8000/?exact-location=nino'),'/');
+ assert.equal(withoutLocation('http://localhost:8000/?weather=night&location=43,-109&quality=low'),'/?quality=low');assert.equal(withoutLocation('http://localhost:8000/?exact-location=nino'),'/');
 });
 test('elsewhere the place needs the right word, however it is typed',async()=>{
  const salt='00112233445566778899aabbccddeeff',known={salt,hash:await wordFingerprint('only for this test',salt)},at=word=>getLocationPreview('?location=nino&word='+word,'example.com',known);
  assert.equal(await at('only+for+this+test'),'nino');assert.equal(await at('OnlyForThisTest'),'nino');
  for(const wrong of ['','only','only+for+this+tes'])assert.equal(await at(wrong),null);
  assert.equal(await getLocationPreview('?location=nino&word=only+for+this+test','example.com'),null);
- assert.equal(withoutLocation('https://example.com/game/?word=abc&location=nino&weather=night'),'/game/?weather=night');
+ assert.equal(withoutLocation('https://example.com/game/?word=abc&location=nino&weather=night'),'/game/');
 });
 test('coordinates, pins, places, people and things are all found',()=>{
  const at=text=>{const p=findLocation(text,objects,pins);return p&&[p.x,p.z];};
