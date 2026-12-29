@@ -4,12 +4,18 @@ import {LANDMARKS,START,clampWorld} from './world.js';
 import {BUNKERS,bunkerWalls,bunkerFurniture} from './bunkers.js';
 import {insideLandmark} from './landmarks.js';
 const simple=text=>String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d').replace(/[^a-z0-9]/g,'');
+// A game served from this same computer listens. Anywhere else it takes a secret word as well,
+// of which only a slow fingerprint is kept here; without it this is an ordinary unknown address.
+const OWN_COMPUTER=new Set(['localhost','127.0.0.1','[::1]']),ROUNDS=600000;
+const FINGERPRINT={salt:'945d61ee26251f8e9823c9375ed930e5',hash:'0a21fc2cdea31cb9532f5027852a8e5120ff33901d6062cd22067e0ad3a042ff'};
+const bytes=hex=>Uint8Array.from(hex.match(/../g),h=>parseInt(h,16));
+export async function wordFingerprint(word,salt){const {subtle}=globalThis.crypto,key=await subtle.importKey('raw',new TextEncoder().encode(simple(word)),'PBKDF2',false,['deriveBits']);
+ return [...new Uint8Array(await subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bytes(salt),iterations:ROUNDS},key,256))].map(b=>b.toString(16).padStart(2,'0')).join('');}
 /** What the address asks for, or null. */
-// Only a game served from this same computer listens; on a public address it is an ordinary unknown word.
-const OWN_COMPUTER=new Set(['localhost','127.0.0.1','[::1]']);
-export function getLocationPreview(search,host){if(!OWN_COMPUTER.has(host))return null;try{const q=new URLSearchParams(search||'');return (q.get('location')??q.get('exact-location'))?.trim()||null;}catch{return null;}}
+export async function getLocationPreview(search,host,known=FINGERPRINT){try{const q=new URLSearchParams(search||''),place=(q.get('location')??q.get('exact-location'))?.trim();if(!place)return null;
+ if(OWN_COMPUTER.has(host))return place;const word=q.get('word');return word&&await wordFingerprint(word,known.salt)===known.hash?place:null;}catch{return null;}}
 /** The address without the place: it is a drop-off point, used once and kept nowhere. */
-export function withoutLocation(href){const url=new URL(href);url.searchParams.delete('location');url.searchParams.delete('exact-location');return url.pathname+url.search+url.hash;}
+export function withoutLocation(href){const url=new URL(href);url.searchParams.delete('location');url.searchParams.delete('exact-location');url.searchParams.delete('word');return url.pathname+url.search+url.hash;}
 // How far to stand from what was asked for, so that it is in the picture.
 const BACK={npc:3.5,passage:1.5,hideout:2.5,climb:2.5};
 /** Everything that can be named: the player's own pins first, then the map, then things and people. */

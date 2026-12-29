@@ -82,7 +82,7 @@ import {ENVIRONMENT_ASSETS,makeEnvironmentProps,makeScannedSceneryRocks,loadEnvi
 import {createRockCollision,surfaceHeightAt,rockSurfaceAt,moveAcrossSurface,findRockLedge,steepTrailSpeedFactor} from './climbing.js';
 
 const $ = id => document.getElementById(id);
-const weatherMode=getPreviewMode(globalThis.location?.search),wantedLocation=getScarePreview(globalThis.location?.search)?null:getLocationPreview(globalThis.location?.search,globalThis.location?.hostname);
+const weatherMode=getPreviewMode(globalThis.location?.search),wantedLocation=getScarePreview(globalThis.location?.search)?null:await getLocationPreview(globalThis.location?.search,globalThis.location?.hostname);
 if(wantedLocation)try{history.replaceState(null,'',withoutLocation(globalThis.location.href));}catch{}
 const previewMode=getScarePreview(globalThis.location?.search)?'scare':wantedLocation?'location':weatherMode;
 const ui=createUi($);
