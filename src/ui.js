@@ -17,7 +17,7 @@ export function createUi($,{storage,now=()=>performance.now()}={}){
  function applyHud(){$('ui').classList.toggle('full-hud',full);$('hud-setting').textContent=full?'Always visible':'Only when needed';}
  function setFull(value){full=!!value;applyHud();try{store?.setItem(HUD_KEY,full?'full':'quiet');}catch{}}
  function select(index){if(!menu)return;const items=visibleItems();if(!items.length)return;menuIndex=(index+items.length)%items.length;$(items[menuIndex]).focus?.({preventScroll:true});}
- const MENUS={start:['play','new-game','replay-intro','start-settings'],pause:['resume','skip-intro','pause-journal','pause-map','pause-phone','pause-settings'],settings:['set-prompts','set-look','set-sound','set-nature','set-brightness','hud-toggle','reduce-flashes','settings-back']};
+ const MENUS={start:['play','new-game','replay-intro','watch-trailer','start-settings'],pause:['resume','skip-intro','pause-journal','pause-map','pause-phone','pause-settings'],settings:['set-prompts','set-look','set-sound','set-nature','set-brightness','hud-toggle','reduce-flashes','settings-back']};
  const visibleItems=()=>(MENUS[menu]||[]).filter(id=>!$(id).classList.contains?.('hidden')&&!$(id).disabled);
  // White words on black while the world waits underneath. Any key lifts it.
  function lift(){if(veil&&now()-veil.start>500)veil.end=Math.min(veil.end,now());}
