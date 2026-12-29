@@ -14,8 +14,9 @@ export async function wordFingerprint(word,salt){const {subtle}=globalThis.crypt
 /** What the address asks for, or null. */
 export async function getLocationPreview(search,host,known=FINGERPRINT){try{const q=new URLSearchParams(search||''),place=(q.get('location')??q.get('exact-location'))?.trim();if(!place)return null;
  if(OWN_COMPUTER.has(host))return place;const word=q.get('word');return word&&await wordFingerprint(word,known.salt)===known.hash?place:null;}catch{return null;}}
-/** The address without the place: it is a drop-off point, used once and kept nowhere. */
-export function withoutLocation(href){const url=new URL(href);url.searchParams.delete('location');url.searchParams.delete('exact-location');url.searchParams.delete('word');return url.pathname+url.search+url.hash;}
+/** The address once Filip is there: a drop-off point, used once and kept nowhere. Until he enters, the
+ * page can be refreshed. The weather goes too, or a later refresh would look like a drop at the start. */
+export function withoutLocation(href){const url=new URL(href);url.searchParams.delete('location');url.searchParams.delete('exact-location');url.searchParams.delete('word');url.searchParams.delete('weather');return url.pathname+url.search+url.hash;}
 // How far to stand from what was asked for, so that it is in the picture.
 const BACK={npc:3.5,passage:1.5,hideout:2.5,climb:2.5};
 /** Everything that can be named: the player's own pins first, then the map, then things and people. */
