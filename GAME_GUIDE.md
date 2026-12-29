@@ -42,6 +42,8 @@ A new expedition begins at night, in a small plane. Look around, walk to the coc
 | Journal and missions | J | Open the map, then Y, or use the pause menu; B returns. Turn pages with the arrows, LB / RB or D-pad |
 | Pause / resume | Esc | Press the right stick (R3) or Menu; B resumes. Arrows or D-pad choose, Enter or A confirms |
 
+**Watch trailer** in the main menu plays the trailer. Space or A pauses it, Esc or B closes it.
+
 **Settings** are in the main menu and in the pause menu. **Buttons shown** decides which names the game writes: keyboard, Xbox controller or PlayStation controller (✕ ○ □ △); Automatic follows what is connected. The controls themselves stay the same. The rest sets the look speed, the sound, the wind, rain and night on their own, brightness, on-screen information and softer lightning. Choices are kept on this device, apart from saved progress.
 
 Face a climbable rock and hold Ctrl while pressing Space, or hold LT and press A. Then hold forward and alternate A / D, or alternate the left stick left / right while keeping it forward. Each alternating grip moves Filip up; repeating the same side does not. Rest if stamina is low, and press Space / B to cancel back to the start. Marked rope routes still use E / RB to start and hold forward to advance. Walls over roughly 3.8 m cannot be climbed in a single move; rock collision uses approximate height maps. The sabre damages and can kill a creature: three light hits or two heavy hits defeat one at full health. Hits must connect within reach while facing it; repeated quick swings cycle between three motions, and a held swing is heavier and uses more stamina.

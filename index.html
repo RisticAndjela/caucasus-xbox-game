@@ -47,10 +47,16 @@
   <div class="start-content">
     <h1>The Caucasus<br>Incident</h1>
     <p class="intro">Some paths are better left undiscovered.</p>
-    <nav class="menu" aria-label="Main menu"><button id="play" type="button">Enter the mountains</button><button id="new-game" type="button" class="hidden">New expedition</button><button id="replay-intro" type="button" class="hidden">Intro and controls</button><button id="start-settings" type="button">Settings</button></nav>
+    <nav class="menu" aria-label="Main menu"><button id="play" type="button">Enter the mountains</button><button id="new-game" type="button" class="hidden">New expedition</button><button id="replay-intro" type="button" class="hidden">Intro and controls</button><button id="watch-trailer" type="button">Watch trailer</button><button id="start-settings" type="button">Settings</button></nav>
     <p id="save-status" class="save-status" aria-live="polite"></p>
   </div>
   <p class="start-footer">Best played in the dark, with headphones. <span id="input-status">Keyboard and mouse</span></p>
+</div>
+
+<div id="trailer-screen" class="screen hidden" role="dialog" aria-modal="true" aria-label="Trailer">
+  <video id="trailer" playsinline preload="none"></video>
+  <p id="trailer-loading">Loading</p>
+  <div class="hints"><button id="trailer-pause" type="button" class="text-button"><kbd class="key">Space</kbd><kbd class="pad-key">A</kbd> Pause or play</button><button id="trailer-close" type="button" class="text-button"><kbd class="key">Esc</kbd><kbd class="pad-key">B</kbd> Close</button></div>
 </div>
 
 <div id="pad-notice" class="fade" aria-live="polite"></div>

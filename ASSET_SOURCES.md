@@ -158,6 +158,10 @@ Everything in `assets/nature/` except `rock_nor.jpg` is made from Poly Haven sca
 | [Male Breathing Slow](https://freesound.org/people/Kodack/sounds/271045/) | Kodack | breathing |
 | [Barefoot_walking_footsteps_wooden_floor.wav](https://freesound.org/people/EricsSoundschmiede/sounds/396055/) | EricsSoundschmiede | bare feet on the stage |
 
+## The trailer
+
+`assets/trailer/trailer.webm` is the trailer supplied by the game's author ([RisticAndjela](https://github.com/RisticAndjela)), who asked for it to be shown in the game. It was only converted (VP9 and Opus, 4 dB quieter). The file says it was made with the video generator Dreamina; no separate license came with it. The title picture is a still from it.
+
 ## The film at the end
 
 `assets/ending/film.webm` was made for this game: filmed inside the game with its own models (`tools/film_ending.mjs`), then given sound by `tools/score_ending.py`. Most of what is heard is already listed among the game's sounds. These recordings and pieces of music are its own, all [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (checked on each page, 2026-12-27); the MP3 previews were used, and the tool fetches them again when needed.
