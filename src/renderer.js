@@ -1,40 +1,52 @@
 import {IMPOSTOR} from './nature.js';
-import {PICTURE_VS,WORLD_VS,WORLD_FS,SHADOW_VS,SHADOW_FS,SKY_VS,SKY_FS,CLOUD_FS,MIST_VS,MIST_FS,POST_VS,POST_FS,HALVE_FS,RAISE_FS,AIR_VS,AIR_FS,PUFF_VS,PUFF_FS,CORNER_FS,CORNER_LAY_FS} from './shaders.js';
+import {PICTURE_VS,WORLD_VS,WORLD_FS,SHADOW_VS,SHADOW_FS,SKY_VS,SKY_FS,CLOUD_FS,MIST_VS,MIST_FS,POST_VS,EDGE_FS,POST_FS,HALVE_FS,RAISE_FS,AIR_VS,AIR_FS,PUFF_VS,PUFF_FS,CORNER_FS,CORNER_LAY_FS} from './shaders.js';
 // The passes of a frame: shadows of the sun or moon, near and far, shadows of the torch,
 // world, sky, shade and shafts of light, drifting mist, things in the air, then bloom, film
 // and grade. The game draws its own meshes.
 const ATTRIBUTES=['position','normal','nextPosition','nextNormal','color','uv','place','turn'];
 const UNITS={rock:0,surface:1,hiker:2,creature:3,assetTexture:4,surfaceNormal:5,groundNormal:6,grass:7,rockNormal:8,assetNormal:9,sunShadow:10,lampShadow:11,foliage:12,meadowNormal:14,meadow:15};
 // Lower levels save on pixels and shadows. How far the world is drawn stays the same.
+// `lines` is how tall the drawn picture may be, `scale` its share of a smaller screen.
 export const QUALITY=[
- {scale:1,corners:2,far:190,bloom:6,air:1,puffs:520,sun:2048,lamp:1024,grass:42,meadow:170,mist:22,every:2,near:95,firs:34,scan:60,shades:64,litter:100},
- {scale:.84,corners:2,far:190,bloom:5,air:.7,puffs:360,sun:1024,lamp:1024,grass:34,meadow:150,mist:13,every:2,near:65,firs:18,scan:40,shades:44,litter:70},
- {scale:.66,bloom:4,air:.4,puffs:200,sun:1024,lamp:512,grass:22,meadow:110,mist:8,every:3,near:45,firs:12,scan:26,shades:22,litter:38,light:true},
- {scale:.52,bloom:3,air:.25,puffs:130,sun:512,lamp:512,grass:16,meadow:85,mist:5,every:4,near:30,firs:7,scan:18,shades:12,litter:24,light:true}];
+ {scale:1,lines:1350,corners:2,far:190,bloom:6,air:1,puffs:520,sun:2048,lamp:1024,grass:42,meadow:170,mist:22,every:2,near:95,firs:34,scan:60,shades:64,litter:100},
+ {scale:.9,lines:920,corners:2,far:190,bloom:5,air:.7,puffs:360,sun:1024,lamp:1024,grass:34,meadow:150,mist:13,every:2,near:65,firs:18,scan:40,shades:44,litter:70},
+ {scale:.8,lines:720,bloom:4,air:.4,puffs:200,sun:1024,lamp:512,grass:22,meadow:110,mist:8,every:3,near:45,firs:12,scan:26,shades:22,litter:38,light:true},
+ {scale:.72,lines:600,bloom:3,air:.25,puffs:130,sun:512,lamp:512,grass:16,meadow:85,mist:5,every:4,near:30,firs:7,scan:18,shades:12,litter:24,light:true}];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m);};
 function multiply(a,b){const out=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)out[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return out;}
+/** How large the canvas is: every point of the screen, up to 1440 lines, so that the browser never stretches it by itself. */
+export function screenSize(width,height,ratio=1){const k=Math.min(ratio||1,Math.max(1,1440/Math.max(1,height)));return [Math.max(1,Math.floor(width*k)),Math.max(1,Math.floor(height*k))];}
+/** How much of the canvas is really drawn on a level. It is counted in lines, because the enlargement of the desktop differs from one computer to the next. */
+export function drawnShare(level,height){const q=QUALITY[level];return Math.min(q.scale,q.lines/Math.max(1,height));}
 /** Box of shadow around focus, moved in whole texels so edges do not crawl. */
 export function sunMatrix(dir,focus,half,size,depth=150){const z=unit(dir),x=unit(cross([0,1,0],z)),y=cross(z,x),texel=2*half/size,sx=Math.round(dot(focus,x)/texel)*texel,sy=Math.round(dot(focus,y)/texel)*texel,sz=dot(focus,z);
  return new Float32Array([x[0]/half,y[0]/half,-z[0]/depth,0,x[1]/half,y[1]/half,-z[1]/depth,0,x[2]/half,y[2]/half,-z[2]/depth,0,-sx/half,-sy/half,sz/depth,1]);}
 export function lampMatrix(pos,dir,fov=1.12,near=.3,far=70){const z=unit(dir.map(v=>-v)),x=unit(cross([0,1,0],z)),y=cross(z,x),f=1/Math.tan(fov/2),nf=1/(near-far);
  return multiply(new Float32Array([f,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0]),new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,pos),-dot(y,pos),-dot(z,pos),1]));}
 /** Finds the finest picture this computer can draw smoothly. */
-export function createGovernor(level=0,locked=false){return {level,locked,slow:0,calm:0,average:16,tries:2,first:0};}
-export function governQuality(g,dtMs){
+export function createGovernor(level=0,locked=false){return {level,locked,slow:0,calm:0,average:16,tries:2,first:0,settle:0};}
+export function governQuality(g,dtMs,playing=true){
+ // Loading, menus and the first moments after them say nothing about how fast the game runs.
+ if(!playing){g.slow=g.calm=0;g.average=16;g.settle=4000;return false;}
+ if(g.settle>0){g.settle-=dtMs>0?dtMs:0;return false;}
  if(g.locked||!(dtMs>0)||dtMs>250)return false;
  const move=level=>{g.level=level;g.slow=g.calm=0;g.average=16;return true;};
  g.average+=(dtMs-g.average)*.08;g.slow=g.average>20.5?g.slow+dtMs:Math.max(0,g.slow-dtMs*2);g.calm=g.average<17.6?g.calm+dtMs:0;
  // Smooth for a while: one step up, but only twice, so the picture never keeps changing.
  if(g.calm>15000&&g.level>0&&g.tries>0){g.tries--;return move(g.level-1);}
- if(g.slow<900)return false;if(!g.first)g.first=g.average;
+ if(g.slow<2500)return false;if(!g.first)g.first=g.average;
  if(g.level<QUALITY.length-1)return move(g.level+1);
  // Less detail did not help: the browser itself holds the pace, as when it saves battery.
  if(g.average>g.first*.92&&g.average<36){g.locked=true;return move(1);}
  return false;}
+export function cardName(gl){const info=gl.getExtension('WEBGL_debug_renderer_info');return String(info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'');}
+/** What worked here before, but only on the same graphics card: a laptop may have two. */
+export const rememberLevel=(level,card)=>`${level} ${card}`;
+export function recallLevel(text,card){const m=/^(\d) (.*)$/s.exec(text||'');return m&&m[2]===card?+m[1]:null;}
 /** The full look is made for the Xbox Series S. Elsewhere a first guess from the name of the graphics card, or what worked here before. */
-export function startingLevel(gl,remembered=null,agent=globalThis.navigator?.userAgent||''){if(Number.isInteger(remembered)&&remembered>=0&&remembered<QUALITY.length)return remembered;
- if(/xbox/i.test(agent))return 0;
- const info=gl.getExtension('WEBGL_debug_renderer_info'),name=String(info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'');
+export function startingLevel(gl,remembered=null,agent=globalThis.navigator?.userAgent||''){if(/xbox/i.test(agent))return 0;
+ if(Number.isInteger(remembered)&&remembered>=0&&remembered<QUALITY.length)return remembered;
+ const name=cardName(gl);
  return /swiftshader|llvmpipe|basic render|software/i.test(name)?3:/intel(?!.*\barc\b)/i.test(name)?2:/intel|radeon\(tm\) graphics|vega \d+ |mali|adreno|powervr/i.test(name)?1:0;}
 
 export function createRenderer(gl,{level=0,locked=false}={}){
@@ -51,7 +63,7 @@ export function createRenderer(gl,{level=0,locked=false}={}){
  // everything it never uses compiled away.
  const only=(material,extra={})=>Object.entries({material,assetMode:0,assetNormalOn:0,actorMode:0,outfit:0,hairCut:0,wetSkin:0,silhouette:0,smoke:0,groundMist:0,opacity:1,metal:0,...extra}).reduce((s,[n,v])=>s.replace(new RegExp(`uniform float u_${n};`),`const float u_${n}=${Number(v).toFixed(1)};`),WORLD_FS);
  const taps=n=>s=>`#define SUN_TAPS ${n}\n`+s,soft=taps(plain?5:7);
- const world=build(WORLD_VS,soft(WORLD_FS)),programs={world,ground:build(WORLD_VS,soft(only(1))),leaf:build(WORLD_VS,taps(4)(only(9))),picture:build(PICTURE_VS,taps(4)(only(11)))},shadow=build(SHADOW_VS,SHADOW_FS),sky=build(SKY_VS,SKY_FS),clouds=build(SKY_VS,CLOUD_FS),mist=build(MIST_VS,MIST_FS),post=build(POST_VS,POST_FS),halve=build(POST_VS,HALVE_FS),raise=build(POST_VS,RAISE_FS),air3=build(AIR_VS,AIR_FS),puff=build(PUFF_VS,PUFF_FS),corner=deep&&build(POST_VS,CORNER_FS),cornerLay=deep&&build(POST_VS,CORNER_LAY_FS);
+ const world=build(WORLD_VS,soft(WORLD_FS)),programs={world,ground:build(WORLD_VS,soft(only(1))),leaf:build(WORLD_VS,taps(4)(only(9))),picture:build(PICTURE_VS,taps(4)(only(11)))},shadow=build(SHADOW_VS,SHADOW_FS),sky=build(SKY_VS,SKY_FS),clouds=build(SKY_VS,CLOUD_FS),mist=build(MIST_VS,MIST_FS),edges=build(POST_VS,`#define EDGE_STEPS ${plain?7:10}\n`+EDGE_FS),post=build(POST_VS,POST_FS),halve=build(POST_VS,HALVE_FS),raise=build(POST_VS,RAISE_FS),air3=build(AIR_VS,AIR_FS),puff=build(PUFF_VS,PUFF_FS),corner=deep&&build(POST_VS,CORNER_FS),cornerLay=deep&&build(POST_VS,CORNER_LAY_FS);
  const bufferOf=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return b;};
  const screen=bufferOf(new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]));
  function target(width,height,filter,depth,kind=gl.UNSIGNED_BYTE){const texture=gl.createTexture(),frame=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE0+13);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,kind,null);
@@ -63,9 +75,9 @@ export function createRenderer(gl,{level=0,locked=false}={}){
   let bare=null;if(depths){bare=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,bare);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);return {texture,frame,width,height,buffer,depths,bare};}
  const drop=t=>{if(!t)return;gl.deleteTexture(t.texture);gl.deleteFramebuffer(t.frame);if(t.buffer)gl.deleteRenderbuffer(t.buffer);if(t.depths){gl.deleteTexture(t.depths);gl.deleteFramebuffer(t.bare);}};
- const governor=createGovernor(level,locked);let image,veil,dusk,glows=[],sunMap,lampMap,farM=null,pass=world,frames=0,air=null,view=null,sunM=null,lampM=null;
- function prepareTargets(width,height){const q=QUALITY[governor.level],w=Math.max(2,Math.floor(width*q.scale)),h=Math.max(2,Math.floor(height*q.scale));
-  if(!image||image.width!==w||image.height!==h){drop(image);drop(veil);drop(dusk);dusk=null;glows.forEach(drop);const kind=hdr?half:gl.UNSIGNED_BYTE;image=target(w,h,gl.LINEAR,q.corners?'read':true,kind);glows=[];for(let i=0,k=hdr?1:2;i<q.bloom&&(h>>k)>3;i++,k++)glows.push(target(w>>k||1,h>>k||1,gl.LINEAR,false,kind));if(q.corners&&image.depths)dusk=target(Math.ceil(w/q.corners),Math.ceil(h/q.corners),gl.NEAREST);veil=target(Math.ceil(w/3),Math.ceil(h/3),gl.LINEAR);}
+ const governor=createGovernor(level,locked);let image,clean,veil,dusk,glows=[],sunMap,lampMap,farM=null,pass=world,frames=0,air=null,view=null,sunM=null,lampM=null;
+ function prepareTargets(width,height){const q=QUALITY[governor.level],share=drawnShare(governor.level,height),w=Math.max(2,Math.floor(width*share)),h=Math.max(2,Math.floor(height*share));
+  if(!image||image.width!==w||image.height!==h){drop(image);drop(clean);drop(veil);drop(dusk);dusk=null;glows.forEach(drop);const kind=hdr?half:gl.UNSIGNED_BYTE;image=target(w,h,gl.LINEAR,q.corners?'read':true,kind);clean=target(w,h,gl.LINEAR);glows=[];for(let i=0,k=hdr?1:2;i<q.bloom&&(h>>k)>3;i++,k++)glows.push(target(w>>k||1,h>>k||1,gl.LINEAR,false,kind));if(q.corners&&image.depths)dusk=target(Math.ceil(w/q.corners),Math.ceil(h/q.corners),gl.NEAREST);veil=target(Math.ceil(w/3),Math.ceil(h/3),gl.LINEAR);}
   const wide=q.sun*(q.far?2:1);if(!sunMap||sunMap.width!==wide||sunMap.height!==q.sun){drop(sunMap);sunMap=target(wide,q.sun,gl.NEAREST,true);sunM=farM=null;}if(!lampMap||lampMap.width!==q.lamp){drop(lampMap);lampMap=target(q.lamp,q.lamp,gl.NEAREST,true);}}
  function resetInstance(){gl.disableVertexAttribArray(6);gl.disableVertexAttribArray(7);gl.vertexAttrib4f(6,0,0,0,1);gl.vertexAttrib4f(7,1,0,1,0);}
  function use(next){pass=next;gl.useProgram(next.program);resetInstance();return next;}
@@ -87,6 +99,8 @@ export function createRenderer(gl,{level=0,locked=false}={}){
  const identity=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
  return {
   world,governor,hdr,get lightCount(){return LIGHTS;},instanced:!!instancing,units:UNITS,get loc(){return pass;},get quality(){return QUALITY[governor.level];},
+  /** Lines of the picture being drawn, for things whose size is given in points. */
+  get lines(){return image?.height||1;},
   leafMesh(g){return {buffer:bufferOf(g.data instanceof Float32Array?g.data:new Float32Array(g.data)),count:g.data.length/11,leaf:true};},
   instances(){return {buffer:gl.createBuffer(),count:0,data:[]};},
   /** A list that never changes, for things that stay where they grow. */
@@ -140,6 +154,7 @@ export function createRenderer(gl,{level=0,locked=false}={}){
    for(const [i,to] of glows.entries()){gl.bindFramebuffer(gl.FRAMEBUFFER,to.frame);gl.viewport(0,0,to.width,to.height);texture(13,from.texture);gl.uniform2fv(h.step,[1/from.width,1/from.height]);gl.uniform1f(h.cut,i?0:hdr?.85+.5*air.day:.42+.22*air.day);fullScreen();from=to;}
    const r=use(raise);gl.uniform1i(r.image,13);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
    for(let i=glows.length-1;i>0;i--){const to=glows[i-1],small=glows[i];gl.bindFramebuffer(gl.FRAMEBUFFER,to.frame);gl.viewport(0,0,to.width,to.height);texture(13,small.texture);gl.uniform2fv(r.step,[.5/small.width,.5/small.height]);gl.uniform1f(r.share,.80);fullScreen();}gl.disable(gl.BLEND);
-   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,width,height);const p=use(post);texture(13,image.texture);texture(14,glows[0].texture);const g=air.grade;gl.uniform3fv(p.shade,g.shade);gl.uniform3fv(p.light,g.light);gl.uniform1f(p.color,g.color);gl.uniform1f(p.contrast,g.contrast);gl.uniform1f(p.veil,hdr?.055:.13+.12*air.night);gl.uniform1i(p.image,13);gl.uniform1i(p.glow,14);gl.uniform2fv(p.texel,[1/image.width,1/image.height]);gl.uniform1f(p.time,view.time);gl.uniform1f(p.vision,view.vision);gl.uniform1f(p.dread,view.dread);gl.uniform1f(p.night,air.night);fullScreen();gl.enable(gl.DEPTH_TEST);use(world);gl.activeTexture(gl.TEXTURE0);},
+   const e=use(edges);gl.bindFramebuffer(gl.FRAMEBUFFER,clean.frame);gl.viewport(0,0,clean.width,clean.height);texture(13,image.texture);texture(14,glows[0].texture);gl.uniform1i(e.image,13);gl.uniform1i(e.glow,14);gl.uniform2fv(e.texel,[1/image.width,1/image.height]);gl.uniform1f(e.veil,hdr?.055:.13+.12*air.night);fullScreen();
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,width,height);const p=use(post);texture(13,clean.texture);const g=air.grade;gl.uniform3fv(p.shade,g.shade);gl.uniform3fv(p.light,g.light);gl.uniform1f(p.color,g.color);gl.uniform1f(p.contrast,g.contrast);gl.uniform1i(p.image,13);gl.uniform2fv(p.texel,[1/image.width,1/image.height]);gl.uniform1f(p.enlarged,image.height<height?1:0);gl.uniform1f(p.time,view.time);gl.uniform1f(p.vision,view.vision);gl.uniform1f(p.dread,view.dread);gl.uniform1f(p.night,air.night);fullScreen();gl.enable(gl.DEPTH_TEST);use(world);gl.activeTexture(gl.TEXTURE0);},
  };
 }

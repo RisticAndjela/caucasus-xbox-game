@@ -163,6 +163,12 @@ void wound(float state,vec3 r,vec3 at,vec3 reach,vec3 along,vec3 across,vec3 axi
  float cut=inside*(1.0-smoothstep(w*.55,w+.0005,line)),torn=inside*(1.0-smoothstep(w,w+.013,line)),soak=max(drip,inside*smoothstep(.30,.85,rag+.45-length(d)/length(reach)*.95));
  if(state>1.5){float b=dot(d,axis)+(rag-.5)*.010,tie=step(abs(b),wide)*step(near*step(.5,axis.y)+max(q.x,q.y)*step(.5,axis.z),1.25);mark.w=max(mark.w,tie*(.72+.28*smoothstep(-.6,.3,sin((b+(r.x-at.x)*.22)*210.0))));mark.z=max(mark.z,mix(soak*.55,smoothstep(.55,.85,rag*.7+.55-length(d)/length(reach)*.75),tie));return;}
  mark=max(mark,vec4(cut,torn,soak,0.0));}
+// How much a value changes from one point of the picture to the next.
+#ifdef GL_OES_standard_derivatives
+float softness(float v){return min(.25,fwidth(v));}
+#else
+float softness(float v){return 0.0;}
+#endif
 void main(){
  // Walking closer, the real tree comes in behind its picture first and only then the picture goes, so it never turns thin.
  float sift=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(u_material>10.5&&u_material<11.5?v_pictured*2.0<=sift:v_pictured*2.0-1.0>sift)discard;
@@ -227,8 +233,8 @@ void main(){
   occlusion=mix(mix(.45+.6*relief.z,1.0,far*.6),1.0,cliff);
   float wetness=clamp(u_wet+trail*.40+wood*.15,0.0,1.0);color*=1.0-.42*wetness;rough=mix(.90,.40,wetness*(.55+.45*fine));shine=(.20+.75*wetness)*(1.0-.6*far);
   // Rain water fills the trail from its lowest hollows up, and the stones stand clear of it.
-  float flood=trail<=0.0?0.0:(1.0-cliff)*trail*smoothstep(.44,.74,noise(p*.16+7.0)*.65+noise(p*.55)*.35+u_wet*.10-.04)*(1.0-.9*atStage(p)),pool=smoothstep(.0,.10,flood*1.05-relief.z-.02);
-  if(pool>0.0){n=normalize(mix(n,normalize(v_normal)+vec3(noise(p*3.0+u_time*.6)-.5,0.0,noise(p*3.0-u_time*.5)-.5)*(.02+.10*u_wet),pool));color*=1.0-.72*pool;rough=mix(rough,.10,pool);shine=mix(shine,1.8,pool);occlusion=mix(occlusion,1.0,pool);}
+  float flood=trail<=0.0?0.0:(1.0-cliff)*trail*smoothstep(.44,.74,noise(p*.16+7.0)*.65+noise(p*.55)*.35+u_wet*.10-.04)*(1.0-.9*atStage(p)),depth=flood*1.05-relief.z-.02,rim=softness(depth),pool=smoothstep(-rim,.10+rim,depth);
+  if(pool>0.0){n=normalize(mix(n,normalize(v_normal)+vec3(noise(p*3.0+u_time*.6)-.5,0.0,noise(p*3.0-u_time*.5)-.5)*(.02+.10*u_wet),min(1.0,pool*4.0)));color*=1.0-.72*pool;rough=mix(rough,.10,pool);shine=mix(shine,1.8,pool)*(1.0-3.2*pool*(1.0-pool));occlusion=mix(occlusion,1.0,pool);}
   float white=max(smoothstep(135.0,240.0,v_world.y+(broad-.5)*90.0)*smoothstep(.62,.80,n.y)*smoothstep(.35,.6,fine*.5+broad*.5+.12),u_snow*smoothstep(.45,.85,n.y)*(.35+.65*fine)*1.1*(1.0-.55*trail));color=mix(color,vec3(.36,.40,.45),clamp(white,0.0,.90));rough=mix(rough,.8,white);
  }else if(u_material>1.5&&u_material<2.5){
   vec3 w=blendWeights(normalize(v_normal));vec3 rock=rockColor(toLinear(triplanar(u_rock,v_world*.24,w)));
@@ -429,7 +435,9 @@ vec3 tap(vec2 o){vec3 c=texture2D(u_image,v_uv+o*u_step).rgb;if(u_cut<=0.0)retur
 void main(){gl_FragColor=vec4((tap(vec2(0.0))*4.0+tap(vec2(-1.0))+tap(vec2(1.0))+tap(vec2(1.0,-1.0))+tap(vec2(-1.0,1.0)))/8.0,1.0);}`;
 export const RAISE_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform vec2 u_step;uniform float u_share;vec3 tap(float x,float y){return texture2D(u_image,v_uv+vec2(x,y)*u_step).rgb;}
 void main(){gl_FragColor=vec4((tap(-2.0,0.0)+tap(2.0,0.0)+tap(0.0,2.0)+tap(0.0,-2.0)+2.0*(tap(-1.0,1.0)+tap(1.0,1.0)+tap(1.0,-1.0)+tap(-1.0,-1.0)))/12.0*u_share,1.0);}`;
-export const POST_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform sampler2D u_glow;uniform vec2 u_texel;uniform float u_time;uniform float u_vision;uniform float u_dread;uniform float u_night;uniform vec3 u_shade;uniform vec3 u_light;uniform float u_color;uniform float u_contrast;uniform float u_veil;
+// Leaves, branches and roofs end in hard steps. This walks along each edge to where its step
+// ends and moves the sample by that much, so a long slanting edge becomes a line again.
+export const EDGE_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform sampler2D u_glow;uniform vec2 u_texel;uniform float u_veil;
 `+FILM+`
 vec3 halo;
 #ifdef HDR
@@ -437,23 +445,39 @@ vec3 look(vec2 uv){return film(texture2D(u_image,uv).rgb+halo);}
 #else
 vec3 look(vec2 uv){return texture2D(u_image,uv).rgb;}
 #endif
-float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-vec3 smoothEdges(vec2 uv){vec3 m=look(uv);float nw=luma(look(uv+vec2(-1.0,-1.0)*u_texel)),ne=luma(look(uv+vec2(1.0,-1.0)*u_texel)),sw=luma(look(uv+vec2(-1.0,1.0)*u_texel)),se=luma(look(uv+vec2(1.0,1.0)*u_texel)),c=luma(m);
- float lo=min(c,min(min(nw,ne),min(sw,se))),hi=max(c,max(max(nw,ne),max(sw,se)));if(hi-lo<max(.02,hi*.09))return m;
- vec2 dir=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));float r=max((nw+ne+sw+se)*.03125,.0078);dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+r),-6.0,6.0)*u_texel;
- vec3 a=.5*(look(uv-dir/6.0)+look(uv+dir/6.0)),b=a*.5+.25*(look(uv-dir*.5)+look(uv+dir*.5));float l=luma(b);return l<lo||l>hi?a:b;}
-void main(){vec2 off=v_uv-.5;float edge=dot(off,off);halo=texture2D(u_glow,v_uv).rgb*u_veil;vec3 c=smoothEdges(v_uv);
- // A trace of lens colour error in the corners only.
- vec2 shift=off*edge*.010;c.r=mix(c.r,look(v_uv-shift).r,.8);c.b=mix(c.b,look(v_uv+shift).b,.8);
-
+float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}float at(vec2 uv){return luma(look(uv));}
+vec3 smoothEdges(vec2 uv){vec3 m=look(uv);vec2 t=u_texel;float c=luma(m),n=at(uv+vec2(0.0,t.y)),s=at(uv-vec2(0.0,t.y)),e=at(uv+vec2(t.x,0.0)),w=at(uv-vec2(t.x,0.0)),lo=min(c,min(min(n,s),min(e,w))),hi=max(c,max(max(n,s),max(e,w))),range=hi-lo;
+ if(range<max(.02,hi*.09))return m;
+ float ne=at(uv+t),sw=at(uv-t),nw=at(uv+vec2(-t.x,t.y)),se=at(uv+vec2(t.x,-t.y));
+ bool level=abs(nw+sw-2.0*w)+2.0*abs(n+s-2.0*c)+abs(ne+se-2.0*e)>abs(sw+se-2.0*s)+2.0*abs(e+w-2.0*c)+abs(nw+ne-2.0*n);
+ float up=level?n:e,down=level?s:w,side=abs(up-c)>=abs(down-c)?1.0:-1.0,other=side>0.0?up:down,middle=.5*(c+other),steep=.25*max(abs(up-c),abs(down-c));
+ vec2 across=level?vec2(0.0,t.y*side):vec2(t.x*side,0.0),along=level?vec2(t.x,0.0):vec2(0.0,t.y),line=uv+across*.5;
+ float left=0.0,right=0.0,dl=0.0,dr=0.0,stride=1.0;bool l=false,r=false;
+ for(int i=0;i<EDGE_STEPS;i++){if(!l){left+=stride;dl=at(line-along*left)-middle;l=abs(dl)>=steep;}if(!r){right+=stride;dr=at(line+along*right)-middle;r=abs(dr)>=steep;}if(l&&r)break;if(i>1)stride=i>3?4.0:1.5;}
+ float nearest=min(left,right),ending=left<right?dl:dr,move=(ending<0.0)==(c-middle<0.0)?0.0:.5-nearest/(left+right);
+ // Something thinner than a point, such as a twig, is shared out among its neighbours.
+ float around=(2.0*(n+s+e+w)+ne+nw+se+sw)/12.0,lone=clamp(abs(around-c)/range,0.0,1.0);lone=lone*lone*(3.0-2.0*lone);
+ return look(uv+across*max(move,lone*lone*.75));}
+void main(){halo=texture2D(u_glow,v_uv).rgb*u_veil;vec3 c=smoothEdges(v_uv);
 #ifndef HDR
  c+=halo;
 #endif
+ gl_FragColor=vec4(c,1.0);}`;
+export const POST_FS=PRECISION+`varying vec2 v_uv;uniform sampler2D u_image;uniform vec2 u_texel;uniform float u_enlarged;uniform float u_time;uniform float u_vision;uniform float u_dread;uniform float u_night;uniform vec3 u_shade;uniform vec3 u_light;uniform float u_color;uniform float u_contrast;
+vec3 look(vec2 uv){return texture2D(u_image,uv).rgb;}
+float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+// A smaller picture is laid over the screen along smooth curves; plain stretching would show its squares.
+vec3 enlarge(vec2 uv){vec2 p=uv/u_texel,m=floor(p-.5)+.5,f=p-m,a=f*(-.5+f*(1.0-.5*f)),b=1.0+f*f*(-2.5+1.5*f),c=f*(.5+f*(2.0-1.5*f)),d=f*f*(-.5+.5*f),bc=b+c;vec2 u0=(m-1.0)*u_texel,u1=(m+c/bc)*u_texel,u3=(m+2.0)*u_texel;
+ vec4 s=vec4(look(vec2(u1.x,u0.y)),1.0)*(bc.x*a.y)+vec4(look(vec2(u0.x,u1.y)),1.0)*(a.x*bc.y)+vec4(look(u1),1.0)*(bc.x*bc.y)+vec4(look(vec2(u3.x,u1.y)),1.0)*(d.x*bc.y)+vec4(look(vec2(u1.x,u3.y)),1.0)*(bc.x*d.y);return clamp(s.rgb/s.a,0.0,1.0);}
+void main(){vec2 off=v_uv-.5;float edge=dot(off,off);vec3 c=u_enlarged>.5?enlarge(v_uv):look(v_uv);
+ // A trace of lens colour error in the corners only.
+ vec2 shift=off*edge*.010;float bend=.8*smoothstep(.04,.16,edge);c.r=mix(c.r,look(v_uv-shift).r,bend);c.b=mix(c.b,look(v_uv+shift).b,bend);
  // The grade: shadows and lights are tinted apart, by the weather and the hour (atmosphere.js).
  float l=luma(c);c=mix(vec3(l),c,u_color);c=mix(c*u_shade,c*u_light,smoothstep(.12,.72,l));c=mix(c,c*c*(3.0-2.0*c),u_contrast);
  if(u_vision>1.5){l=pow(l,u_vision>2.5?.52:.8);c=vec3(l*.34,l*1.12+.03,l*.42);}
  c*=1.0-edge*mix(.25,.45,max(u_night,u_dread));
- float grain=hash(floor(v_uv/u_texel)+fract(u_time*.37)*917.0)-.5;c+=grain*mix(.026,.042,u_night)*(u_vision>1.5?2.4:1.0)*(1.0-l*.6);gl_FragColor=vec4(c,1.0);}`;
+ // Grain belongs to the screen: on a smaller picture it would grow into squares.
+ float grain=hash(floor(gl_FragCoord.xy)+fract(u_time*.37)*917.0)-.5;c+=grain*mix(.026,.042,u_night)*(u_vision>1.5?2.4:1.0)*(1.0-l*.6);gl_FragColor=vec4(c,1.0);}`;
 
 // Small things in the air. Rain, snow, dust and needles are worked out here from a fixed
 // list of places that repeats around the eye, so thousands of them cost the game nothing.

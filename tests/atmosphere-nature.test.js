@@ -6,7 +6,7 @@ import {createWeather} from '../src/weather.js';
 import {CONIFERS,LITTER,unpackTrees,makeFern,makeBents,makeFirPicture,makeBareTree,makeGrass,makePebble,prepareTrees,treesNear,tileSprouts,TILE} from '../src/nature.js';
 import {treesInSight} from '../src/view.js';
 import {makeFoliage} from '../src/foliage.js';
-import {createGovernor,governQuality,startingLevel,QUALITY,sunMatrix,lampMatrix} from '../src/renderer.js';
+import {createGovernor,drawnShare,governQuality,recallLevel,rememberLevel,screenSize,startingLevel,QUALITY,sunMatrix,lampMatrix} from '../src/renderer.js';
 import {createUnease,advanceUnease,findEyes,flockTriangles,mistCards} from '../src/unease.js';
 import {insideLandmark} from '../src/landmarks.js';
 import {cragAt,distanceToTrail,LANDMARKS,START} from '../src/world.js';import {makeSabreGeometry} from '../src/sabre.js';
@@ -27,6 +27,15 @@ test('picture quality drops after steady slowness, never for one hitch, and resp
  const calm=createGovernor(3);for(let i=0;i<12000;i++)governQuality(calm,16.7);assert.equal(calm.level,1);const capped=createGovernor();for(let i=0;i<2000;i++)governQuality(capped,33.3);assert.equal(capped.level,1);
  const weak=createGovernor();for(let i=0;i<2000;i++)governQuality(weak,[70,55,42,32][weak.level]);assert.equal(weak.level,3);
  const card=name=>startingLevel({getExtension:()=>({}),getParameter:()=>name});assert.equal(card('ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)'),2);assert.equal(card('ANGLE (Intel, Intel(R) Arc(TM) A750 Graphics Direct3D11)'),1);assert.equal(card('ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11)'),1);assert.equal(card('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)'),0);assert.equal(card('Google SwiftShader'),3);assert.equal(startingLevel({getExtension:()=>({}),getParameter:()=>'AMD Radeon(TM) Graphics'},null,'Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox Series X) Edge/44'),0,'the full look on Xbox');assert.equal(startingLevel({getExtension:()=>null},2),2);});
+test('loading and menus never lower the picture, and only a slow game does',()=>{const g=createGovernor(1);for(let i=0;i<500;i++)governQuality(g,120,false);assert.equal(g.level,1);
+ // The first moments after them are still full of loading.
+ for(let i=0;i<30;i++)governQuality(g,120);assert.equal(g.level,1);for(let i=0;i<300;i++)governQuality(g,60);assert.ok(g.level>1);});
+test('the picture is drawn in enough lines, however far the desktop is enlarged',()=>{
+ for(const [w,h,ratio] of [[1920,1080,1],[1536,864,1.25],[1280,720,1.5],[960,540,2]]){const [cw,ch]=screenSize(w,h,ratio);assert.deepEqual([cw,ch],[1920,1080]);assert.deepEqual(QUALITY.map((q,i)=>Math.floor(ch*drawnShare(i,ch)+1e-6)),[1080,920,720,600]);}
+ const [,tall]=screenSize(1920,1080,2);assert.equal(tall,1440);assert.ok(tall*drawnShare(0,tall)<=1350.01);
+ const [,small]=screenSize(1366,768,1);assert.ok(small*drawnShare(3,small)>540);});
+test('a quality level is remembered for one graphics card, and never on Xbox',()=>{const text=rememberLevel(3,'Intel UHD (0x1)');assert.equal(recallLevel(text,'Intel UHD (0x1)'),3);assert.equal(recallLevel(text,'NVIDIA GeForce'),null);assert.equal(recallLevel(null,'x'),null);assert.equal(recallLevel('3','x'),null);
+ assert.equal(startingLevel({getExtension:()=>null},3,'Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox Series X) Edge/44'),0);});
 test('shadow projections put the focus in the middle and what is ahead inside',()=>{const at=(m,p)=>{const v=[0,1,2,3].map(r=>m[r]*p[0]+m[4+r]*p[1]+m[8+r]*p[2]+m[12+r]);return v.slice(0,3).map(x=>x/v[3]);};
  const s=at(sunMatrix([.3,.5,-.8],[40,12,-7],52,2048),[40,12,-7]);assert.ok(s.every(v=>Math.abs(v)<.002));const higher=at(sunMatrix([.3,.5,-.8],[40,12,-7],52,2048),[40,20,-7]);assert.ok(higher[2]<s[2],'nearer the light means less depth');
  const l=at(lampMatrix([1,2,3],[0,0,-1]),[1,2,-7]);assert.ok(Math.abs(l[0])<1e-5&&Math.abs(l[1])<1e-5&&l[2]>-1&&l[2]<1);});
