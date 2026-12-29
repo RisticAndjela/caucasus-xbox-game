@@ -89,6 +89,7 @@ h1{font:700 clamp(34px,5vw,84px)/1.06 var(--title);text-transform:uppercase;lett
 #start .menu button{font-size:21px;font-weight:700}
 .save-status{margin-top:18px;max-width:44ch;font-size:14px;color:var(--mist);min-height:3em}
 .start-footer{position:absolute;z-index:1;left:var(--gutter);right:var(--gutter);bottom:var(--gutter);display:flex;justify-content:space-between;gap:20px;font-size:14px;color:var(--mist)}
+#counted:empty{display:none}
 
 /* Pause: the world stays there, only further away */
 #pause-screen{background:linear-gradient(90deg,#040607f5 0,#040607e0 45%,#040607b8);align-items:center;justify-content:space-between;gap:6vw;padding:var(--gutter);overflow:auto}
