@@ -1,4 +1,5 @@
 import {loadPicture} from './textures.js';
+import {loading} from './loading.js';
 import {createSkeleton,readSkin,boneRows,laySkin} from './skeleton.js';
 // Two vertex streams interpolate between baked poses on the GPU.
 export function actorFrame(mesh,walking,time){const start=walking?0:8,count=walking?8:4,rate=walking?8:.8,t=Math.max(0,time)*rate,i=Math.floor(t)%count;return {...mesh,frame:start+i,nextFrame:start+(i+1)%count,blend:t-Math.floor(t)};}
@@ -12,7 +13,7 @@ export const packed={filip:{texture:'color.png',hair:true,arm:true,rest:1,moves:
  elene:person(1.05,1.12,0,{texture:'color.png',hair:true,near:false}),stranger:person(1.50,1.57,-.02,{near:false}),cow:{...jpg,near:true},horse:{...jpg,near:true},saddled:{...jpg,near:true}};
 export async function loadPackedActor(gl,name){
  const spec=packed[name];if(!spec)throw Error('Unknown actor asset');const base=`./assets/actors/${name}/`;
- const [meta,bytes]=await Promise.all([fetch(base+'actor.json').then(r=>{if(!r.ok)throw Error('Actor unavailable: '+name);return r.json();}),fetch(base+'actor.bin').then(r=>{if(!r.ok)throw Error('Actor unavailable: '+name);return r.arrayBuffer();})]);
+ const [meta,bytes]=await Promise.all([fetch(base+'actor.json').then(r=>{if(!r.ok)throw Error('Actor unavailable: '+name);return r.json();}),loading.track(fetch(base+'actor.bin').then(r=>{if(!r.ok)throw Error('Actor unavailable: '+name);return r.arrayBuffer();}))]);
  const layout=packedLayout(meta);if(bytes.byteLength!==layout.total)throw Error('Invalid actor: '+name);
  const bones=spec.moves?await loadSkeleton(gl,base,meta,new Uint16Array(bytes.slice(layout.index))):null;
  const upload=(target,data)=>{const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b;};
@@ -24,7 +25,7 @@ export async function loadPackedActor(gl,name){
 // Filip is posed while the game runs. Everything drawn of him in motion comes from `posed`,
 // one pose that is written anew; the baked ones (his arm held out, standing) stay for the marks and the view through his eyes.
 async function loadSkeleton(gl,base,meta,index){
- const get=(file,as)=>fetch(base+file).then(r=>{if(!r.ok)throw Error('Actor unavailable: '+base+file);return r[as]();}),[about,motion,bytes]=await Promise.all([get('motion.json','json'),get('motion.bin','arrayBuffer'),get('skin.bin','arrayBuffer')]);
+ const get=(file,as)=>loading.track(fetch(base+file).then(r=>{if(!r.ok)throw Error('Actor unavailable: '+base+file);return r[as]();})),[about,motion,bytes]=await Promise.all([get('motion.json','json'),get('motion.bin','arrayBuffer'),get('skin.bin','arrayBuffer')]);
  const skin=readSkin(bytes);if(skin.count!==meta.vertices)throw Error('Invalid skin: '+base);const posed=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,posed);gl.bufferData(gl.ARRAY_BUFFER,skin.out.byteLength,gl.DYNAMIC_DRAW);
  // His arms alone, for the view through his eyes while he climbs: triangles that follow an arm more than anything else.
  const skeleton=createSkeleton(about,new Int16Array(motion)),arms={};

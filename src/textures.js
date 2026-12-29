@@ -1,3 +1,4 @@
+import {loading} from './loading.js';
 // Pictures are unpacked away from the game loop and handed to the graphics card
 // one per frame, so a picture that arrives in the middle of play causes no hitch.
 const direct=url=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Picture unavailable: '+url));img.src=url;});
@@ -11,5 +12,5 @@ async function unpack(url){
   const small=await createImageBitmap(whole,{...OPTIONS,resizeWidth:limit,resizeHeight:Math.round(whole.height*limit/whole.width),resizeQuality:'high'});whole.close();return small;}catch{return direct(url);}}
 let turn=Promise.resolve();const nextFrame=()=>new Promise(done=>setTimeout(done,16));
 /** Resolves with a picture ready for texImage2D, never two in the same frame. */
-export function loadPicture(url){if(typeof createImageBitmap!=='function')return direct(url);
- const picture=unpack(url),mine=turn.then(()=>picture);turn=mine.then(nextFrame,()=>{});return mine;}
+export function loadPicture(url){if(typeof createImageBitmap!=='function')return loading.track(direct(url));
+ const picture=unpack(url),mine=turn.then(()=>picture);turn=mine.then(nextFrame,()=>{});return loading.track(mine);}

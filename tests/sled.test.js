@@ -28,6 +28,8 @@ const loadedImages=[];globalThis.Image=class{set src(url){loadedImages.push(url)
 // Load the real packaged meshes so controller tests exercise actual collision.
 globalThis.fetch=async url=>{try{const b=readFileSync(new URL('../'+url.replace(/^\.\//,''),import.meta.url));return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}catch{return {ok:false};}};
 await import('../src/game.js');
+// The way in opens only once the models are here.
+{const {loading}=await import('../src/loading.js');for(let i=0;i<400&&!loading.ready;i++){await new Promise(r=>setTimeout(r,5));time+=10;}assert.ok(loading.ready);}
 await new Promise(resolve=>setImmediate(resolve));
 function tick(n=1){for(let i=0;i<n;i++){time+=16;const fn=scheduled;assert.ok(fn);fn(time);}}
 function key(code){fire('keydown',{code});tick();fire('keyup',{code});tick();}
